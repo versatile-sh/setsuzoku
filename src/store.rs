@@ -250,6 +250,16 @@ impl Store {
 
     /// Makes the plan again from the state and the installed units.
     pub fn refresh(&self) -> Result<()> {
+        let name = self.keep("plans", &self.fresh_plan()?)?;
+        write_whole(&self.root.join("plan"), name.as_bytes())
+    }
+
+    /// Whether a program changed since the plan was made. Its functions pass through until the plan is made again.
+    pub fn is_stale(&self) -> bool {
+        self.current_plan().is_some_and(|name| self.fresh_plan().is_ok_and(|text| hash(&text) != name))
+    }
+
+    fn fresh_plan(&self) -> Result<Vec<u8>> {
         let state = self.state()?;
         let version = self.table(&state)?.map_or("none".to_string(), |t| t.version);
         let on: Vec<Function> = self.status(&state)?.into_iter().filter(|s| s.on).filter_map(|s| s.function).collect();
@@ -257,8 +267,7 @@ impl Store {
         if plan::parse(&text).is_none_or(|p| p.functions != on) {
             return Err("the plan that was made cannot be read back, so the old one stays".into());
         }
-        let name = self.keep("plans", &text)?;
-        write_whole(&self.root.join("plan"), name.as_bytes())
+        Ok(text)
     }
 }
 

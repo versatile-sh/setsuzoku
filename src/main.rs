@@ -1,5 +1,6 @@
 //! Calls the AI tool that is proven for a situation, unchanged, and otherwise changes nothing.
-#![no_main]
+#![cfg_attr(not(test), no_main)]
+#![cfg_attr(test, allow(dead_code))]
 
 mod claude;
 mod evidence;
@@ -11,7 +12,9 @@ mod table;
 mod text;
 mod unit;
 
+#[cfg(not(test))]
 use std::ffi::{CStr, OsStr};
+#[cfg(not(test))]
 use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
 use store::{State, Store};
@@ -35,6 +38,7 @@ Choices
   table compare FILE          what this table would change
   switch FUNCTION on|off|auto overrule the table for one function
   back                        undo the last change
+  renew                       look at the installed programs again, after an update of the computer
   off | on                    stop everything at once, or allow it again
 
 Claude Code
@@ -51,6 +55,7 @@ For programs
 
 /// Starts without the usual preparation of Rust, which would change how signals reach the wrapped program.
 #[allow(clippy::missing_safety_doc)]
+#[cfg(not(test))]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn main(count: i32, words: *const *const libc::c_char) -> i32 {
     let count = usize::try_from(count).unwrap_or(0);
@@ -117,6 +122,7 @@ fn person(words: &[&str]) -> Result<String> {
         }
         ["table", "make", rest @ ..] => make_table(rest),
         ["switch", id, wish @ ("on" | "off" | "auto")] => switch(&store, id, wish),
+        ["renew"] => store.refresh().map(|()| format!("The installed programs were checked again.\n{NEXT}")),
         ["back"] => Ok(format!("Undone: {}.\n{NEXT}", store.back()?)),
         ["off"] => store.set_off(true).map(|()| "Everything is off, also in sessions that run now.\n".into()),
         ["on"] => store.set_off(false).map(|()| "The switches count again.\n".into()),
@@ -140,6 +146,9 @@ fn heading(store: &Store, state: &State) -> Result<String> {
     };
     if store.is_off() {
         text += "Everything is switched off at the moment. `ai-tool-select on` allows the switches again.\n";
+    }
+    if store.is_stale() {
+        text += "A program changed since the last look, so its functions pass through. `ai-tool-select renew` looks again.\n";
     }
     Ok(text)
 }
