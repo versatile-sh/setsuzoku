@@ -25,7 +25,7 @@ use table::{Table, Tested};
 use text::{Doing, Result};
 
 const HELP: &str = "\
-ai-tool-select calls the AI tool that a benchmark has proven for a situation. Otherwise it changes nothing.
+Ensemble calls the AI tool that a benchmark has proven for a situation. Otherwise it changes nothing.
 
 See
   list                        every function: on or off, and why
@@ -107,7 +107,7 @@ pub unsafe extern "C" fn main(count: i32, words: *const *const libc::c_char) -> 
             match done {
                 Ok(text) => run::write_all(1, text.as_bytes()),
                 Err(why) => {
-                    run::write_all(2, format!("ai-tool-select: {why}\n").as_bytes());
+                    run::write_all(2, format!("ensemble: {why}\n").as_bytes());
                     return 1;
                 }
             }
@@ -131,7 +131,7 @@ fn person(words: &[&str]) -> Result<String> {
     let store = Store::open()?;
     match words {
         [] | ["help" | "--help" | "-h"] => Ok(HELP.into()),
-        ["--version"] => Ok(format!("ai-tool-select {}\n", env!("CARGO_PKG_VERSION"))),
+        ["--version"] => Ok(format!("ensemble {}\n", env!("CARGO_PKG_VERSION"))),
         ["list"] => list(&store),
         ["explain", "--", command @ ..] if !command.is_empty() => explain(&store, command),
         ["sentences"] => sentences(&store),
@@ -163,7 +163,7 @@ fn person(words: &[&str]) -> Result<String> {
         ["policy", name @ ("commands" | "proven")] => policy(&store, name),
         ["setup", options @ ..] => setup(&store, options),
         ["removal", options @ ..] => removal(&store, options),
-        _ => Err(format!("this is not known: {}\nTry: ai-tool-select help", words.join(" "))),
+        _ => Err(format!("this is not known: {}\nTry: ensemble help", words.join(" "))),
     }
 }
 
@@ -187,10 +187,10 @@ fn heading(store: &Store, state: &State) -> Result<String> {
         "Policy proven: only a way that won in whole jobs is on.\n"
     };
     if store.is_off() {
-        text += "Everything is switched off at the moment. `ai-tool-select on` allows the switches again.\n";
+        text += "Everything is switched off at the moment. `ensemble on` allows the switches again.\n";
     }
     if store.is_stale() {
-        text += "A program changed since the last look, so its functions pass through. `ai-tool-select renew` looks again.\n";
+        text += "A program changed since the last look, so its functions pass through. `ensemble renew` looks again.\n";
     }
     Ok(text)
 }
@@ -208,7 +208,7 @@ fn list(store: &Store) -> Result<String> {
     let wins = all.iter().filter(|s| !s.on && s.win.is_some() && s.function.is_some()).count();
     if wins > 0 && !state.commands {
         text += &format!(
-            "{wins} of the others win on their command and wait for that proof. `ai-tool-select policy commands` turns them on now.\n"
+            "{wins} of the others win on their command and wait for that proof. `ensemble policy commands` turns them on now.\n"
         );
     }
     for s in all {
@@ -391,7 +391,7 @@ fn changes(old: &[Status], new: &[Status]) -> String {
 }
 
 fn unknown(id: &str) -> String {
-    format!("{id} is not a function of an installed tool. See: ai-tool-select list")
+    format!("{id} is not a function of an installed tool. See: ensemble list")
 }
 
 fn stands(store: &Store, state: &State, id: &str) -> Result<String> {
@@ -456,10 +456,7 @@ fn accept(store: &Store, line: &str) -> Result<String> {
     }
     let same = |s: &&Status| s.id != id && s.on && s.offer.as_ref().is_some_and(|o| o.function == offer.function);
     if let Some(other) = all.iter().find(same) {
-        return Err(format!(
-            "{0} is on for the same thing. Take it back first: ai-tool-select accept --not {0}",
-            other.id
-        ));
+        return Err(format!("{0} is on for the same thing. Take it back first: ensemble accept --not {0}", other.id));
     }
     state.by_hand.remove(id);
     state.accepted.insert(id.into(), said.into());
@@ -507,7 +504,7 @@ fn setup(store: &Store, options: &[&str]) -> Result<String> {
         return Ok(text + "\nThis is a preview. Nothing was written. Add --yes to do it.\n");
     }
     change.make(store, true)?;
-    Ok(text + "\nDone. It counts from the next session on. `ai-tool-select removal` takes it back.\n")
+    Ok(text + "\nDone. It counts from the next session on. `ensemble removal` takes it back.\n")
 }
 
 fn removal(store: &Store, options: &[&str]) -> Result<String> {

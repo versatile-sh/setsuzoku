@@ -49,7 +49,7 @@ impl Clipboard {
         };
         ALL.iter().find(there).map(Clipboard).ok_or(
             "no program for the clipboard is here. It looks for wl-copy and wl-paste, xclip, pbcopy and pbpaste, \
-             and powershell.exe. `ai-tool-select paste FILE` works without one"
+             and powershell.exe. `ensemble paste FILE` works without one"
                 .into(),
         )
     }

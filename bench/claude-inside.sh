@@ -36,13 +36,13 @@ session normal-before "wc -l numbers-from-1-to-200"
 rules=(--permission-mode bypassPermissions)
 check "without the setup, the normal mode asks nothing about wc" "$(answer narrow-before 0) $(answer normal-before 0)" "$lines $lines"
 
-ai-tool-select unit add /demo/first-lines.toml --from /demo/first-lines > /dev/null
-ai-tool-select unit add /demo/count-lines.toml --from /demo/count-lines > /dev/null
-ai-tool-select table use /demo/table-1.tsv --invented > /dev/null
+ensemble unit add /demo/first-lines.toml --from /demo/first-lines > /dev/null
+ensemble unit add /demo/count-lines.toml --from /demo/count-lines > /dev/null
+ensemble table use /demo/table-1.tsv --invented > /dev/null
 cp "$HOME/.claude/settings.json" /tmp/settings 2> /dev/null || : > /tmp/no-settings
-ai-tool-select setup --yes > /dev/null
+ensemble setup --yes > /dev/null
 
-session first "cat text" "ai-tool-select table use /demo/table-2.tsv --invented" "cat text" "wc -l numbers-from-1-to-200" "cat text | head -n 1" "cat missing" "cd sub" "cat text" "cd .." "cat text"
+session first "cat text" "ensemble table use /demo/table-2.tsv --invented" "cat text" "wc -l numbers-from-1-to-200" "cat text | head -n 1" "cat missing" "cd sub" "cat text" "cd .." "cat text"
 check "with table 1, cat gives what the tool gives" "$(answer first 0)" "$short"
 check "a new table in the middle of the session changes nothing: cat" "$(answer first 2)" "$short"
 check "a new table in the middle of the session changes nothing: wc" "$(answer first 3)" "$lines"
@@ -51,11 +51,11 @@ check "an error is the one of the command" "$(answer first 5)" "$(printf 'Exit c
 check "after a change of the folder the tool works in the new one" "$(answer first 7)" "$(/demo/first-lines sub/text)"
 check "and in the old one again" "$(answer first 9)" "$short"
 
-session second "cat text" "wc -l numbers-from-1-to-200" "ai-tool-select off" "wc -l numbers-from-1-to-200"
+session second "cat text" "wc -l numbers-from-1-to-200" "ensemble off" "wc -l numbers-from-1-to-200"
 check "a new session follows table 2: cat" "$(answer second 0)" "$plain"
 check "a new session follows table 2: wc" "$(answer second 1)" "$counted"
 check "off counts at once, in the same session" "$(answer second 3)" "$lines"
-ai-tool-select on > /dev/null
+ensemble on > /dev/null
 check "the start of the talk is the same with and without the setup" "$(node /bench/script.mjs start /tmp/log/second.log)" "$(node /bench/script.mjs start /tmp/log/before.log)"
 
 mkdir -p .claude
@@ -75,7 +75,7 @@ session line "wc -l numbers-from-1-to-200"
 check "a rule on the command line that forbids wc still counts" "$(answer line 0)" "Permission to use Bash with command wc -l numbers-from-1-to-200 has been denied."
 rules=(--permission-mode bypassPermissions)
 
-ai-tool-select removal --yes > /dev/null
+ensemble removal --yes > /dev/null
 if [ -e /tmp/no-settings ]; then check "removal leaves no settings behind" "$(ls "$HOME/.claude/settings.json" 2>&1 | grep -c 'No such')" 1
 else check "removal gives the old settings back" "$(cat "$HOME/.claude/settings.json")" "$(cat /tmp/settings)"; fi
 session after "cat text" "wc -l numbers-from-1-to-200"

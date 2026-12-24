@@ -5,7 +5,7 @@ use crate::shell;
 use crate::text::{Doing, Result, is_field};
 use std::path::Path;
 
-const FIRST_LINE: &str = "ai-tool-select-table\t1";
+const FIRST_LINE: &str = "ensemble-table\t1";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Table {
@@ -101,7 +101,7 @@ pub struct Offer {
 impl Offer {
     /// The whole line for a person who takes the loss.
     pub fn yes(&self, id: &str) -> String {
-        format!("ai-tool-select accept {}", shell::quoted(&format!("{id}: {}", self.loss)))
+        format!("ensemble accept {}", shell::quoted(&format!("{id}: {}", self.loss)))
     }
 
     pub fn percent(&self) -> f64 {

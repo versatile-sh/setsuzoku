@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use std::fmt::Write;
 use std::path::{Path, PathBuf};
 
-const FIRST_LINE: &str = "ai-tool-select-plan\t1";
+const FIRST_LINE: &str = "ensemble-plan\t1";
 
 pub struct Store {
     pub root: PathBuf,
@@ -59,9 +59,9 @@ impl Status {
 
 impl Store {
     pub fn open() -> Result<Store> {
-        let own = std::env::var_os("AI_TOOL_SELECT_HOME").map(PathBuf::from);
-        let data = || std::env::var_os("XDG_DATA_HOME").map(|d| PathBuf::from(d).join("ai-tool-select"));
-        let home = || std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share/ai-tool-select"));
+        let own = std::env::var_os("ENSEMBLE_HOME").map(PathBuf::from);
+        let data = || std::env::var_os("XDG_DATA_HOME").map(|d| PathBuf::from(d).join("ensemble"));
+        let home = || std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share/ensemble"));
         let root = own.or_else(data).or_else(home).filter(|p| p.is_absolute());
         root.map(|root| Store { root }).ok_or("this program needs a HOME".into())
     }

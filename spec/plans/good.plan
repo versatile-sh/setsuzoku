@@ -1,4 +1,4 @@
-ai-tool-select-plan	1
+ensemble-plan	1
 table	invented
 function	a.log	instead	1000
 command	git	log

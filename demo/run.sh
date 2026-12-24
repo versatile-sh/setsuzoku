@@ -1,14 +1,14 @@
 #!/bin/sh
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
-program=${1:-$here/../dist/ai-tool-select}
-AI_TOOL_SELECT_HOME=$(mktemp -d)
-export AI_TOOL_SELECT_HOME
-trap 'rm -rf "$AI_TOOL_SELECT_HOME"' EXIT
-file=$AI_TOOL_SELECT_HOME/text
+program=${1:-$here/../dist/ensemble}
+ENSEMBLE_HOME=$(mktemp -d)
+export ENSEMBLE_HOME
+trap 'rm -rf "$ENSEMBLE_HOME"' EXIT
+file=$ENSEMBLE_HOME/text
 seq 1 20 > "$file"
 
-say() { printf '\n$ ai-tool-select %s\n' "$*"; "$program" "$@"; }
+say() { printf '\n$ ensemble %s\n' "$*"; "$program" "$@"; }
 result() { printf '\ncat gives %s lines, wc -l gives: %s\n' "$("$program" run -- cat "$file" < /dev/null | wc -l)" "$("$program" run -- wc -l "$file" < /dev/null)"; }
 
 before=$(sha256sum "$program")

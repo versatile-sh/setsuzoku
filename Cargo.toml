@@ -1,10 +1,11 @@
 [package]
-name = "ai-tool-select"
+name = "ensemble"
 version = "0.0.1"
 edition = "2024"
 rust-version = "1.99"
 license = "MIT"
 description = "Calls the AI tool that a benchmark has proven for a situation, and otherwise changes nothing"
+repository = "https://github.com/versatile-sh/ensemble"
 publish = false
 
 [dependencies]

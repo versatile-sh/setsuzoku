@@ -7,7 +7,7 @@ image=node@sha256:94e2ee3f505eff24c7ce2b866a6df9285f9652c42c9beefd1070ec3effc13e
 
 exec docker run --rm --network none --cpuset-cpus "${CPUS:-0-7}" --cpus 2 --memory 4g --read-only --cap-drop ALL \
     --security-opt no-new-privileges --user "$(id -u):$(id -g)" --tmpfs /tmp:exec --env HOME=/tmp/home \
-    --volume "$here/dist/ai-tool-select:/bin/ai-tool-select:ro" \
+    --volume "$here/dist/ensemble:/bin/ensemble:ro" \
     --volume "$client:/bin/claude:ro" --volume "$fake:/bin/fakemodel:ro" \
     --volume "$here/bench:/bench:ro" --volume "$here/demo:/demo:ro" \
     "$image" bash /bench/claude-inside.sh

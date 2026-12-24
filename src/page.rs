@@ -82,7 +82,7 @@ pub fn print(table: &Table) -> String {
     let known = |s: &&&Switch| s.win.is_some() || UNTOUCHED.iter().any(|(reason, _)| s.reason == *reason);
     let rest: Vec<&Switch> = off.iter().filter(|s| !known(s)).copied().collect();
     if !rest.is_empty() {
-        text += &row(&rest, "`ai-tool-select list` says why");
+        text += &row(&rest, "`ensemble list` says why");
     }
     if !table.tested.is_empty() {
         text += "\n| Tested, but this program cannot call it | For what | Result |\n| --- | --- | --- |\n";

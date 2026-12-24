@@ -102,7 +102,7 @@ fn ours(entry: &Value) -> bool {
     all.into_iter().flatten().any(|h| {
         h["args"][0] == "hook" && EVENTS.iter().any(|(_, which)| h["args"][1] == *which) && {
             let command = h["command"].as_str().unwrap_or_default();
-            Path::new(command).file_name() == Some("ai-tool-select".as_ref())
+            Path::new(command).file_name() == Some("ensemble".as_ref())
         }
     })
 }

@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
-kept=${AI_TOOL_SELECT_BUILD:-$here/target/box}
+kept=${ENSEMBLE_BUILD:-$here/target/box}
 image=rust@sha256:ee8a3230f0354f37138a93947f3e75893448215e160623e125340aa2da114b1d
 target=x86_64-unknown-linux-musl
 mkdir -p "$kept/cargo" "$kept/rustup" "$here/dist"
@@ -19,6 +19,6 @@ box --env RUSTUP_TOOLCHAIN="$version" "$image" sh -euc "
     rustup toolchain install --profile minimal --target $target $version
     cargo fetch --locked"
 box --env RUSTUP_TOOLCHAIN="$version" --network none "$image" cargo build --release --locked --offline --target "$target" --bins --examples
-cp "$kept/target/$target/release/ai-tool-select" "$kept/target/$target/release/examples/timing" \
+cp "$kept/target/$target/release/ensemble" "$kept/target/$target/release/examples/timing" \
     "$kept/target/$target/release/examples/claims" "$here/dist/"
 ls -l "$here/dist"

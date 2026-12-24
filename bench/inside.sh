@@ -2,20 +2,20 @@ set -eu
 mkdir -p "$HOME"
 git config --global --add safe.directory '*'
 u=/store/units
-export AI_TOOL_SELECT_HOME=/tmp/store
-cp -r /store "$AI_TOOL_SELECT_HOME"
-ai-tool-select renew > /dev/null
+export ENSEMBLE_HOME=/tmp/store
+cp -r /store "$ENSEMBLE_HOME"
+ensemble renew > /dev/null
 for f in rtk.git-log rtk.git-diff rtk.grep toon.json html-to-markdown.page ast-grep.outline esbuild.js-minify; do
-    ai-tool-select switch $f on > /dev/null
+    ensemble switch $f on > /dev/null
 done
-run="ai-tool-select run --"
+run="ensemble run --"
 json=/in/vega/data/barley.json
 page=/in/pydocs/python-3.13.7-docs-html/library/json.html
 show() { printf '\n== %s\n' "$1"; shift; timing "$ROUNDS" "$@"; }
 
 cd /in/flask
 show "the wrapper alone" "true" /bin/true --- "true through the wrapper" $run /bin/true \
-    --- "one hook call, no match" sh -c 'echo "{\"session_id\":\"s\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"make\"}}" | exec ai-tool-select hook after' \
+    --- "one hook call, no match" sh -c 'echo "{\"session_id\":\"s\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"make\"}}" | exec ensemble hook after' \
     --- "the shell of that line alone" sh -c 'echo "{\"session_id\":\"s\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"make\"}}" | exec cat'
 show "git log -n 20" "git" git log -n 20 --- "rtk" "$u/rtk@1.4.0/files/rtk" git log -n 20 --- "rtk through the wrapper" $run git log -n 20
 show "git diff of src over 40 commits" "git" git diff HEAD~40 HEAD -- src \
