@@ -1,4 +1,9 @@
-# Security policy
+<a id="security-policy"></a>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/section-security-security-policy-dark.svg">
+  <img src="docs/assets/section-security-security-policy-light.svg" alt="Security policy" width="100%">
+</picture>
 
 Report a vulnerability privately through [versatile.sh/contact](https://versatile.sh/contact). Do not open a public issue for it.
 
@@ -6,7 +11,12 @@ Say which version or commit you use, how to repeat the problem, and what somebod
 
 Only the newest version gets repairs.
 
-## What Setsuzoku does on your computer
+<a id="what-setsuzoku-does-on-your-computer"></a>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/section-security-what-setsuzoku-does-on-your-computer-dark.svg">
+  <img src="docs/assets/section-security-what-setsuzoku-does-on-your-computer-light.svg" alt="What Setsuzoku does on your computer" width="100%">
+</picture>
 
 - It runs the command that you or your agent wrote, with your rights. It is no sandbox, and it makes no command safer.
 - It calls only tools that you installed with `setsuzoku unit add`. A download has to match the SHA-256 in its description. A file that changed later is not called until you say `setsuzoku renew`.

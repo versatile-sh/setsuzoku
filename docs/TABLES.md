@@ -1,8 +1,18 @@
-# All results
+<a id="all-results"></a>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/section-tables-all-results-dark.svg">
+  <img src="assets/section-tables-all-results-light.svg" alt="All results" width="100%">
+</picture>
 
 The [README](../README.md#what-is-on-today) shows what is on, what waits for your yes and what waits for proof in whole jobs. This page shows the rest. The program makes all these tables from the results of [ai-tool-bench](https://github.com/versatile-sh/ai-tool-bench), and a test compares them with both pages.
 
-## What stays untouched, and why
+<a id="what-stays-untouched-and-why"></a>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/section-tables-what-stays-untouched-and-why-dark.svg">
+  <img src="assets/section-tables-what-stays-untouched-and-why-light.svg" alt="What stays untouched, and why" width="100%">
+</picture>
 
 The names are those of `setsuzoku list`.
 
@@ -20,7 +30,12 @@ The names are those of `setsuzoku list`.
 
 Every other call stays as it is, too. The program becomes your command, with the same output, errors and exit code.
 
-## Tested, but this program cannot call it
+<a id="tested-but-this-program-cannot-call-it"></a>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/section-tables-tested-but-this-program-cannot-call-it-dark.svg">
+  <img src="assets/section-tables-tested-but-this-program-cannot-call-it-light.svg" alt="Tested, but this program cannot call it" width="100%">
+</picture>
 
 <!-- made: tested -->
 | Tested, but this program cannot call it | For what | Result |

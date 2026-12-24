@@ -1,8 +1,18 @@
-# Design
+<a id="design"></a>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/section-design-design-dark.svg">
+  <img src="assets/section-design-design-light.svg" alt="Design" width="100%">
+</picture>
 
 State: 24 December 2026.
 
-## In short
+<a id="in-short"></a>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/section-design-in-short-dark.svg">
+  <img src="assets/section-design-in-short-light.svg" alt="In short" width="100%">
+</picture>
 
 - The program is a wrapper. It looks at one command, asks a local table whether a tool is proven for it, and then calls that tool unchanged. In every other case nothing changes.
 - The table is made by a program from one file of the benchmark, `best.json`. The rule for on and off is in the benchmark and nowhere else.
@@ -10,7 +20,12 @@ State: 24 December 2026.
 - <!-- made: today -->Today the table switches on 2 (`jq.pasted-json`, `rtk.wc`) of 37 functions. 8 more are proven shorter on their command and wait for whole jobs or for `policy commands`. 5 made whole jobs cheaper, leave something out and wait for a yes.<!-- /made --> `table today` writes these numbers, and a test compares them with this page.
 - "Best in every case" is a claim that nobody can promise in advance. Our own checks show ways in which it fails. This page says what has to be measured before we may say it.
 
-## Parts
+<a id="parts"></a>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/section-design-parts-dark.svg">
+  <img src="assets/section-design-parts-light.svg" alt="Parts" width="100%">
+</picture>
 
 | Part | Knows | Does not know |
 | --- | --- | --- |
@@ -26,7 +41,12 @@ The table names functions such as `rtk.git-log`. A line counts only when the ins
 
 Units, tables and plans live in `~/.local/share/setsuzoku`. Tables and plans are named by their SHA-256 and never change. A session of Claude Code gets the plan of the moment when it starts, and keeps it. "Back" points to the state before. "Off" is a file that every call looks for, so it counts at once, also in sessions that run.
 
-## The form, and the forms that lost
+<a id="the-form-and-the-forms-that-lost"></a>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/section-design-the-form-and-the-forms-that-lost-dark.svg">
+  <img src="assets/section-design-the-form-and-the-forms-that-lost-light.svg" alt="The form, and the forms that lost" width="100%">
+</picture>
 
 | Way to plug in a tool | New build | Result |
 | --- | --- | --- |
@@ -45,7 +65,12 @@ Units, tables and plans live in `~/.local/share/setsuzoku`. Tables and plans are
 
 Read for this on 24 December 2026: the page on shims of [mise](https://mise.jdx.dev/dev-tools/shims.html) (each call of a shim pays for the lookup again, so ours reads one small file), the plugin page of [asdf](https://asdf-vm.com/plugins/create.html), the provider specification of [OpenFeature](https://openfeature.dev/specification/sections/providers) (an error gives the default answer, as here), and [The Update Framework](https://theupdateframework.github.io/specification/latest/) 1.0.37 (for the part that comes later). We found no numbers for the start of WebAssembly programs and did not measure it.
 
-## What the wrapper promises
+<a id="what-the-wrapper-promises"></a>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/section-design-what-the-wrapper-promises-dark.svg">
+  <img src="assets/section-design-what-the-wrapper-promises-light.svg" alt="What the wrapper promises" width="100%">
+</picture>
 
 1. **Nothing chosen means nothing changed.** The wrapper replaces itself with the original command (`execve`). The process number, the open files, the order of output and errors, the signals and the exit code are those of the command, because it is the command.
 2. **A tool that answers gives its own bytes.** Output, errors and exit code are passed on as they came. Output and errors that go to two places can reach them in another order.
@@ -66,7 +91,12 @@ Where the wrapper can be noticed, when it is used on a command line:
 - The "kind of request" is not looked at, because no test measures it yet.
 - A file that was changed on purpose without a trace in size, times and number is not noticed in a call. `list` and `renew` read the whole file and notice it.
 
-## Claude Code
+<a id="claude-code"></a>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/section-design-claude-code-dark.svg">
+  <img src="assets/section-design-claude-code-light.svg" alt="Claude Code" width="100%">
+</picture>
 
 The setup writes two hooks into the settings: one at the start of a session, one **after** each Bash command. It shows the change first. Taking it back gives the old bytes back. If somebody changed the file since, only our two hooks go away.
 
@@ -87,7 +117,12 @@ The first form of this program changed the command before it ran. It lost for a 
 - A new table in the middle of a session changes nothing in that session.
 - After `cd`, the tool works in the new folder.
 
-## Is one wrapper "best in every case"?
+<a id="is-one-wrapper-best-in-every-case"></a>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/section-design-is-one-wrapper-best-in-every-case-dark.svg">
+  <img src="assets/section-design-is-one-wrapper-best-in-every-case-light.svg" alt="Is one wrapper &quot;best in every case&quot;?" width="100%">
+</picture>
 
 The idea: if we know the best tool for each thing, a wrapper that picks it must win everywhere. Four things stand against it.
 
@@ -119,7 +154,12 @@ So two gains do not add up, and a pair can lose everything without an error. The
 
 And there is a limit that no test removes: "every case" has no end. The most we could ever say is "not worse than each single tool in each kind of job that we measured, within a margin".
 
-## The rule for "on"
+<a id="the-rule-for-on"></a>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/section-design-the-rule-for-on-dark.svg">
+  <img src="assets/section-design-the-rule-for-on-light.svg" alt="The rule for &quot;on&quot;" width="100%">
+</picture>
 
 **It is not here.** The benchmark asks eleven questions about each tool in each test, and writes the answers into `results/best.json`: on, off or won with a named loss, the first question that failed, and a sentence for people. Its exact rules have [the list](https://github.com/versatile-sh/ai-tool-bench/blob/main/docs/EXACT-RULES.md#when-a-tool-should-be-called). Two rules in two places would drift apart.
 
@@ -133,7 +173,12 @@ What this means today stands in the tables of the [README](../README.md#what-is-
 
 The added time is not measured yet, so no row says anything about it.
 
-### Two policies
+<a id="two-policies"></a>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/section-design-two-policies-dark.svg">
+  <img src="assets/section-design-two-policies-light.svg" alt="Two policies" width="100%">
+</picture>
 
 The benchmark says what is proven. How much proof is enough for a function to run is the choice of a person, so it is in this program.
 
@@ -148,7 +193,12 @@ The benchmark says what is proven. How much proof is enough for a function to ru
 - **A better reason goes first.** A way that was also tested in whole jobs, a loss that you accepted and a switch by hand all count more than a win on the command. If two functions are on for such a reason and fit one command, neither runs.
 - `policy` is a change like every other: it counts from the next session on, and `back` undoes it.
 
-### Won with a named loss
+<a id="won-with-a-named-loss"></a>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/section-design-won-with-a-named-loss-dark.svg">
+  <img src="assets/section-design-won-with-a-named-loss-light.svg" alt="Won with a named loss" width="100%">
+</picture>
 
 `best.json` has a third state, `named_loss`. The benchmark gives it, by [its own rule](https://github.com/versatile-sh/ai-tool-bench/blob/main/docs/EXACT-RULES.md#won-with-a-named-loss): whole jobs were cheaper and as good, the single output leaves something out, and all of it has a name and a count. Here such a function is off. `table make` writes a second line for it, `loss`, with what is missing, the change of the price, the number of examples, the recorded jobs and the test.
 
@@ -165,7 +215,12 @@ A yes is one line in the kept state: `accept`, the function, and the words of th
 - **Two ways for one function** are both listed, the cheaper one first, each with its own loss. After a yes to one, a yes to the other is refused until the first is taken back.
 - **Pasted text and commands are apart.** The recordings are about texts that a person pasted, so [`paste`](#text-that-a-person-hands-over) has ways of its own. For `cat FILE.html` the program still says only what was recorded.
 
-### Text that a person hands over
+<a id="text-that-a-person-hands-over"></a>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/section-design-text-that-a-person-hands-over-dark.svg">
+  <img src="assets/section-design-text-that-a-person-hands-over-light.svg" alt="Text that a person hands over" width="100%">
+</picture>
 
 `paste` makes one text shorter and gives it back to the person. It has its own functions, with `way = "paste"` in the unit, because the proof is another one.
 
@@ -175,7 +230,12 @@ A yes is one line in the kept state: `accept`, the function, and the words of th
 - **The original is the answer to every problem.** Too much time, a wrong exit code, words on standard error, not shorter: the text comes back byte for byte.
 - **The clipboard is read back after writing.** If it does not hold the shorter text, the old one goes back in. Only plain text is asked for, so a page copied from a browser comes without its tags, and nothing happens to it. Wayland, X11, macOS and Windows have a call each. Three of them ran with stand-ins in a test, X11 not even that, and none with a real clipboard.
 
-### Ways without a tool
+<a id="ways-without-a-tool"></a>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/section-design-ways-without-a-tool-dark.svg">
+  <img src="assets/section-design-ways-without-a-tool-light.svg" alt="Ways without a tool" width="100%">
+</picture>
 
 Often a flag of the plain command saves as much as a tool. `git status -sb` prints what rtk prints. So the benchmark judges these ways too, by the same rule, in the list `plain` of `best.json`. Here they are units like any other, but without a download: `units/git-short.toml`, `units/wc-short.toml` and `units/html-text.toml` call the programs that are already there.
 
@@ -187,7 +247,12 @@ Three of them need care, because the plain change can lose something. Their call
 | `find FOLDER ... -printf "%P\n"` | with two starting folders nobody sees which one a file is in | it answers only for one starting folder |
 | `ls -R` inside the folder | nothing | it goes into the folder first |
 
-### Sentences for the instructions
+<a id="sentences-for-the-instructions"></a>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/section-design-sentences-for-the-instructions-dark.svg">
+  <img src="assets/section-design-sentences-for-the-instructions-light.svg" alt="Sentences for the instructions" width="100%">
+</picture>
 
 `best.json` has a third list, `sentences`. The benchmark judges it by the same rule, from whole jobs. `table make` copies each one into a line of the table: `sentence`, then its name, on or off, the test, the number of examples, the reason and the text. A sentence belongs to no unit.
 
@@ -201,7 +266,12 @@ Three of them need care, because the plain change can lose something. Their call
 
 The second way becomes possible when a test has a side that does exactly this, and when tables are signed.
 
-### The whole-job test that is missing
+<a id="the-whole-job-test-that-is-missing"></a>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/section-design-the-whole-job-test-that-is-missing-dark.svg">
+  <img src="assets/section-design-the-whole-job-test-that-is-missing-light.svg" alt="The whole-job test that is missing" width="100%">
+</picture>
 
 A shorter `git diff` saves tokens in one output. If the agent then opens the file to see the lines around the change, the job costs more. No test of an output can show that. The plan stands in [the list of functions](https://github.com/versatile-sh/ai-tool-bench/blob/main/docs/FUNCTIONS.md#whole-jobs-with-the-plain-ways-not-started) of the benchmark: four sides, 5 jobs in 13 projects, 2 wordings, 520 sessions. At $0.14 for a session, the average list price of our sessions so far, that is about $73, and half of it for the first part. The count that costs nothing is done, and it speaks against this test as it stands. In usual jobs, all ways without a loss [together can save 2.0% of the price at most](https://github.com/versatile-sh/ai-tool-bench/blob/main/docs/FUNCTIONS.md#what-a-whole-job-can-save-at-most), and a recording of this size cannot see so little. So the jobs must be full of these commands, and the wrapper must act in them.
 
@@ -209,7 +279,12 @@ A shorter `git diff` saves tokens in one output. If the agent then opens the fil
 
 A test can have kinds of question, such as "who calls this function". The benchmark then says on or off for each kind. A command does not show which kind it belongs to. So this program calls a tool only if it is on for all kinds. A narrower rule, such as "only in a large project", needs a test that has the size of the project as a kind.
 
-## After each new result
+<a id="after-each-new-result"></a>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/section-design-after-each-new-result-dark.svg">
+  <img src="assets/section-design-after-each-new-result-light.svg" alt="After each new result" width="100%">
+</picture>
 
 ```sh
 setsuzoku update PATH/ai-tool-bench/results
@@ -221,7 +296,12 @@ A file that is broken, has another form or holds one row twice changes nothing. 
 
 A result about a tool without a description, such as codemod or Graphify, has nothing to turn on. The table keeps it in a line `tested`, `update` tells when its verdict changes, and `setsuzoku tested` shows them all. So every new verdict arrives with new results, and without new code.
 
-## The benchmark of the wrapper (not built)
+<a id="the-benchmark-of-the-wrapper-not-built"></a>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/section-design-the-benchmark-of-the-wrapper-not-built-dark.svg">
+  <img src="assets/section-design-the-benchmark-of-the-wrapper-not-built-light.svg" alt="The benchmark of the wrapper (not built)" width="100%">
+</picture>
 
 Written down now, before there is a result.
 
@@ -232,7 +312,12 @@ Written down now, before there is a result.
 - **Third question:** the wrapper with an empty table is not slower and not dearer than no tool, beyond the margin.
 - **Size:** with differences of about 25% between libraries (an assumption; the running benchmark will give the real number), a margin of 10% needs about 43 libraries, and 5% about 162. With six sides and one job each, that is 258 and 972 sessions. At $0.14 for a session, the average list price of our sessions so far, that is about $36 and $136, before repeats.
 
-## Time and weight
+<a id="time-and-weight"></a>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/section-design-time-and-weight-dark.svg">
+  <img src="assets/section-design-time-and-weight-light.svg" alt="Time and weight" width="100%">
+</picture>
 
 **The table is provisional and must not be quoted.** The computer was busy (load 116 on 16 threads). `bench/weight.sh` measures the wrapper and every tool on the same inputs. It refuses to start while programs wait for a processor more than 10% of the time.
 
@@ -247,7 +332,12 @@ The aim is less than 10 ms for each call.
 
 **The weight of each tool is not measured yet**, for the same reason. The words are fixed now: added time below 0.1 seconds is "not noticeable", up to 1 second "noticeable", above that "slow". Size on disk does not depend on the load: toon 0.1 MB (and it needs Node), jq 2.2 MB, html-to-markdown 4.6 MB, esbuild 11 MB, ponytail 13 MB, rtk 14 MB, caveman 32 MB, ast-grep 56 MB, difftastic 87 MB. The wrapper has about 1 MB.
 
-## Rust and Rattle
+<a id="rust-and-rattle"></a>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/section-design-rust-and-rattle-dark.svg">
+  <img src="assets/section-design-rust-and-rattle-light.svg" alt="Rust and Rattle" width="100%">
+</picture>
 
 The wrapper is written in Rust. The owner also wants the two small parts, the decision and the copying of bytes, in [Rattle](https://github.com/anthropics/rattle), a language whose programs come with proofs. Read at commit `3237c149`:
 
@@ -255,7 +345,12 @@ The wrapper is written in Rust. The owner also wants the two small parts, the de
 - Its compiler has to be built from the source in several stages. The second of five is the first that can prove a user program. The later ones make the compiler faster and check that it can build itself. No stage checks the proofs about the compiler, so the compiler has to be trusted.
 - `spec/README.md` describes the two parts, and `tests/shared.rs` tests any program against it. The Rust program passes. The Rattle program is not written: its compiler is not built yet, because the recordings of the benchmark come first.
 
-## Licences
+<a id="licences"></a>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/section-design-licences-dark.svg">
+  <img src="assets/section-design-licences-light.svg" alt="Licences" width="100%">
+</picture>
 
 We copy no code of a tool. `unit add` fetches the original from its own address and checks the hash. So the licence of a tool counts between its authors and the person who installs it.
 
@@ -274,7 +369,12 @@ For the same reason the functions of rtk for test output are not in the unit: a 
 
 Our program uses only libraries with free licences (MIT, Apache-2.0, Zlib and the like). `build.sh` builds it with musl, which is MIT. A static build with glibc would put LGPL code into our file, so do not ship one. It also collects the licence texts of these libraries in `dist/LIBRARIES.txt`, and the archive that people download holds that file.
 
-## Later
+<a id="later"></a>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/section-design-later-dark.svg">
+  <img src="assets/section-design-later-light.svg" alt="Later" width="100%">
+</picture>
 
 Not built. Sizes are a guess: small is under 200 lines, medium under 800.
 
@@ -286,7 +386,12 @@ Not built. Sizes are a guess: small is under 200 lines, medium under 800.
 | The benchmark of the wrapper | in ai-tool-bench, as sides of its test with whole jobs | medium, plus the cost above |
 | Other agents than Claude Code | a file beside `src/claude.rs` | small for each |
 
-## One step of a joined line: tried and rejected
+<a id="one-step-of-a-joined-line-tried-and-rejected"></a>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/section-design-one-step-of-a-joined-line-tried-and-rejected-dark.svg">
+  <img src="assets/section-design-one-step-of-a-joined-line-tried-and-rejected-light.svg" alt="One step of a joined line: tried and rejected" width="100%">
+</picture>
 
 Most lines of Claude Code hold several commands. After they ran, nobody can say which part of the output belongs to which command. Two ways to reach one step lost:
 
@@ -304,7 +409,12 @@ Most lines of Claude Code hold several commands. After they ran, nobody can say 
 
 So the folder would add a start to every call of `git`, for all programs, and gain almost nothing. The time of a call was not measured, and macOS was not tried. It is worth another look if Claude Code stops bringing its own `grep`, or if a shorter `git diff` is proven.
 
-## Decided
+<a id="decided"></a>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/section-design-decided-dark.svg">
+  <img src="assets/section-design-decided-light.svg" alt="Decided" width="100%">
+</picture>
 
 - The name of the program stands in `Cargo.toml`, and all code takes it from there. Tables and plans do not hold it. We publish nothing on crates.io or npm, so what stands there under our name is not ours.
 - The normal policy is `proven`: a way that needs the proof in whole jobs waits for it. `commands` is there for a person who asks.
@@ -314,6 +424,11 @@ So the folder would add a start to every call of `git`, for all programs, and ga
 - One test for each function in the benchmark. jq is a unit, because it is the simplest way that toon has to beat.
 - Rust first. The parts in Rattle wait until the recordings of the benchmark are done.
 
-## Open for the owner
+<a id="open-for-the-owner"></a>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/section-design-open-for-the-owner-dark.svg">
+  <img src="assets/section-design-open-for-the-owner-light.svg" alt="Open for the owner" width="100%">
+</picture>
 
 **Whole jobs with Claude.** A function is on only when Claude did whole jobs with that version of the tool and nothing got worse. Without these sessions every function stays off, and they cost money.

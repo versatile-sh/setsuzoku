@@ -3,15 +3,15 @@
     <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/assets/banner-hero-phone-dark.svg">
     <source media="(max-width: 600px)" srcset="docs/assets/banner-hero-phone-light.svg">
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-hero-dark.svg">
-    <img src="docs/assets/banner-hero-light.svg" alt="Setsuzoku: A tool runs only where it is proven. One program around the tools that promise to save tokens for AI coding agents. The picture shows 5 commands as lines. Only wc -l gets a tool, rtk, and its line comes out 68.3% shorter. The others run straight through." width="100%">
+    <img src="docs/assets/banner-hero-light.svg" alt="The mark of Setsuzoku: two leaves, one black or white and one pink, that hold each other. Setsuzoku: A tool runs only where it is proven. One program around the tools that promise to save tokens for AI coding agents." width="100%">
   </picture>
 </p>
 
 <p align="center">
-  <a href="#the-first-minute">The first minute</a> ·
+  <a href="#install">Install</a> ·
   <a href="#what-is-on-today">What is on today</a> ·
   <a href="docs/DESIGN.md">Design</a> ·
-  <a href="https://github.com/versatile-sh/ai-tool-bench">The tests behind it</a>
+  <a href="https://github.com/versatile-sh/ai-tool-bench">Every result behind each switch</a>
 </p>
 
 <a id="what-it-is"></a>
@@ -21,9 +21,34 @@
   <img src="docs/assets/section-what-it-is-light.svg" alt="What it is" width="100%">
 </picture>
 
-Many tools promise to save tokens for AI coding agents. Some do, some do it only for one command, and some lose what the agent needed. Setsuzoku is one program that sits around all of them. For each command it asks a table: is a tool **proven** to help here? If yes, it calls that tool, unchanged. If not, your command runs as if nothing were installed.
+Many tools promise to save tokens for AI coding agents; some do it only for one command, and some lose what the agent needed. Setsuzoku calls one only where it is **proven** to help, and everything else runs as if nothing were installed.
 
-"Proven" takes two things. A text got shorter without a loss, or a whole job with an AI got cheaper. And in tests with whole jobs nothing got worse: not the answers, not the price, not the time. We measure that ourselves, in [ai-tool-bench](https://github.com/versatile-sh/ai-tool-bench), and the table is made from those results by a program.
+<a id="how-it-works"></a>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/section-how-it-works-dark.svg">
+  <img src="docs/assets/section-how-it-works-light.svg" alt="How it works" width="100%">
+</picture>
+
+<p align="center">
+  <picture>
+    <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/assets/diagram-how-phone-dark.svg">
+    <source media="(max-width: 600px)" srcset="docs/assets/diagram-how-phone-light.svg">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/diagram-how-dark.svg">
+    <img src="docs/assets/diagram-how-light.svg" alt="How Setsuzoku works, drawn with the two leaves of its mark. Joined: a tool wins. Your agent runs wc -l, the tool rtk answers, and a typical output is 68.3% shorter. Apart: no tool wins. Your agent runs npm test, your own command runs, and your agent reads the same text as always." width="100%">
+  </picture>
+</p>
+
+<details>
+<summary><b>The same in five steps</b></summary>
+
+1. **You install the tools that you want,** unchanged from their makers, checked by hash.
+2. **The table says on or off.** It cannot bring in a program.
+3. **A tool wins:** the two join, and the tool runs for your command.
+4. **No tool wins,** or the tool fails, is too slow or saves no text: your command runs as it always did.
+5. **New results make a new table.** `setsuzoku update` tells you what changes, and why.
+
+</details>
 
 <a id="what-is-on-today"></a>
 
@@ -39,7 +64,12 @@ Many tools promise to save tokens for AI coding agents. Some do, some do it only
 | `wc -l` | `rtk wc -l` | output shorter by **68.3%** |
 <!-- /made -->
 
-These need your yes first, because they leave something out. `setsuzoku waiting` shows the line for it.
+**Pasted web pages and JavaScript wait for your yes,** because the tool leaves something out.
+
+<details>
+<summary><b>What each way saves, and what it leaves out</b></summary>
+
+`setsuzoku waiting` shows the line that turns one on.
 
 <!-- made: waiting -->
 | Text that you paste | Way | Whole job cheaper by | What it leaves out |
@@ -49,8 +79,22 @@ These need your yes first, because they leave something out. `setsuzoku waiting`
 | a JavaScript file | `esbuild.pasted-js` | **24.6%** | 500 of 533 comment starts, 31 of 115 function names, 44 of 1,543 text starts and 6 of 225 member names |
 <!-- /made -->
 
+</details>
+
+[All results, also the bad ones](docs/TABLES.md).
+
+<details>
+<summary><b>What “proven” means, and what these numbers hold for</b></summary>
+
+**Proven:** a text got shorter without a loss, or a whole job with an AI got cheaper, and in tests with whole jobs neither the answers, the price nor the time got worse. We measure that in [ai-tool-bench](https://github.com/versatile-sh/ai-tool-bench), and a program makes the table from the results.
+
 - The prices come from complete recordings of whole jobs with Claude: one question about one pasted text. A longer talk was not measured, and neither was a job in which Claude changes the text.
 - JavaScript was measured with everything that esbuild shortens: no comments, and short names for local variables. TypeScript was not measured, so it stays as it is.
+
+</details>
+
+<details>
+<summary><b>More commands, which wait for proof in whole jobs</b></summary>
 
 For these commands a way is proven shorter and loses nothing:
 
@@ -73,44 +117,38 @@ For these commands a way is proven shorter and loses nothing:
 
 Everything else stays untouched. [All results, also the bad ones](docs/TABLES.md), are on a page of their own.
 
-<a id="how-it-works"></a>
+</details>
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/section-how-it-works-dark.svg">
-  <img src="docs/assets/section-how-it-works-light.svg" alt="How it works" width="100%">
-</picture>
-
-<p align="center">
-  <picture>
-    <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/assets/diagram-how-phone-dark.svg">
-    <source media="(max-width: 600px)" srcset="docs/assets/diagram-how-phone-light.svg">
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/diagram-how-dark.svg">
-    <img src="docs/assets/diagram-how-light.svg" alt="How a command travels. Your agent runs two commands, wc -l and npm test. The program looks both up in its table, which is made from tests of whole jobs with Claude, with and without each tool. For wc -l the tool rtk is proven, so rtk answers, and your agent reads 68.3% less. For npm test nothing is proven, so your own command answers, and your agent reads the same text as always." width="100%">
-  </picture>
-</p>
-
-1. **You install the tools that you want.** Each comes from its own makers, unchanged, and its hash has to match.
-2. **The table says on or off,** for each thing that a tool can do. It cannot bring in a program.
-3. **A command that matches gets its tool.** Every other command runs as it always did, with the same output, errors and exit code.
-4. **In every doubt the original stays:** the tool fails, takes too long, or gives a text that is not shorter.
-5. **New results make a new table.** `setsuzoku update` tells you what changes, and why.
-
-<a id="the-first-minute"></a>
+<a id="install"></a>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/section-the-first-minute-dark.svg">
-  <img src="docs/assets/section-the-first-minute-light.svg" alt="The first minute" width="100%">
+  <img src="docs/assets/section-the-first-minute-light.svg" alt="Install" width="100%">
 </picture>
 
-Long data, code or web pages that you hand to an AI cost money each time it reads them. `paste` makes them shorter first. The lines below come from a real run on 24 December 2026; `data.json` and `page.html` are a list of browser versions and a page of documentation.
-
-**Install.** It runs on Linux with an x86-64 processor. One command fetches the program and checks its hash:
+On Linux with an x86-64 processor, one command fetches the program and checks its hash:
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/versatile-sh/setsuzoku/main/install.sh | sh
 ```
 
 This works from the first release on. Until then, build it: you need Docker, and `./build.sh` makes the file `dist/setsuzoku`. Put it into a folder of your `PATH`. It is not on crates.io, npm or Homebrew.
+
+**One real run,** on 24 December 2026: a tool, the table, then a pasted JSON file gets shorter.
+
+```console
+$ setsuzoku unit add units/jq.toml
+jq 1.8.1 is installed, and its hash is right. Licence MIT, https://github.com/jqlang/jq
+Functions: jq.json-compact, jq.pasted-json
+$ setsuzoku table use tables/today.tsv
+$ setsuzoku paste data.json > short.json
+setsuzoku: JSON, by jq.pasted-json: 37% shorter, 13863 to 8739 bytes. In our tests this way leaves nothing out.
+```
+
+<details>
+<summary><b>The whole first minute: a web page, your yes, the clipboard</b></summary>
+
+Long data, code or web pages that you hand to an AI cost money each time it reads them. `paste` makes them shorter first. The lines below come from a real run on 24 December 2026; `data.json` and `page.html` are a list of browser versions and a page of documentation.
 
 **Take the first tools and the table,** from this folder:
 
@@ -154,6 +192,37 @@ The percent in these lines is the length of your text. A whole job costs less by
 
 **From the clipboard:** copy, run `setsuzoku paste --clipboard`, paste. This was tested only with stand-ins for the clipboard, and never with a real one.
 
+</details>
+
+<a id="what-you-can-rely-on"></a>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/section-what-you-can-rely-on-dark.svg">
+  <img src="docs/assets/section-what-you-can-rely-on-light.svg" alt="What you can rely on" width="100%">
+</picture>
+
+- **Nothing chosen, nothing changed:** your command runs as it is.
+- **A tool that fails was never there:** you get the original output.
+- **A table cannot bring in a program.**
+- **The tools stay the originals:** we change nothing in them.
+- **It is no sandbox:** tools run with your rights. [More](SECURITY.md).
+
+<details>
+<summary><b>The same five, with every condition</b></summary>
+
+- **Nothing chosen, nothing changed.** The program becomes your command: same output, same errors, same order, same exit code, same signals.
+- **A tool that fails was never there.** If it crashes, takes too long, gives a wrong exit code or a text that is not shorter, the original output stays.
+- **A table cannot bring in a program.** It can only say on or off for tools that you installed, in the version that was measured.
+- **Tools stay the originals.** We copy no code and change nothing in them. Each has its own licence; the list is in the [design](docs/DESIGN.md#licences).
+- **It is no sandbox.** Tools run with your rights, and we do not check their code. [SECURITY.md](SECURITY.md) says more, and where to report a hole.
+
+Linux on x86-64 is the only system that we tried.
+
+</details>
+
+<details>
+<summary><b>Use it with Claude Code, and see what it does</b></summary>
+
 <a id="use-it"></a>
 
 <picture>
@@ -183,6 +252,11 @@ Your command always runs first, unchanged, under your own rules. If a tool is pr
 
 **When there are new results:** `setsuzoku update PATH/ai-tool-bench/results --look` shows what would change, and why. Without `--look` it changes it, from the next session on. A tool that is proven goes on. A tool that lost its proof goes off.
 
+</details>
+
+<details>
+<summary><b>You have the last word: accept, switch, undo</b></summary>
+
 <a id="you-have-the-last-word"></a>
 
 <picture>
@@ -200,6 +274,11 @@ Your command always runs first, unchanged, under your own rules. If a tool is pr
 | `setsuzoku off` | stops everything at once |
 
 **A saving holds for the jobs that were recorded:** questions about one text that a person pasted. A name with `pasted` in it is a way for `paste`, and only there. When Claude itself reads the file with `cat`, nobody has measured the price yet.
+
+</details>
+
+<details>
+<summary><b>Add a tool, in one text file</b></summary>
 
 <a id="add-a-tool"></a>
 
@@ -225,6 +304,11 @@ Nobody writes a table by hand. New results make the table, the tables of these p
 ./tables/renew.sh PATH/ai-tool-bench/results
 ```
 
+</details>
+
+<details>
+<summary><b>Development and tests</b></summary>
+
 <a id="development-and-tests"></a>
 
 <picture>
@@ -244,20 +328,10 @@ Nobody writes a table by hand. New results make the table, the tables of these p
 
 Why it is built this way, what is not proven, and what comes later: [docs/DESIGN.md](docs/DESIGN.md).
 
-<a id="what-you-can-rely-on"></a>
+</details>
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/section-what-you-can-rely-on-dark.svg">
-  <img src="docs/assets/section-what-you-can-rely-on-light.svg" alt="What you can rely on" width="100%">
-</picture>
-
-- **Nothing chosen, nothing changed.** The program becomes your command: same output, same errors, same order, same exit code, same signals.
-- **A tool that fails was never there.** If it crashes, takes too long, gives a wrong exit code or a text that is not shorter, the original output stays.
-- **A table cannot bring in a program.** It can only say on or off for tools that you installed, in the version that was measured.
-- **Tools stay the originals.** We copy no code and change nothing in them. Each has its own licence; the list is in the [design](docs/DESIGN.md#licences).
-- **It is no sandbox.** Tools run with your rights, and we do not check their code. [SECURITY.md](SECURITY.md) says more, and where to report a hole.
-
-Linux on x86-64 is the only system that we tried.
+<details>
+<summary><b>Report a problem, or send a change</b></summary>
 
 <a id="contributing"></a>
 
@@ -268,6 +342,8 @@ Linux on x86-64 is the only system that we tried.
 
 A command that came back different, or a tool that is missing: [open an issue](https://github.com/versatile-sh/setsuzoku/issues/new/choose). [CONTRIBUTING.md](CONTRIBUTING.md) says how a change gets in, and the [code of conduct](CODE_OF_CONDUCT.md) counts for everybody.
 
+</details>
+
 <a id="license"></a>
 
 <picture>
@@ -275,4 +351,4 @@ A command that came back different, or a tool that is missing: [open an issue](h
   <img src="docs/assets/section-license-light.svg" alt="License" width="100%">
 </picture>
 
-[MIT](LICENSE). The icons in the pictures are [Phosphor Icons](https://phosphoricons.com), MIT, too.
+[MIT](LICENSE).

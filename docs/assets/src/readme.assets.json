@@ -42,7 +42,7 @@
     [
       "the-first-minute",
       "",
-      "The first minute",
+      "Install",
       ""
     ],
     [
@@ -86,138 +86,281 @@
       "",
       "License",
       ""
+    ],
+    [
+      "design-design",
+      "",
+      "Design",
+      ""
+    ],
+    [
+      "design-in-short",
+      "",
+      "In short",
+      ""
+    ],
+    [
+      "design-parts",
+      "",
+      "Parts",
+      ""
+    ],
+    [
+      "design-the-form-and-the-forms-that-lost",
+      "",
+      "The form, and the forms that lost",
+      ""
+    ],
+    [
+      "design-what-the-wrapper-promises",
+      "",
+      "What the wrapper promises",
+      ""
+    ],
+    [
+      "design-claude-code",
+      "",
+      "Claude Code",
+      ""
+    ],
+    [
+      "design-is-one-wrapper-best-in-every-case",
+      "",
+      "Is one wrapper \"best in every case\"?",
+      ""
+    ],
+    [
+      "design-the-rule-for-on",
+      "",
+      "The rule for \"on\"",
+      ""
+    ],
+    [
+      "design-two-policies",
+      "sub",
+      "Two policies",
+      ""
+    ],
+    [
+      "design-won-with-a-named-loss",
+      "sub",
+      "Won with a named loss",
+      ""
+    ],
+    [
+      "design-text-that-a-person-hands-over",
+      "sub",
+      "Text that a person hands over",
+      ""
+    ],
+    [
+      "design-ways-without-a-tool",
+      "sub",
+      "Ways without a tool",
+      ""
+    ],
+    [
+      "design-sentences-for-the-instructions",
+      "sub",
+      "Sentences for the instructions",
+      ""
+    ],
+    [
+      "design-the-whole-job-test-that-is-missing",
+      "sub",
+      "The whole-job test that is missing",
+      ""
+    ],
+    [
+      "design-after-each-new-result",
+      "",
+      "After each new result",
+      ""
+    ],
+    [
+      "design-the-benchmark-of-the-wrapper-not-built",
+      "",
+      "The benchmark of the wrapper (not built)",
+      ""
+    ],
+    [
+      "design-time-and-weight",
+      "",
+      "Time and weight",
+      ""
+    ],
+    [
+      "design-rust-and-rattle",
+      "",
+      "Rust and Rattle",
+      ""
+    ],
+    [
+      "design-licences",
+      "",
+      "Licences",
+      ""
+    ],
+    [
+      "design-later",
+      "",
+      "Later",
+      ""
+    ],
+    [
+      "design-one-step-of-a-joined-line-tried-and-rejected",
+      "",
+      "One step of a joined line: tried and rejected",
+      ""
+    ],
+    [
+      "design-decided",
+      "",
+      "Decided",
+      ""
+    ],
+    [
+      "design-open-for-the-owner",
+      "",
+      "Open for the owner",
+      ""
+    ],
+    [
+      "tables-all-results",
+      "",
+      "All results",
+      ""
+    ],
+    [
+      "tables-what-stays-untouched-and-why",
+      "",
+      "What stays untouched, and why",
+      ""
+    ],
+    [
+      "tables-tested-but-this-program-cannot-call-it",
+      "",
+      "Tested, but this program cannot call it",
+      ""
+    ],
+    [
+      "contributing-page-contributing",
+      "",
+      "Contributing",
+      ""
+    ],
+    [
+      "contributing-page-what-belongs-here-and-what-does-not",
+      "",
+      "What belongs here, and what does not",
+      ""
+    ],
+    [
+      "contributing-page-requirements",
+      "",
+      "Requirements",
+      ""
+    ],
+    [
+      "contributing-page-before-a-pull-request",
+      "",
+      "Before a pull request",
+      ""
+    ],
+    [
+      "security-security-policy",
+      "",
+      "Security policy",
+      ""
+    ],
+    [
+      "security-what-setsuzoku-does-on-your-computer",
+      "",
+      "What Setsuzoku does on your computer",
+      ""
+    ],
+    [
+      "conduct-code-of-conduct",
+      "",
+      "Code of conduct",
+      ""
+    ],
+    [
+      "conduct-what-we-ask-of-everyone",
+      "",
+      "What we ask of everyone",
+      ""
+    ],
+    [
+      "conduct-what-we-do-not-accept",
+      "",
+      "What we do not accept",
+      ""
+    ],
+    [
+      "conduct-when-something-goes-wrong",
+      "",
+      "When something goes wrong",
+      ""
+    ],
+    [
+      "spec-the-two-small-parts-exactly",
+      "",
+      "The two small parts, exactly",
+      ""
+    ],
+    [
+      "spec-commands-under-test",
+      "",
+      "Commands under test",
+      ""
+    ],
+    [
+      "spec-the-plan",
+      "",
+      "The plan",
+      ""
+    ],
+    [
+      "spec-the-decision",
+      "",
+      "The decision",
+      ""
+    ],
+    [
+      "spec-the-copying",
+      "",
+      "The copying",
+      ""
     ]
   ],
-  "diagrams": [
-    {
-      "slug": "how",
-      "kind": "system",
-      "why": "A stranger asks what happens to a command, so two real ones go through the picture: one with a proven tool and one without.",
+  "diagrams": [],
+  "diagramsWhy": "The two pictures are drawn in the leaf shape by pictures.mjs, from \"pictures\" below.",
+  "pictures": {
+    "how": {
       "says": "A tool is called only where our tests say that it pays.",
-      "label": "How a command travels. Your agent runs two commands, wc -l and npm test. The program looks both up in its table, which is made from tests of whole jobs with Claude, with and without each tool. For wc -l the tool rtk is proven, so rtk answers, and your agent reads 68.3% less. For npm test nothing is proven, so your own command answers, and your agent reads the same text as always.",
-      "columns": [
+      "label": "How Setsuzoku works, drawn with the two leaves of its mark. Joined: a tool wins. Your agent runs wc -l, the tool rtk answers, and a typical output is 68.3% shorter. Apart: no tool wins. Your agent runs npm test, your own command runs, and your agent reads the same text as always.",
+      "runs": "you run",
+      "wins": "tool that wins",
+      "none": "no tool",
+      "cases": [
         {
-          "head": "Your agent runs a command",
-          "nodes": [
-            {
-              "id": "wc",
-              "icon": "terminal",
-              "title": "wc -l",
-              "code": true
-            },
-            {
-              "id": "npm",
-              "icon": "terminal",
-              "title": "npm test",
-              "code": true
-            }
-          ]
+          "head": "Joined: a tool wins",
+          "command": "wc -l",
+          "tool": "rtk",
+          "reads": "a typical output is 68.3% shorter",
+          "note": "the tool itself, unchanged"
         },
         {
-          "head": "A table knows what is proven",
-          "weight": 1.25,
-          "nodes": [
-            {
-              "id": "bench",
-              "icon": "scale",
-              "title": "Our tests",
-              "sub": "whole jobs with Claude, with and without each tool"
-            },
-            {
-              "id": "table",
-              "icon": "file",
-              "title": "Proven for this command?",
-              "rows": [
-                [
-                  "wc -l",
-                  "yes, rtk"
-                ],
-                [
-                  "npm test",
-                  "no tool"
-                ]
-              ]
-            }
-          ]
-        },
-        {
-          "head": "One of two answers",
-          "nodes": [
-            {
-              "id": "rtk",
-              "icon": "check",
-              "title": "rtk wc -l",
-              "code": true,
-              "accent": true,
-              "tone": "plain",
-              "sub": "the tool itself, unchanged"
-            },
-            {
-              "id": "own",
-              "icon": "terminal",
-              "title": "npm test",
-              "code": true,
-              "sub": "your own command"
-            }
-          ]
-        },
-        {
-          "head": "Your agent reads",
-          "nodes": [
-            {
-              "id": "less",
-              "icon": "person",
-              "title": "68.3% less",
-              "accent": true,
-              "tone": "plain",
-              "sub": "and nothing is lost"
-            },
-            {
-              "id": "same",
-              "icon": "person",
-              "title": "The same as always",
-              "sub": "byte for byte"
-            }
-          ]
-        }
-      ],
-      "edges": [
-        {
-          "from": "wc",
-          "to": "table"
-        },
-        {
-          "from": "npm",
-          "to": "table"
-        },
-        {
-          "from": "bench",
-          "to": "table"
-        },
-        {
-          "from": "table",
-          "to": "rtk",
-          "accent": true
-        },
-        {
-          "from": "table",
-          "to": "own"
-        },
-        {
-          "from": "rtk",
-          "to": "less",
-          "accent": true
-        },
-        {
-          "from": "own",
-          "to": "same"
+          "head": "Apart: no tool wins",
+          "command": "npm test",
+          "tool": null,
+          "reads": "the same as always",
+          "note": "your own command runs"
         }
       ]
     },
-    {
-      "slug": "structure",
-      "kind": "structure",
-      "why": "Somebody who adds a tool asks which file to write and which files the program writes.",
+    "structure": {
       "says": "You write one file. The results decide the rest.",
       "label": "Where things live. You write one file in units, for example units/jq.toml: where the tool comes from, its hash, its licence and its call. The benchmark writes best.json, which says what won. The program makes a table in tables from both, on or off for each thing that a tool does. src/plan.rs reads it and chooses, and src/run.rs starts the tool or your own command. The tests in spec and tests hold for any program that does the same.",
       "columns": [
@@ -292,33 +435,7 @@
             }
           ]
         }
-      ],
-      "edges": [
-        {
-          "from": "unit",
-          "to": "tables"
-        },
-        {
-          "from": "best",
-          "to": "tables"
-        },
-        {
-          "from": "tables",
-          "to": "plan"
-        },
-        {
-          "from": "plan",
-          "to": "run"
-        },
-        {
-          "from": "plan",
-          "to": "spec"
-        },
-        {
-          "from": "run",
-          "to": "tests"
-        }
       ]
     }
-  ]
+  }
 }
