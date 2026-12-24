@@ -942,12 +942,13 @@ fn a_win_that_is_none_is_refused() {
     }
     let good = std::fs::read_to_string(unit_of("../tables/2026-12-24.tsv")).unwrap();
     let win = good.lines().find(|l| l.starts_with("win\tgit-short.status")).unwrap();
+    let most = good.split_inclusive('\n').find(|l| l.starts_with("whole\t")).unwrap();
     for bad in [
         good.replace(win, &win.replace("\t-29.7", "\tmuch")),
         good.replace(win, &win.replace("\t-29.7", "\t29.7")),
         good.replace(win, &win.replace("git-short.status", "git-short.show")),
-        good.replace("\nwhole\t2.0\n", "\nwhole\tlittle\n"),
-        good.replace("\nwhole\t2.0\n", "\n"),
+        good.replace(most, "whole\tlittle\n"),
+        good.replace(most, ""),
     ] {
         assert_ne!(bad, good);
         let place = home.write("bad.tsv", bad);
@@ -1026,7 +1027,7 @@ fn rtk_says_nothing_beside_its_answer() {
 }
 
 #[test]
-fn the_table_of_today_waits_for_whole_jobs() {
+fn the_table_of_today_switches_on_only_what_won() {
     let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     let table = std::fs::read_to_string(folder.join("tables/2026-12-24.tsv")).unwrap();
     assert!(table.contains("\nkind\tmeasured\n"));
@@ -1034,7 +1035,8 @@ fn the_table_of_today_waits_for_whole_jobs() {
         table.lines().map(|l| l.split('\t').collect::<Vec<_>>()).filter(|l| l[0] == kind).collect()
     };
     let switches = of("switch");
-    assert!(switches.len() > 20 && switches.iter().all(|s| s[4] == "off"));
+    let on: Vec<[&str; 2]> = switches.iter().filter(|s| s[4] == "on").map(|s| [s[1], s[7]]).collect();
+    assert_eq!(on, [["jq.pasted-json", "proven"], ["rtk.wc", "proven"]]);
     let won: Vec<&str> = of("win").iter().map(|w| w[1]).collect();
     let want = [
         "find-short.names",
@@ -1043,6 +1045,7 @@ fn the_table_of_today_waits_for_whole_jobs() {
         "git-short.status",
         "grep-short.tree",
         "jq.json-compact",
+        "jq.pasted-json",
         "ls-short.tree",
         "rtk.wc",
         "wc-short.lines",
@@ -1052,6 +1055,14 @@ fn the_table_of_today_waits_for_whole_jobs() {
         std::fs::read_dir(folder.join("units")).unwrap().flatten().map(|f| std::fs::read_to_string(f.path()).unwrap());
     assert_eq!(described.map(|t| t.matches("[[function]]").count()).sum::<usize>(), switches.len());
     assert!(Command::new(PROGRAM).arg("--version").output().unwrap().status.success());
+}
+
+#[test]
+fn the_numbers_of_the_design_come_from_the_table() {
+    let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let today = Home::new().say(&["table", "today", text(&folder.join("tables/2026-12-24.tsv"))]);
+    let design = std::fs::read_to_string(folder.join("docs/DESIGN.md")).unwrap();
+    assert!(design.contains(today.trim_end()), "the design has to say this:\n{today}");
 }
 
 #[test]

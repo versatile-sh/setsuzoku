@@ -16,3 +16,11 @@ endings = [".html"]
 output = { kind = "html", least = 1, most = 1000000 }
 call = ["{perl}", "-0777", "-pe", 's/<(script|style)\b.*?<\/\1>//gs; s/<[^>]*>//g; s/\n\s*\n+/\n/g']
 measured = { test = "html-to-markdown", side = "strip-tags", plain = "HTML without its tags, by one line of Perl" }
+
+[[function]]
+name = "pasted-page"
+what = "a web page that you hand over, without its tags"
+way = "paste"
+output = { kind = "html", least = 1000, most = 1000000 }
+call = ["{perl}", "-0777", "-pe", 's/<(script|style)\b.*?<\/\1>//gs; s/<[^>]*>//g; s/\n\s*\n+/\n/g']
+measured = { test = "work-html-to-markdown", side = "no-tags", plain = "HTML without its tags, by one line of Perl" }

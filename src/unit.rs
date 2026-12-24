@@ -320,8 +320,16 @@ impl Unit {
 impl Entry {
     /// The command that a function takes over, for people.
     pub fn taken(&self) -> String {
+        if self.is_for_paste() {
+            return self.output.as_ref().map_or(String::new(), |o| format!("pasted {}", o.kind));
+        }
         let ending = self.endings.first().map(|e| format!(" FILE{e}"));
         self.command.join(" ") + &ending.unwrap_or_default()
+    }
+
+    /// Whether it shortens text that a person hands over. Then only a test of that decides about it.
+    pub fn is_for_paste(&self) -> bool {
+        self.way == "paste"
     }
 
     fn way(&self) -> Result<Way> {
@@ -329,7 +337,8 @@ impl Entry {
             "instead" => Ok(Way::Instead),
             "filter" => Ok(Way::Filter),
             "session" => Ok(Way::Session),
-            other => Err(format!("{other}: a function works instead, filter or session")),
+            "paste" => Ok(Way::Paste),
+            other => Err(format!("{other}: a function works instead, filter, session or paste")),
         }
     }
 
@@ -339,7 +348,8 @@ impl Entry {
             "json" => Kind::Json,
             "html" => Kind::Html,
             "text" => Kind::Text,
-            other => return Err(format!("{other}: an output is json, html or text")),
+            "javascript" => Kind::JavaScript,
+            other => return Err(format!("{other}: an output is json, html, text or javascript")),
         };
         Ok(Some((kind, output.least, output.most)))
     }
@@ -366,6 +376,15 @@ impl Entry {
                 Err("a filter needs a command and the kind and size of its output".into())
             }
             Way::Session if !self.command.is_empty() || kind.is_some() => Err("a session function has no command".into()),
+            Way::Paste if !self.command.is_empty() || self.call.iter().any(|w| ["{command}", "{rest}", "{file}"].contains(&w.as_str())) => {
+                Err("a function for text that is handed over has no command, and its tool reads the standard input".into())
+            }
+            Way::Paste if matches!(kind, None | Some((Kind::Text, ..))) => {
+                Err("a function for text that is handed over needs the kind and the size of the text: json, html or javascript".into())
+            }
+            Way::Instead | Way::Filter if matches!(kind, Some((Kind::JavaScript, ..))) => {
+                Err("nobody can see that an output is JavaScript, so only a function for text that is handed over can ask for it".into())
+            }
             _ => Ok(()),
         }
     }

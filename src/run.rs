@@ -23,7 +23,7 @@ pub fn command(plan: Option<&Plan>, words: &[&[u8]]) -> ! {
         match function.way {
             Way::Instead => instead(function, words),
             Way::Filter => filter(function, words),
-            Way::Session => {}
+            Way::Session | Way::Paste => {}
         }
     }
     become_command(words)
@@ -57,7 +57,7 @@ pub fn at_start(function: &Function, input: &[u8]) -> Option<Vec<u8>> {
 pub fn afterwards(function: &Function, words: &[&[u8]], output: &[u8]) -> Option<Vec<u8>> {
     let call = plan::fill(function, words);
     let done = match function.way {
-        Way::Session => return None,
+        Way::Session | Way::Paste => return None,
         Way::Instead => capture(function, &call, None, false)?,
         Way::Filter if !plan::fits(function, output) => return None,
         Way::Filter => {
@@ -73,6 +73,13 @@ pub fn afterwards(function: &Function, words: &[&[u8]], output: &[u8]) -> Option
     let worked = code == 0 || function.way == Way::Instead && function.exits.contains(&code);
     let text = done.output.trim_ascii_end();
     (worked && done.error.is_empty() && !text.is_empty() && text.len() < output.len()).then(|| text.to_vec())
+}
+
+/// What the tool made of a text that a person hands over, or nothing when the text has to stay as it is.
+pub fn handed_over(function: &Function, text: &[u8]) -> Option<Vec<u8>> {
+    let done = capture(function, &plan::fill(function, &[]), Some(text), false)?;
+    let worked = done.exit == Exit::Code(0) && done.error.is_empty();
+    (worked && !done.output.trim_ascii().is_empty() && done.output.len() < text.len()).then_some(done.output)
 }
 
 fn instead(function: &Function, words: &[&[u8]]) {
@@ -485,7 +492,7 @@ fn reads_nothing(fd: RawFd) -> bool {
     about(fd).is_none_or(|a| a.st_mode & libc::S_IFMT == libc::S_IFCHR && a.st_rdev == libc::makedev(1, 3))
 }
 
-fn is_terminal(fd: RawFd) -> bool {
+pub fn is_terminal(fd: RawFd) -> bool {
     unsafe { libc::isatty(fd) == 1 }
 }
 

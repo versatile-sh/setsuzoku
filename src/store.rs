@@ -308,7 +308,8 @@ impl Store {
     fn fresh_plan(&self) -> Result<Vec<u8>> {
         let state = self.state()?;
         let version = self.table(&state)?.map_or("none".to_string(), |t| t.version);
-        let on: Vec<Function> = self.status(&state)?.into_iter().filter(|s| s.on).filter_map(|s| s.function).collect();
+        let on = self.status(&state)?.into_iter().filter(|s| s.on).filter_map(|s| s.function);
+        let on: Vec<Function> = on.filter(|f| f.way != Way::Paste).collect();
         let text = print(&version, &on);
         if plan::parse(&text).is_none_or(|p| p.functions != on) {
             return Err("the plan that was made cannot be read back, so the old one stays".into());
@@ -360,8 +361,9 @@ fn choose(unit: &Unit, entry: &Entry, table: Option<&Table>, state: &State) -> C
 fn keep_the_shorter(all: &mut [Status], mut of_policy: Vec<(usize, bool)>) {
     let size = |place: usize| all[place].win.as_ref().map_or(0.0, Win::percent);
     of_policy.sort_by(|a, b| size(a.0).total_cmp(&size(b.0)).then(b.1.cmp(&a.1)));
-    let mut kept: Vec<usize> =
+    let first: Vec<usize> =
         (0..all.len()).filter(|i| all[*i].on && !of_policy.iter().any(|(place, _)| place == i)).collect();
+    let mut kept = first.clone();
     for (place, _) in of_policy {
         let same = |other: &&usize| match (&all[place].function, &all[**other].function) {
             (Some(a), Some(b)) => overlap(a, b),
@@ -370,9 +372,8 @@ fn keep_the_shorter(all: &mut [Status], mut of_policy: Vec<(usize, bool)>) {
         match kept.iter().find(same) {
             None => kept.push(place),
             Some(&other) => {
-                let first = &all[other];
-                let how = if first.win.is_some() { "is shorter" } else { "is on" };
-                all[place].why = format!("{} {how} for this command, so it is used. {}", first.id, all[place].why);
+                let how = if first.contains(&other) { "is on" } else { "is shorter" };
+                all[place].why = format!("{} {how} for this command, so it is used. {}", all[other].id, all[place].why);
                 all[place].on = false;
             }
         }
@@ -401,6 +402,9 @@ fn overlap(a: &Function, b: &Function) -> bool {
     if a.way == Way::Session || b.way == Way::Session {
         return a.way == b.way;
     }
+    if a.way == Way::Paste || b.way == Way::Paste {
+        return a.way == b.way && a.output.map(|(kind, ..)| kind) == b.output.map(|(kind, ..)| kind);
+    }
     let shared = a.command.len().min(b.command.len());
     let ends = |x: &Vec<u8>, y: &Vec<u8>| x.ends_with(y) || y.ends_with(x);
     let same_files =
@@ -426,6 +430,7 @@ pub fn print(table: &str, functions: &[Function]) -> Vec<u8> {
             Way::Instead => b"instead",
             Way::Filter => b"filter",
             Way::Session => b"session",
+            Way::Paste => continue,
         };
         line("function", &[&f.id, way, f.wait_ms.to_string().as_bytes()]);
         for (name, words) in [("command", &f.command), ("flags", &f.flags), ("endings", &f.endings), ("call", &f.call)]
@@ -438,7 +443,7 @@ pub fn print(table: &str, functions: &[Function]) -> Vec<u8> {
             let kind: &[u8] = match kind {
                 plan::Kind::Json => b"json",
                 plan::Kind::Html => b"html",
-                plan::Kind::Text => b"text",
+                plan::Kind::Text | plan::Kind::JavaScript => b"text",
             };
             line("output", &[kind, least.to_string().as_bytes(), most.to_string().as_bytes()]);
         }

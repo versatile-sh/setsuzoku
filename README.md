@@ -2,11 +2,39 @@
 
 *Working name.* One wrapper around the tools that promise to save tokens for AI coding agents. For each command it asks a table: is a tool **proven** to help here? If yes, it calls that tool, unchanged. If not, your command runs as if nothing were installed. "Proven" means that whole jobs with an AI got cheaper and stayed as good, not only that one text got shorter.
 
+## Before you paste a long text
+
+Long data, code or web pages that you hand to an AI cost money each time it reads them. This makes them shorter first:
+
+```sh
+ai-tool-select paste data.json > short.json   # a file, or standard input
+ai-tool-select paste --clipboard              # copy, run this, paste
+```
+
+One line tells you what happened, how much shorter the text is, and what is missing. **In every doubt the text comes back byte for byte:** no way is proven for it, the tool fails, or the result is not shorter.
+
+| On today | Runs in its place | Gain |
+| --- | --- | ---: |
+| JSON that you paste | `jq -c .` | whole job cheaper by **6.7%** |
+| `wc -l` | `rtk wc -l` | output shorter by **68.3%** |
+
+These need your yes first, because they leave something out. `ai-tool-select waiting` shows the line for it.
+
+| Text that you paste | Way | Whole job cheaper by | What it leaves out |
+| --- | --- | ---: | --- |
+| a web page | `html-text.pasted-page` | **45.7%** | 567 of 568 link addresses, 4 of 48 titles and 37 of 1,002 paragraph starts |
+| a web page | `html-to-markdown.pasted-page` | **42.0%** | 12 of 568 link addresses and 8 of 1,002 paragraph starts |
+| a JavaScript file | `esbuild.pasted-js` | **24.6%** | 500 of 533 comment starts, 31 of 115 function names, 44 of 1,543 text starts and 6 of 225 member names |
+
+- The prices come from complete recordings of whole jobs with Claude: one question about one pasted text. A longer talk was not measured, and neither was a job in which Claude changes the text.
+- JavaScript was measured with everything that esbuild shortens: no comments, and short names for local variables. TypeScript was not measured, so it stays as it is.
+
 ## Which commands have a winner today
+
+`wc -l` is on, as the first command. For these a way is proven shorter and loses nothing:
 
 | Command | Runs in its place | Shorter by | If that program is missing |
 | --- | --- | ---: | --- |
-| `wc -l` | `rtk wc -l` | **68.3%** | `wc -l < file`, 65.9% |
 | `find` | `find -printf %P` | **53.2%** | nothing changes |
 | `grep -rn` | `git grep -n --heading` | **34.7%** | nothing changes |
 | `git status` | `git status -sb` | **29.7%** | nothing changes |
@@ -15,29 +43,30 @@
 | `git log` | `git log --format` | **17.6%** | nothing changes |
 | `ls -R` | `ls -R in the folder` | **9.0%** | nothing changes |
 
-- **All of them wait, and all are off.** Each is proven shorter on its command and loses nothing. Nobody has proven yet that a whole job with Claude gets cheaper or stays as good. All such ways together take at most 2.0% off a usual job.
+- **They wait, and are off.** Nobody has proven yet that a whole job with Claude gets cheaper or stays as good. All such ways together take at most 2.2% off a usual job.
 - **You want them now?** One line turns them on, and `ai-tool-select back` takes it back:
 
 ```sh
 ai-tool-select policy commands
 ```
 
-**Who gains from this:** people, and agents that write the plain commands. Claude Code mostly does not. In [845 recorded sessions](https://github.com/versatile-sh/ai-tool-bench/blob/main/docs/FUNCTIONS.md#how-often-a-wrapper-would-act) it wrote a short form of `git status` by itself, 198 of 198 times. It also joins commands in one line, and there the wrapper does not touch anything. It would have acted in one of the 845 sessions.
+**Who gains from this:** people, and agents that write the plain commands. Claude Code mostly does not. In [1,123 recorded sessions](https://github.com/versatile-sh/ai-tool-bench/blob/main/docs/FUNCTIONS.md#how-often-a-wrapper-would-act) it wrote a short form of `git status` by itself, 234 of 234 times. It also joins commands in one line, and there the wrapper does not touch anything. It would have acted in one of these sessions.
 
 ## What stays untouched, and why
 
 | What stays untouched | Why |
 | --- | --- |
 | `ast-grep.outline`, `esbuild.js-minify`, `esbuild.js-whitespace`, `rtk.find`, `rtk.git-diff`, `rtk.git-log`, `rtk.git-show`, `rtk.ls` | it loses information |
-| `difftastic.git-diff`, `difftastic.git-diff-inline`, `rtk.diff`, `rtk.grep`, `rtk.read` | it saves nothing that is proven |
-| `rtk.git-status`, `toon.json` | a plain way does as well |
+| `caveman.caveman`, `difftastic.git-diff`, `difftastic.git-diff-inline`, `ponytail.rules`, `rtk.diff`, `rtk.grep`, `rtk.read` | it saves nothing that is proven |
+| `rtk.git-status`, `toon.json`, `toon.pasted-json` | a plain way does as well |
 | `git-short.diff` | its win could be luck |
-| `html-text.page`, `html-to-markdown.page` | it leaves something out, and whole jobs were still cheaper and as good: it waits for your yes |
-| `caveman.caveman`, `caveman.megacave`, `caveman.ultracave`, `ponytail.rules`, `rtk.git-branch` | no test has measured it |
+| `esbuild.pasted-js`, `html-text.page`, `html-text.pasted-page`, `html-to-markdown.page`, `html-to-markdown.pasted-page` | it leaves something out, and whole jobs were still cheaper and as good: it waits for your yes |
+| `caveman.megacave`, `caveman.ultracave`, `rtk.git-branch` | no test has measured it |
+| `wc-short.lines` | another way is on for the same command |
 
-**Every other call stays as it is, too.** The wrapper becomes your command, with the same output, errors and exit code. Two ways to read a web page [wait for your yes](#ways-that-wait-for-your-yes).
+**Every other call stays as it is, too.** The wrapper becomes your command, with the same output, errors and exit code. The ways that leave something out [wait for your yes](#ways-that-wait-for-your-yes).
 
-The names are those of `ai-tool-select list`. Both tables are made by the program from the results of [ai-tool-bench](https://github.com/versatile-sh/ai-tool-bench), and a test compares them with this page.
+The names are those of `ai-tool-select list`. All tables are made by the program from the results of [ai-tool-bench](https://github.com/versatile-sh/ai-tool-bench), and a test compares them with this page.
 
 ## Try it
 
@@ -77,13 +106,13 @@ Some ways leave something out, and whole jobs with them were still cheaper and a
 
 ```sh
 ai-tool-select waiting        # the saving, the loss, the proof, and the line for your yes
-ai-tool-select accept 'html-to-markdown.page: 12 of 568 link addresses and 8 of 1,002 paragraph starts are missing'
-ai-tool-select accept --not html-to-markdown.page
+ai-tool-select accept 'html-to-markdown.pasted-page: 12 of 568 link addresses and 8 of 1,002 paragraph starts are missing'
+ai-tool-select accept --not html-to-markdown.pasted-page
 ```
 
 The line has to repeat the loss, word for word. When new results change the loss, your old yes ends and the wrapper asks again. Of two ways for the same thing only one can be on, and nothing chooses for you.
 
-**The saving holds for the jobs that were recorded:** questions about facts of one page of documentation, where a person pasted the page. When Claude itself reads the page with `cat`, nobody has measured the price yet.
+**The saving holds for the jobs that were recorded:** questions about one text that a person pasted. A name with `pasted` in it is a way for `paste`, and only there. When Claude itself reads the file with `cat`, nobody has measured the price yet.
 
 ### A sentence for your instructions
 
@@ -127,7 +156,7 @@ Write one file in `units/`. It says where the tool comes from, its SHA-256, its 
 ai-tool-select table make PATH/ai-tool-bench/results --units units > tables/2026-12-24.tsv
 ```
 
-The two tables at the top of this page come from there, too: `ai-tool-select table page tables/2026-12-24.tsv`.
+The tables at the top of this page come from there, too: `ai-tool-select table page tables/2026-12-24.tsv`.
 
 ## Check it yourself
 
@@ -138,7 +167,7 @@ The two tables at the top of this page come from there, too: `ai-tool-select tab
 | `bench/weight.sh STORE INPUTS` | time and memory of the wrapper and of each tool; refuses while the computer is busy |
 | `bench/together.sh STORE INPUTS` | what happens when two tools meet |
 
-It runs on Linux with an x86-64 processor. Other systems are not tried.
+It runs on Linux with an x86-64 processor. Other systems are not tried, and neither are their clipboards.
 
 Why it is built this way, what is not proven, and what comes later: [docs/DESIGN.md](docs/DESIGN.md). The two parts that carry the promise are described in [spec/README.md](spec/README.md).
 

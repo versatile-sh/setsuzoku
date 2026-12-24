@@ -3,8 +3,10 @@
 #![cfg_attr(test, allow(dead_code))]
 
 mod claude;
+mod clipboard;
 mod evidence;
 mod page;
+mod paste;
 mod plan;
 mod run;
 mod shell;
@@ -32,6 +34,12 @@ See
   sentences                   the proven sentences for your own instructions, and nothing else; you put them there
   log                         the changes so far
 
+Text that you hand over
+  paste [FILE]                prints a web page, JSON or JavaScript shorter, if whole jobs with such a pasted text were proven
+                              cheaper and as good; else byte for byte as it was. Without FILE it reads the standard input
+  paste --clipboard           the same with the text in your clipboard
+  ... --as html|json|js|ts    says what the text is, when its name does not
+
 Tools
   unit add FILE [--from PATH] install a tool from its description; its download is checked by its hash
   unit remove NAME            take a tool away
@@ -58,7 +66,8 @@ For programs
   run [--plan HASH] -- COMMAND
   hook after|start
   table make SOURCE --units DIR
-  table page FILE             the two tables of the README, from a table of choices
+  table page FILE             the tables of the README, from a table of choices
+  table today FILE            the numbers of docs/DESIGN.md, from a table of choices
   decide PLAN -- COMMAND      the decision alone
   copy                        the copying alone
 ";
@@ -87,6 +96,10 @@ pub unsafe extern "C" fn main(count: i32, words: *const *const libc::c_char) -> 
             run::write_all(1, &[chosen.unwrap_or(b"pass through"), b"\n"].concat());
         }
         [b"copy"] => copy(),
+        [b"paste", options @ ..] => {
+            let options: Option<Vec<&str>> = options.iter().map(|w| std::str::from_utf8(w).ok()).collect();
+            return i32::from(paste::person(&options.unwrap_or(vec!["--"])));
+        }
         _ => {
             let words: Option<Vec<&str>> = words.iter().map(|w| std::str::from_utf8(w).ok()).collect();
             let done = words.ok_or("the arguments are not plain text".to_string()).and_then(|w| person(&w));
@@ -144,6 +157,7 @@ fn person(words: &[&str]) -> Result<String> {
         ["off"] => store.set_off(true).map(|()| "Everything is off, also in sessions that run now.\n".into()),
         ["on"] => store.set_off(false).map(|()| "The switches count again.\n".into()),
         ["table", "page", place] => Ok(page::print(&Table::load(Path::new(place))?)),
+        ["table", "today", place] => Ok(page::today(&Table::load(Path::new(place))?)),
         ["policy", name @ ("commands" | "proven")] => policy(&store, name),
         ["setup", options @ ..] => setup(&store, options),
         ["removal", options @ ..] => removal(&store, options),

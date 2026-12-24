@@ -18,3 +18,11 @@ endings = [".json"]
 output = { kind = "json", least = 1500, most = 30000 }
 call = ["{unit}/jq", "-c", ".", "{file}"]
 measured = { test = "toon-json", side = "jq-compact" }
+
+[[function]]
+name = "pasted-json"
+what = "JSON that you hand over, without the spacing"
+way = "paste"
+output = { kind = "json", least = 3000, most = 68000 }
+call = ["{unit}/jq", "-c", "."]
+measured = { test = "work-toon", side = "compact-json" }

@@ -42,23 +42,27 @@ pub struct Switch {
     /// The first question of the benchmark that it did not pass, as one word.
     pub reason: String,
     pub why: String,
-    /// Only for a function that is off, proven on its command and not in whole jobs.
+    /// What a function wins that is on, or that is off and proven on its command alone.
     pub win: Option<Win>,
     /// Only for a function that is off and waits for the yes of the person.
     pub offer: Option<Offer>,
 }
 
-/// A win on the command alone. It counts only for a person who chose the policy for commands.
+/// A win. While the function is off, it counts only for a person who chose the policy for commands.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Win {
     /// The command and what runs in its place, for people.
     pub command: String,
     pub runs: String,
-    /// The change of the output in percent, such as -29.7.
+    /// The change of the output in percent, such as -29.7. For text that is handed over it is the price of the whole job.
     pub change: String,
 }
 
 impl Win {
+    pub fn is_of_whole_jobs(&self) -> bool {
+        self.command.starts_with("pasted ")
+    }
+
     pub fn percent(&self) -> f64 {
         self.change.parse().unwrap_or_default()
     }
@@ -137,10 +141,10 @@ impl Table {
                     });
                 }
                 ["win", id, command, runs, change] => {
-                    let last = switches.last_mut().filter(|s| s.id == *id && !s.on && s.win.is_none());
+                    let last = switches.last_mut().filter(|s| s.id == *id && s.win.is_none());
                     let Some(last) = last.filter(|_| [command, runs].iter().all(|w| !w.is_empty()) && is_less(change))
                     else {
-                        return Err(broken(&format!("the win of {id} fits no function that is off")));
+                        return Err(broken(&format!("the win of {id} fits no function")));
                     };
                     let [command, runs, change] = [command, runs, change].map(|w| (*w).to_string());
                     last.win = Some(Win { command, runs, change });

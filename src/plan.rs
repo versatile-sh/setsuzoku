@@ -10,6 +10,8 @@ pub enum Way {
     Filter,
     /// The tool speaks once, when a session starts.
     Session,
+    /// The tool shortens a text that a person hands over. No plan holds one, because no command starts it.
+    Paste,
 }
 
 /// The kinds of output that a filter can ask for.
@@ -18,6 +20,8 @@ pub enum Kind {
     Json,
     Html,
     Text,
+    /// Only a person can say this, so no plan holds it.
+    JavaScript,
 }
 
 /// A file as it was when the plan was made. Any difference makes the function unusable.
@@ -165,6 +169,7 @@ fn is_whole(function: &Function) -> bool {
         Way::Instead => !function.command.is_empty() && !function.exits.is_empty() && function.output.is_none(),
         Way::Filter => !function.command.is_empty() && function.output.is_some(),
         Way::Session => function.command.is_empty(),
+        Way::Paste => false,
     };
     shaped && !function.call.is_empty() && !function.stamps.is_empty()
 }
@@ -224,13 +229,14 @@ pub fn fits(function: &Function, output: &[u8]) -> bool {
     size >= least && size <= most && is_kind(kind, output)
 }
 
-fn is_kind(kind: Kind, output: &[u8]) -> bool {
+/// Whether a text is what its kind promises. JavaScript is not read here, because the tool refuses what is broken.
+pub fn is_kind(kind: Kind, output: &[u8]) -> bool {
     let Ok(text) = std::str::from_utf8(output) else { return false };
     if text.contains('\0') {
         return false;
     }
     match kind {
-        Kind::Text => true,
+        Kind::Text | Kind::JavaScript => true,
         Kind::Json => {
             let start = text.trim_start().as_bytes().first();
             matches!(start, Some(b'{' | b'[')) && serde_json::from_str::<serde::de::IgnoredAny>(text).is_ok()

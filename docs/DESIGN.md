@@ -7,7 +7,7 @@ State: 24 December 2026. The name `ai-tool-select` is a working name.
 - The program is a wrapper. It looks at one command, asks a local table whether a tool is proven for it, and then calls that tool unchanged. In every other case nothing changes.
 - The table is made by a program from one file of the benchmark, `best.json`. The rule for on and off is in the benchmark and nowhere else.
 - A tool is a text file plus the unchanged original program. The table is a text file that only says on or off. Neither needs a new build.
-- **Today the table switches on none of 32 functions.** 23 belong to tools and 9 are shorter ways without a tool. For eight commands there is a winner on the command alone. Nobody has proven that whole jobs gain from it, so they are off until a person writes [`policy commands`](#two-policies). [Two ways to read a web page](#won-with-a-named-loss) made whole jobs cheaper and leave something out, so they wait for a yes.
+- Today the table switches on 2 (`jq.pasted-json`, `rtk.wc`) of 37 functions. 8 more are proven shorter on their command and wait for whole jobs or for `policy commands`. 5 made whole jobs cheaper, leave something out and wait for a yes. `table today` writes these numbers, and a test compares them with this page.
 - "Best in every case" is a claim that nobody can promise in advance. Our own checks show ways in which it fails. This page says what has to be measured before we may say it.
 
 ## Parts
@@ -129,7 +129,7 @@ This program adds only what the benchmark cannot know:
 - A function counts only if its description names the test and the side.
 - One command has one way. [Two policies](#two-policies) says which one.
 
-What this means today stands in the two tables at the top of the [README](../README.md). The program writes them: `ai-tool-select table page tables/2026-12-24.tsv`.
+What this means today stands in the tables at the top of the [README](../README.md). The program writes them: `ai-tool-select table page tables/2026-12-24.tsv`.
 
 The added time is not measured yet, so no row says anything about it.
 
@@ -163,7 +163,17 @@ A yes is one line in the kept state: `accept`, the function, and the words of th
 - **The words are the key.** The yes counts while the table says exactly the same loss. A new loss, another version of the tool or a lost proof ends it.
 - **Another price does not end it.** The person said yes to the loss, and `update` shows the new state of every function that changed.
 - **Two ways for one function** are both listed, the cheaper one first, each with its own loss. After a yes to one, a yes to the other is refused until the first is taken back.
-- **A gap that stays open:** in the recording a person pasted the page. Here Claude runs `cat` and then reads the shorter text. That needs its own test, and until then the program only says what was recorded.
+- **Pasted text and commands are apart.** The recordings are about texts that a person pasted, so [`paste`](#text-that-a-person-hands-over) has ways of its own. For `cat FILE.html` the program still says only what was recorded.
+
+### Text that a person hands over
+
+`paste` makes one text shorter and gives it back to the person. It has its own functions, with `way = "paste"` in the unit, because the proof is another one.
+
+- **The whole job decides.** `measured` names the recording in which somebody pasted such a text, and a side of it. The benchmark judges it in the list `pasted` of `best.json`, by [a rule of its own](https://github.com/versatile-sh/ai-tool-bench/blob/main/docs/EXACT-RULES.md#text-that-a-person-pastes). A line from another list proves nothing for `paste`, and a line from `pasted` nothing for a command.
+- **It says what the text is, or leaves it alone.** The name of the file or `--as` decides. Without both, only what starts like a web page or reads as JSON counts. JavaScript is never guessed.
+- **It is no part of a plan.** No command and no hook of Claude Code can reach such a function. `policy commands` does not turn one on either.
+- **The original is the answer to every problem.** Too much time, a wrong exit code, words on standard error, not shorter: the text comes back byte for byte.
+- **The clipboard is read back after writing.** If it does not hold the shorter text, the old one goes back in. Only plain text is asked for, so a page copied from a browser comes without its tags, and nothing happens to it. Wayland, X11, macOS and Windows have a call each. Only the first two were run, with stand-ins in a test, and none with a real desktop.
 
 ### Ways without a tool
 

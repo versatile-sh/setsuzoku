@@ -19,3 +19,11 @@ endings = [".json"]
 output = { kind = "json", least = 1500, most = 30000 }
 call = ["{node}", "{unit}/package/bin/toon.mjs", "{file}"]
 measured = { test = "toon-json", side = "toon" }
+
+[[function]]
+name = "pasted-json"
+what = "JSON that you hand over, in the TOON notation"
+way = "paste"
+output = { kind = "json", least = 3000, most = 68000 }
+call = ["{node}", "{unit}/package/bin/toon.mjs", "--encode"]
+measured = { test = "work-toon", side = "toon" }

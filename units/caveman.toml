@@ -23,6 +23,7 @@ what = "the caveman rules at the start of a session; not the other hooks and com
 way = "session"
 env = { CLAUDE_PLUGIN_ROOT = "{unit}", CAVEMAN_DEFAULT_MODE = "caveman" }
 call = ["{node}", "{unit}/src/hooks/caveman-activate.js"]
+measured = { test = "agent-sessions", side = "caveman" }
 
 [[function]]
 name = "ultracave"

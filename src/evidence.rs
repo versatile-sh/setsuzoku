@@ -26,6 +26,9 @@ struct Best {
     /// Texts for the instructions, in the same form. They belong to no unit.
     #[serde(default)]
     sentences: Vec<Choice>,
+    /// The ways to shorten a text that a person hands over, in the same form. The whole job with that text decides.
+    #[serde(default)]
+    pasted: Vec<Choice>,
 }
 
 #[derive(Deserialize)]
@@ -40,6 +43,8 @@ struct Choice {
     sentence: String,
     #[serde(default)]
     tool_hash: String,
+    #[serde(default)]
+    tool_version: String,
     examples: u64,
     state: String,
     #[serde(default = "unsaid")]
@@ -89,6 +94,12 @@ struct Kind {
 }
 
 impl Choice {
+    /// A result without a hash can only say no, because nobody can check which file it measured.
+    fn speaks_of(&self, unit: &Unit) -> bool {
+        let says_no = self.tool_hash.is_empty() && self.state == "off" && self.reason != CANDIDATE;
+        self.tool_hash == unit.source.hash || says_no && self.tool_version == unit.version
+    }
+
     /// What a person can say yes to: whole jobs cost less, and the loss has a name.
     fn offer(&self) -> Option<Offer> {
         let (loss, saving) = (self.loss.as_ref()?, self.saving.as_ref()?);
@@ -103,9 +114,9 @@ impl Choice {
         })
     }
 
-    /// Proven on its command: the benchmark asked for a shorter output, no lost fact and no recorded loss in whole jobs.
+    /// What a way wins that is on, or that is proven on its command and waits for whole jobs.
     fn win(&self, command: String, runs: String) -> Option<Win> {
-        let change = self.change_pct.filter(|_| self.reason == CANDIDATE && self.kinds.is_empty())?;
+        let change = self.change_pct.filter(|change| self.kinds.is_empty() && *change < 0.0)?;
         Some(Win { command, runs, change: format!("{change:.1}") })
     }
 
@@ -163,7 +174,7 @@ fn follow(bytes: &[u8], whole: Option<String>, units: &[Unit]) -> Result<Table> 
         other => return Err(format!("this file is broken: its kind is {other}")),
     };
     let mut choices = BTreeMap::new();
-    for choice in best.choices.iter().chain(&best.plain).chain(&best.sentences) {
+    for choice in best.choices.iter().chain(&best.plain).chain(&best.sentences).chain(&best.pasted) {
         if !["on", "off", NAMED_LOSS].contains(&choice.state.as_str()) {
             return Err(format!("this file is broken: a state is {}", choice.state));
         }
@@ -182,21 +193,28 @@ fn follow(bytes: &[u8], whole: Option<String>, units: &[Unit]) -> Result<Table> 
         for entry in &unit.functions {
             let measured = entry.measured.as_ref();
             let found = measured.and_then(|m| choices.get(&(m.test.as_str(), m.side.as_str())).copied());
+            let pasted = found.is_some_and(|row| best.pasted.iter().any(|one| std::ptr::eq(one, row)));
             let (mut win, mut offer, mut reason) = (None, None, "no-test");
+            let win_of = |choice: &Choice| choice.win(entry.taken(), unit.shown(entry));
             let (on, why) = match (measured, found) {
                 (None, _) => (false, "no test has measured this call".to_string()),
                 (Some(m), None) => (false, format!("there is no result yet of the test {}", m.test)),
+                _ if found.is_some() && pasted != entry.is_for_paste() => {
+                    (false, "the test measured the text in another place: pasted by a person is one thing, printed by a command another".to_string())
+                }
                 (Some(m), Some(choice)) if choice.plain != m.plain => {
                     (false, "the test measured another way".to_string())
                 }
-                (_, Some(choice)) if choice.plain.is_empty() && choice.tool_hash != unit.source.hash => {
+                (_, Some(choice)) if choice.plain.is_empty() && !choice.speaks_of(unit) => {
                     (false, format!("the test measured another version than {}", unit.version))
                 }
                 (_, Some(choice)) => {
                     reason = &choice.reason;
                     offer = choice.offer();
-                    win = choice.win(entry.taken(), unit.shown(entry));
-                    choice.answer(win.as_ref(), whole.as_deref())
+                    let waits = choice.reason == CANDIDATE && !entry.is_for_paste();
+                    let (on, why) = choice.answer(win_of(choice).filter(|_| waits).as_ref(), whole.as_deref());
+                    win = win_of(choice).filter(|_| waits || on);
+                    (on, why)
                 }
             };
             switches.push(Switch {

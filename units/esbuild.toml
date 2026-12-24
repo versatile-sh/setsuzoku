@@ -28,3 +28,11 @@ endings = [".js"]
 output = { kind = "text", least = 1, most = 200000 }
 call = ["{unit}/package/bin/esbuild", "--minify", "--log-level=warning"]
 measured = { test = "esbuild-minify", side = "minify" }
+
+[[function]]
+name = "pasted-js"
+what = "JavaScript that you hand over, made as small as possible: without comments, and with other names inside functions"
+way = "paste"
+output = { kind = "javascript", least = 1000, most = 400000 }
+call = ["{unit}/package/bin/esbuild", "--minify", "--log-level=warning"]
+measured = { test = "work-esbuild-paste", side = "esbuild" }

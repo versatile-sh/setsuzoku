@@ -18,3 +18,11 @@ endings = [".html"]
 output = { kind = "html", least = 1, most = 1000000 }
 call = ["{unit}/html2markdown"]
 measured = { test = "html-to-markdown", side = "html2markdown" }
+
+[[function]]
+name = "pasted-page"
+what = "a web page that you hand over, in Markdown"
+way = "paste"
+output = { kind = "html", least = 1000, most = 1000000 }
+call = ["{unit}/html2markdown"]
+measured = { test = "work-html-to-markdown", side = "markdown" }
