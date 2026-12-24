@@ -1,0 +1,28 @@
+a.log	git	log
+a.log	git	log	-n	5
+a.log	git	log	--stat	-n	5	--	src
+pass through	git	log	--all
+pass through	git	log	-n5
+pass through	git
+pass through	git	status
+pass through	/usr/bin/git	log
+pass through	git	log 
+pass through	log	git
+a.json	cat	x.json
+a.json	cat	a b/x.geojson
+pass through	cat	x.jsonl
+pass through	cat	x.json	y.json
+pass through	cat	-n	x.json
+pass through	cat	-
+pass through	cat
+pass through	cat	x.JSON
+a.json	cat	.json
+b.read	show	anything
+pass through	show
+pass through	show	a	b
+c.one	twice
+c.one	twice	y
+pass through	twice	x
+pass through	b.rules
+pass through	pass through
+pass through	/a/tool

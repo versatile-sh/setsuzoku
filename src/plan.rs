@@ -183,10 +183,11 @@ pub fn matches(function: &Function, command: &[&[u8]]) -> bool {
     if !rest.iter().all(|word| !is_flag(word) || function.flags.iter().any(|f| f == word)) {
         return false;
     }
-    if function.endings.is_empty() {
-        return true;
-    }
     let mut files = rest.iter().filter(|word| !is_flag(word));
+    if function.endings.is_empty() {
+        let one = function.call.iter().any(|word| word == b"{file}");
+        return !one || (files.next().is_some() && files.next().is_none());
+    }
     match (files.next(), files.next()) {
         (Some(file), None) => function.endings.iter().any(|ending| file.ends_with(ending)),
         _ => false,

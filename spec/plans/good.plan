@@ -1,0 +1,34 @@
+ai-tool-select-plan	1
+table	invented
+function	a.log	instead	1000
+command	git	log
+flags	-n	--stat	--
+exits	0
+file	/bin/sh	1	2	3	4
+call	/a/tool	{command}
+function	a.json	filter	1000
+command	cat
+endings	.json	.geojson
+output	json	10	100
+file	/bin/sh	1	2	3	4
+env	KEY	
+call	/a/tool
+function	b.read	instead	1000
+command	show
+exits	0	1
+file	/bin/sh	1	2	3	4
+call	/b/tool	{file}
+function	b.rules	session	1000
+file	/bin/sh	1	2	3	4
+call	/b/tool
+function	c.one	instead	1000
+command	twice
+exits	0
+file	/bin/sh	1	2	3	4
+call	/c/tool
+function	c.two	instead	1000
+command	twice	x
+exits	0
+file	/bin/sh	1	2	3	4
+call	/c/tool
+end	6
