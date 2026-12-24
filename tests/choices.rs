@@ -37,7 +37,7 @@ fn answers(home: &Home, command: &[&str]) -> String {
 }
 
 fn before(home: &Home, session: &str, command: &str) -> Option<Value> {
-    let input = json!({"session_id": session, "cwd": text(&home.path("work")), "tool_name": "Bash",
+    let input = json!({"session_id": session, "cwd": text(&home.path("work")), "tool_name": "Bash", "permission_mode": "bypassPermissions",
         "tool_input": {"command": command, "description": "d", "timeout": 5000}});
     let answer = home.hook("before", &input.to_string());
     (!answer.is_empty()).then(|| serde_json::from_str(&answer).unwrap())
@@ -291,6 +291,24 @@ fn a_rule_of_the_user_about_a_program_keeps_the_wrapper_away() {
     }
     home.write("home/.claude/settings.json", "{ broken");
     assert_eq!(before(&home, "s", "show"), None);
+}
+
+#[test]
+fn the_hook_never_causes_a_new_question() {
+    let home = ready();
+    home.say(&["switch", "alpha.f", "on"]);
+    start(&home, "s");
+    let ask = |mode: &str| {
+        let input = json!({"session_id": "s", "cwd": text(&home.path("work")), "tool_name": "Bash", "permission_mode": mode,
+            "tool_input": {"command": "show"}});
+        !home.hook("before", &input.to_string()).is_empty()
+    };
+    let modes = ["default", "acceptEdits", "plan", "auto", "dontAsk", ""];
+    assert!(ask("bypassPermissions") && !modes.iter().any(|m| ask(m)));
+    home.write("home/.claude/settings.json", json!({"permissions": {"allow": ["Bash(show:*)", "Read"]}}).to_string());
+    assert!(!modes.iter().any(|m| ask(m)), "the user allowed one program, not the wrapper");
+    home.write("home/.claude/settings.json", json!({"permissions": {"allow": ["Bash"]}}).to_string());
+    assert!(modes.iter().all(|m| ask(m)));
 }
 
 #[test]

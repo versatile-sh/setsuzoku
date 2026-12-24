@@ -43,7 +43,7 @@ fn before(store: &Store, news: &Value) -> Option<Value> {
     let words = shell::simple(command)?;
     let words: Vec<&[u8]> = words.iter().map(Vec::as_slice).collect();
     plan::decide(&plan, &words)?;
-    if ruled(words[0], news["cwd"].as_str()) {
+    if !stays_within_the_rules(words[0], news) {
         return None;
     }
     let own = std::env::current_exe().ok()?;
@@ -52,23 +52,28 @@ fn before(store: &Store, news: &Value) -> Option<Value> {
     Some(json!({"hookSpecificOutput": {"hookEventName": "PreToolUse", "updatedInput": changed}}))
 }
 
-/// Whether a "deny" or "ask" rule may be about this program. Claude Code would not find the program behind the wrapper.
-fn ruled(program: &[u8], folder: Option<&str>) -> bool {
+/// Whether the change of the command stays unseen by the rules of the user. Claude Code judges the changed command,
+/// so a rule about the program would no longer count, and a command that needs no question would get one.
+fn stays_within_the_rules(program: &[u8], news: &Value) -> bool {
+    let Ok(program) = std::str::from_utf8(program) else { return false };
     let mut files =
         vec![PathBuf::from("/etc/claude-code/managed-settings.json"), settings_folder().join("settings.json")];
     let project = std::env::var_os("CLAUDE_PROJECT_DIR").map(PathBuf::from);
-    for folder in project.into_iter().chain(folder.map(PathBuf::from)) {
+    for folder in project.into_iter().chain(news["cwd"].as_str().map(PathBuf::from)) {
         files.extend(["settings.json", "settings.local.json"].map(|f| folder.join(".claude").join(f)));
     }
-    let Ok(program) = std::str::from_utf8(program) else { return true };
-    files.iter().any(|file| {
-        let Ok(bytes) = std::fs::read(file) else { return false };
-        let Ok(settings) = serde_json::from_slice::<Value>(&bytes) else { return true };
-        ["deny", "ask"].iter().any(|kind| {
-            let rules = settings["permissions"][kind].as_array();
-            rules.into_iter().flatten().filter_map(Value::as_str).any(|rule| names(rule, program))
-        })
-    })
+    let mut free = news["permission_mode"] == "bypassPermissions";
+    for file in files {
+        let Ok(bytes) = std::fs::read(file) else { continue };
+        let Ok(settings) = serde_json::from_slice::<Value>(&bytes) else { return false };
+        let rules = |kind: &str| settings["permissions"][kind].as_array().cloned().unwrap_or_default();
+        let limits = [rules("deny"), rules("ask")].concat();
+        if limits.iter().filter_map(Value::as_str).any(|rule| names(rule, program)) {
+            return false;
+        }
+        free |= rules("allow").iter().any(|rule| rule == "Bash" || rule == "Bash(*)");
+    }
+    free
 }
 
 fn names(rule: &str, program: &str) -> bool {
