@@ -2,7 +2,7 @@
 
 mod common;
 
-use common::{Home, PROGRAM, Tool, text};
+use common::{Home, NAME, PROGRAM, Tool, text};
 use serde_json::{Value, json};
 use std::process::Command;
 
@@ -180,7 +180,7 @@ fn a_changed_helper_passes_through_until_somebody_looks_again() {
     assert_eq!(answers(&home, &["show"]), "helped\n");
     home.command("helper", "[ \"$1\" = --version ] && echo v1.3 || echo helped again");
     assert_eq!(answers(&home, &["show"]), "original\n");
-    assert!(home.say(&["list"]).contains("`ensemble renew` looks again"));
+    assert!(home.say(&["list"]).contains(&format!("`{NAME} renew` looks again")));
     home.say(&["renew"]);
     assert_eq!(answers(&home, &["show"]), "helped again\n");
     home.command("helper", "echo v2.0");
@@ -482,7 +482,7 @@ fn a_way_without_a_tool_calls_the_program_of_the_computer() {
     home.write("work/text", "one\ntwo\n".repeat(20));
     shown(&["init", "-q"]);
     shown(&["add", "text"]);
-    shown(&["-c", "user.name=Ada", "-c", "user.email=a@b.invalid", "commit", "-qm", "first words"]);
+    shown(&["-c", "user.name=Ada", "-c", "user.email=none", "commit", "-qm", "first words"]);
     home.write("work/text", "one\ntwo\n".repeat(20) + "three\n");
     let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("units");
     for unit in ["git-short.toml", "wc-short.toml"] {
@@ -606,7 +606,7 @@ fn a_named_loss_runs_only_after_a_yes_that_repeats_it() {
         "only for    questions about facts of a page",
         "recorded    The page is pasted",
         "/ai-tool-bench/blob/main/results/whole.md",
-        &format!("ensemble accept 'beta.f: {LINKS}'"),
+        &format!("{NAME} accept 'beta.f: {LINKS}'"),
     ] {
         at(words);
     }
@@ -621,7 +621,7 @@ fn a_named_loss_runs_only_after_a_yes_that_repeats_it() {
         assert!(home.refused(&["accept", &line]).contains(says), "{line}");
     }
     let why = home.refused(&["switch", "beta.f", "on"]);
-    assert!(why.contains(&format!("ensemble accept 'beta.f: {LINKS}'")), "{why}");
+    assert!(why.contains(&format!("{NAME} accept 'beta.f: {LINKS}'")), "{why}");
     assert_eq!(answers(&home, &["show"]), "original\n");
 
     start(&home, "before");
@@ -808,8 +808,8 @@ fn a_win_on_a_command_waits_until_a_person_asks_for_it() {
     assert_eq!(answers(&home, &["show"]), "original\n", "the normal state asks for whole jobs");
     let list = home.say(&["list"]);
     for words in [
-        "Policy proven: only a way that won in whole jobs is on.",
-        "1 of the others win on their command and wait for that proof. `ensemble policy commands`",
+        "Policy proven: only a way that was also tested in whole jobs, without harm, is on.",
+        &format!("1 of the others win on their command and wait for that proof. `{NAME} policy commands`"),
         "off alpha.f",
         "It wins on this command: 40.0% shorter in 13 independent examples, and nothing is lost. Nobody has proven an effect on a whole job.\n",
     ] {
@@ -940,7 +940,7 @@ fn a_win_that_is_none_is_refused() {
         let place = home.write("best.json", file.to_string());
         assert!(home.refused(&["update", text(&place), "--invented"]).contains("wins nothing"), "{name}");
     }
-    let good = std::fs::read_to_string(unit_of("../tables/2026-12-24.tsv")).unwrap();
+    let good = std::fs::read_to_string(unit_of("../tables/today.tsv")).unwrap();
     let win = good.lines().find(|l| l.starts_with("win\tgit-short.status")).unwrap();
     let most = good.split_inclusive('\n').find(|l| l.starts_with("whole\t")).unwrap();
     for bad in [
@@ -1029,7 +1029,7 @@ fn rtk_says_nothing_beside_its_answer() {
 #[test]
 fn the_table_of_today_switches_on_only_what_won() {
     let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-    let table = std::fs::read_to_string(folder.join("tables/2026-12-24.tsv")).unwrap();
+    let table = std::fs::read_to_string(folder.join("tables/today.tsv")).unwrap();
     assert!(table.contains("\nkind\tmeasured\n"));
     let of = |kind: &str| -> Vec<Vec<&str>> {
         table.lines().map(|l| l.split('\t').collect::<Vec<_>>()).filter(|l| l[0] == kind).collect()
@@ -1060,7 +1060,7 @@ fn the_table_of_today_switches_on_only_what_won() {
 #[test]
 fn the_numbers_of_the_design_come_from_the_table() {
     let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-    let today = Home::new().say(&["table", "today", text(&folder.join("tables/2026-12-24.tsv"))]);
+    let today = Home::new().say(&["table", "today", text(&folder.join("tables/today.tsv"))]);
     let design = std::fs::read_to_string(folder.join("docs/DESIGN.md")).unwrap();
     assert!(design.contains(today.trim_end()), "the design has to say this:\n{today}");
 }
@@ -1069,14 +1069,39 @@ fn the_numbers_of_the_design_come_from_the_table() {
 fn the_tables_of_the_readme_come_from_the_table_of_choices() {
     let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     let home = Home::new();
-    let page = home.say(&["table", "page", text(&folder.join("tables/2026-12-24.tsv"))]);
+    let page = home.say(&["table", "page", text(&folder.join("tables/today.tsv"))]);
     let readme = std::fs::read_to_string(folder.join("README.md")).unwrap();
-    let table = std::fs::read_to_string(folder.join("tables/2026-12-24.tsv")).unwrap();
+    let pages = readme.clone() + &std::fs::read_to_string(folder.join("docs/TABLES.md")).unwrap();
+    let table = std::fs::read_to_string(folder.join("tables/today.tsv")).unwrap();
     let most = table.lines().find_map(|l| l.strip_prefix("whole\t")).unwrap();
-    assert!(readme.contains(&format!("take at most {most}% off a usual job")));
+    assert!(readme.contains(&format!("take at most <!-- made: most -->{most}%<!-- /made --> off a usual job")));
+    let loss: Vec<&str> = table
+        .lines()
+        .map(|l| l.split('\t').collect())
+        .find(|l: &Vec<&str>| l[..2] == ["loss", "html-to-markdown.pasted-page"])
+        .unwrap();
+    let minute = format!("Whole jobs cost {}% less with it, and in our tests {}.", &loss[4][1..], loss[3]);
+    assert!(readme.contains(&minute), "run the first minute of the README again, it has to say:\n{minute}");
     for part in page.trim_end().split("\n\n") {
-        assert!(readme.contains(part), "the README has to hold this table:\n{part}");
+        assert!(pages.contains(part), "the README or docs/TABLES.md has to hold this table:\n{part}");
     }
+}
+
+#[test]
+fn the_numbers_in_the_pictures_come_from_the_table() {
+    let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let words = std::fs::read_to_string(folder.join("docs/assets/src/readme.assets.json")).unwrap();
+    let table = std::fs::read_to_string(folder.join("tables/today.tsv")).unwrap();
+    let of = |kind: &str| table.lines().map(|l| l.split('\t').collect::<Vec<_>>()).find(|l| l[..2] == [kind, "rtk.wc"]);
+    let (switch, win) = (of("switch").unwrap(), of("win").unwrap());
+    let shorter = win[4].trim_start_matches('-');
+    let example = &serde_json::from_str::<serde_json::Value>(&words).unwrap()["example"];
+    assert_eq!((switch[4], win[2], win[3]), ("on", example["proven"].as_str().unwrap(), "rtk wc -l"));
+    assert_eq!(example["shorter"].to_string(), shorter);
+    let numbers: Vec<&str> = words.split('%').filter_map(|part| part.rsplit([' ', '"']).next()).collect();
+    let (last, all) = numbers.split_last().unwrap();
+    assert!(last.parse::<f64>().is_err() && all.len() > 1);
+    assert!(all.iter().all(|n| *n == shorter), "{all:?} should all be {shorter}");
 }
 
 #[test]

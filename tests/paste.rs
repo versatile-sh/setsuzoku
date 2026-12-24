@@ -2,7 +2,7 @@
 
 mod common;
 
-use common::{Home, PROGRAM, Tool, text};
+use common::{Home, NAME, PROGRAM, Tool, text};
 use serde_json::{Value, json};
 use std::io::Write;
 use std::process::{Output, Stdio};
@@ -27,7 +27,7 @@ fn hand_over(home: &Home, words: &[&str], given: &[u8]) -> Output {
 fn said(done: &Output) -> (String, String) {
     assert_eq!(done.status.code(), Some(0));
     let line = String::from_utf8(done.stderr.clone()).unwrap();
-    assert!(line.starts_with("ensemble: ") && line.lines().count() == 1, "{line}");
+    assert!(line.starts_with(&format!("{NAME}: ")) && line.lines().count() == 1, "{line}");
     (String::from_utf8_lossy(&done.stdout).into_owned(), line)
 }
 

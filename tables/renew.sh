@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+results=${1:?the folder results of ai-tool-bench}
+cd "$(dirname "$0")/.."
+new=$(mktemp)
+trap 'rm -f "$new"' EXIT
+cargo run --quiet --locked -- table make "$results" --units units > "$new"
+cp "$new" tables/today.tsv
+cd docs/assets/src
+npm ci --ignore-scripts --silent
+node pages.mjs
+node build-banners.mjs
+echo "Now run cargo test. It says what a person has to look at: a new switch, or a first minute that is out of date."

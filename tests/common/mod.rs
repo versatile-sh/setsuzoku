@@ -7,7 +7,8 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 use std::sync::atomic::{AtomicU32, Ordering};
 
-pub const PROGRAM: &str = env!("CARGO_BIN_EXE_ensemble");
+pub const PROGRAM: &str = env!(concat!("CARGO_BIN_EXE_", env!("CARGO_PKG_NAME")));
+pub const NAME: &str = env!("CARGO_PKG_NAME");
 pub const NOTHING: &[u8] = b"";
 
 pub struct Home {
@@ -56,7 +57,7 @@ impl Home {
         let mut command = Command::new(program);
         let path = format!("{}:/usr/bin:/bin", self.path("bin").display());
         command.env_clear().env("PATH", path).env("LC_ALL", "C").env("HOME", self.path("home"));
-        command.env("ENSEMBLE_HOME", self.path("store")).current_dir(self.path("work"));
+        command.env(format!("{}_HOME", NAME.to_uppercase()), self.path("store")).current_dir(self.path("work"));
         command.stdin(Stdio::null());
         command
     }
@@ -116,7 +117,7 @@ impl Home {
 
     /// An invented table with one line for each function.
     pub fn table(&self, name: &str, switches: &[(&Tool, &str, bool, &str)]) -> PathBuf {
-        let mut lines = format!("ensemble-table\t1\nversion\t{name}\nkind\tinvented\nfrom\ta test\nwhole\t-\n");
+        let mut lines = format!("choice-table\t1\nversion\t{name}\nkind\tinvented\nfrom\ta test\nwhole\t-\n");
         for (tool, version, on, why) in switches {
             let (_, script) = self.manifest(tool, version);
             let hash = sum(&std::fs::read(script).unwrap());

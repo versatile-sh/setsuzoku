@@ -1,6 +1,7 @@
 #!/bin/sh
 set -eu
 here=$(cd "$(dirname "$0")/.." && pwd)
+name=$(sed -n 's/^name = "\(.*\)"$/\1/p' "$here/Cargo.toml")
 built=$here/dist
 store=${1:?the folder with the installed tools}
 inputs=${2:?the folder with the inputs of ai-tool-bench}
@@ -15,8 +16,8 @@ input() { set -- "$inputs/$1"-*-"$2"; printf %s "$1"; }
 
 exec docker run --rm --network none --cpuset-cpus "${CPUS:-0-7}" --memory 4g --read-only --cap-drop ALL \
     --security-opt no-new-privileges --user "$(id -u):$(id -g)" \
-    --tmpfs /tmp:exec --env HOME=/tmp/home --env DO_NOT_TRACK=1 --env ROUNDS="$rounds" \
-    --volume "$built/ensemble:/bin/ensemble:ro" --volume "$built/timing:/bin/timing:ro" \
+    --tmpfs /tmp:exec --env HOME=/tmp/home --env DO_NOT_TRACK=1 --env ROUNDS="$rounds" --env NAME="$name" \
+    --volume "$built/$name:/bin/$name:ro" --volume "$built/timing:/bin/timing:ro" \
     --volume "$store:/store:ro" --volume "$here/bench:/bench:ro" \
     --volume "$(input flask 60):/in/flask:ro" --volume "$(input vega 1):/in/vega:ro" \
     --volume "$(input express 1):/in/express:ro" --volume "$(input pydocs 1):/in/pydocs:ro" \

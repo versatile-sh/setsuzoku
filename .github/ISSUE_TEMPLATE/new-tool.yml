@@ -1,0 +1,30 @@
+name: A tool is missing
+description: A tool that makes text shorter for an AI and that Renketsu does not know
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Renketsu calls a tool only after [ai-tool-bench](https://github.com/versatile-sh/ai-tool-bench) has tested it. A tool without a test there starts there.
+  - type: input
+    id: tool
+    attributes:
+      label: The tool, and a link to it
+    validations:
+      required: true
+  - type: textarea
+    id: job
+    attributes:
+      label: For which command or which kind of text
+    validations:
+      required: true
+  - type: dropdown
+    id: side
+    attributes:
+      label: Do you work on this tool?
+      description: You are welcome either way. We only want to know it.
+      options:
+        - "No"
+        - "Yes"
+    validations:
+      required: true

@@ -1,14 +1,15 @@
 #!/bin/sh
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
-program=${1:-$here/../dist/ensemble}
-ENSEMBLE_HOME=$(mktemp -d)
-export ENSEMBLE_HOME
-trap 'rm -rf "$ENSEMBLE_HOME"' EXIT
-file=$ENSEMBLE_HOME/text
+name=$(sed -n 's/^name = "\(.*\)"$/\1/p' "$here/../Cargo.toml")
+program=${1:-$here/../dist/$name}
+store=$(mktemp -d)
+export "$(printf %s "$name" | tr a-z A-Z)_HOME=$store"
+trap 'rm -rf "$store"' EXIT
+file=$store/text
 seq 1 20 > "$file"
 
-say() { printf '\n$ ensemble %s\n' "$*"; "$program" "$@"; }
+say() { printf '\n$ %s %s\n' "$name" "$*"; "$program" "$@"; }
 result() { printf '\ncat gives %s lines, wc -l gives: %s\n' "$("$program" run -- cat "$file" < /dev/null | wc -l)" "$("$program" run -- wc -l "$file" < /dev/null)"; }
 
 before=$(sha256sum "$program")

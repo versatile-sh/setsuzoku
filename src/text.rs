@@ -5,6 +5,9 @@ use std::io;
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 
+/// The name of this program. It stands in `Cargo.toml` and nowhere else in the code.
+pub const NAME: &str = env!("CARGO_PKG_NAME");
+
 /// An error is a sentence for the person at the terminal.
 pub type Result<T> = std::result::Result<T, String>;
 

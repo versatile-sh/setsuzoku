@@ -2,10 +2,10 @@
 //! It may hold sentences for the instructions of a person. This program shows them and never hands them to an agent.
 
 use crate::shell;
-use crate::text::{Doing, Result, is_field};
+use crate::text::{Doing, NAME, Result, is_field};
 use std::path::Path;
 
-const FIRST_LINE: &str = "ensemble-table\t1";
+const FIRST_LINE: &str = "choice-table\t1";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Table {
@@ -101,7 +101,7 @@ pub struct Offer {
 impl Offer {
     /// The whole line for a person who takes the loss.
     pub fn yes(&self, id: &str) -> String {
-        format!("ensemble accept {}", shell::quoted(&format!("{id}: {}", self.loss)))
+        format!("{NAME} accept {}", shell::quoted(&format!("{id}: {}", self.loss)))
     }
 
     pub fn percent(&self) -> f64 {

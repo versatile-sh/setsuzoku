@@ -12,13 +12,13 @@ command = ["show"]
 flags = ["-a"]
 only_reads = true
 exits = [0, 3]
-wait_ms = 400
+wait_ms = 20000
 call = ["{unit}/tool", "{command}"]"#;
 
 const FILTER: &str = r#"way = "filter"
 command = ["show"]
 output = { kind = "json", least = 5, most = 100000 }
-wait_ms = 400
+wait_ms = 20000
 call = ["{unit}/tool"]"#;
 
 fn tool<'a>(script: &'a str, entry: &'a str) -> Tool<'a> {
@@ -58,14 +58,19 @@ fn passes_through_unchanged() {
     for words in cases {
         same(&home.run(words), &home.direct(words), &format!("{words:?}"));
     }
-    for (words, code) in
-        [(&["no-such-command"][..], 127), (&["./closed"], 126), (&["./missing"], 127), (&["/"], 126), (&[""], 127)]
-    {
+    for (words, code) in [(&["no-such-command"][..], 127), (&["./closed"], 126), (&["./missing"], 127), (&["/"], 126)] {
         let done = home.run(words);
         assert_eq!(done.status.code(), home.direct(words).status.code(), "{words:?}");
         assert_eq!(done.status.code(), Some(code), "{words:?}");
         assert!(done.stdout.is_empty() && !done.stderr.is_empty(), "{words:?}");
     }
+}
+
+#[test]
+fn an_empty_name_ends_with_127_as_in_bash_and_not_with_126_as_in_dash() {
+    let done = Home::new().run(&[""]);
+    assert_eq!(done.status.code(), Some(127));
+    assert!(done.stdout.is_empty() && !done.stderr.is_empty());
 }
 
 #[test]
@@ -124,7 +129,7 @@ fn gives_exactly_what_the_tool_gives() {
 
 #[test]
 fn a_big_answer_arrives_whole() {
-    let home = Home::with(&tool("head -c 30000000 /dev/zero", &INSTEAD.replace("400", "20000")));
+    let home = Home::with(&tool("head -c 30000000 /dev/zero", INSTEAD));
     home.command("show", "echo original");
     let done = home.run(&["show"]);
     assert_eq!(done.stdout.len(), 30_000_000);
@@ -142,7 +147,7 @@ fn a_tool_that_fails_was_never_there() {
     ];
     for (name, script) in failures {
         let wait = if name == "too much" { "20000" } else { "400" };
-        let home = Home::with(&tool(script, &INSTEAD.replace("400", wait)));
+        let home = Home::with(&tool(script, &INSTEAD.replace("20000", wait)));
         home.command("show", "echo original; echo note >&2; exit 5");
         let begun = Instant::now();
         same(&home.run(&["show"]), &home.direct(&["show"]), name);
@@ -218,7 +223,7 @@ fn a_filter_leaves_everything_else_alone() {
 #[test]
 fn a_filter_that_fails_was_never_there() {
     for script in ["exit 1", "echo half; exit 1", "echo half; echo bad >&2", ":", "kill -9 $$", "echo half; sleep 5"] {
-        let home = Home::with(&tool(script, FILTER));
+        let home = Home::with(&tool(script, &FILTER.replace("20000", "400")));
         home.command("show", "echo '{\"a\": 1}'; echo note >&2");
         same(&home.run(&["show"]), &home.direct(&["show"]), script);
     }
@@ -264,7 +269,7 @@ fn signals_reach_the_program() {
         let done = child.wait_with_output().unwrap();
         assert_eq!((done.status.code(), done.stdout.as_slice()), (Some(9), &b"asked\n"[..]), "{name}");
     }
-    let home = Home::with(&tool(": > started; sleep 5", &INSTEAD.replace("400", "9000")));
+    let home = Home::with(&tool(": > started; sleep 5", &INSTEAD.replace("20000", "9000")));
     home.command("show", "echo original");
     let child = home.start(PROGRAM).args(["run", "--", "show"]).stdout(Stdio::piped()).spawn().unwrap();
     wait_for(&home, "work/started");
@@ -279,7 +284,7 @@ fn signals_reach_the_program() {
 
 #[test]
 fn a_tool_does_not_outlive_the_wrapper() {
-    let home = Home::with(&tool("echo $$ > number; : > started; exec sleep 30", &INSTEAD.replace("400", "60000")));
+    let home = Home::with(&tool("echo $$ > number; : > started; exec sleep 30", &INSTEAD.replace("20000", "60000")));
     home.command("show", "echo original");
     let mut child = home.start(PROGRAM).args(["run", "--", "show"]).spawn().unwrap();
     wait_for(&home, "work/started");

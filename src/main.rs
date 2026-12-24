@@ -22,10 +22,9 @@ use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
 use store::{State, Status, Store};
 use table::{Table, Tested};
-use text::{Doing, Result};
+use text::{Doing, NAME, Result};
 
-const HELP: &str = "\
-Ensemble calls the AI tool that a benchmark has proven for a situation. Otherwise it changes nothing.
+const HELP: &str = " calls the AI tool that a benchmark has proven for a situation. Otherwise it changes nothing.
 
 See
   list                        every function: on or off, and why
@@ -51,8 +50,8 @@ Choices
   table use FILE [--invented] use this table from the next session on
   table compare FILE          what this table would change
   switch FUNCTION on|off|auto overrule the table for one function
-  policy proven|commands      how much proof a way needs before it is on. proven: it won in whole jobs, and this is the
-                              normal state. commands: it is proven shorter on its command and loses nothing
+  policy proven|commands      how much proof a way needs before it is on. proven: it was also tested in whole jobs, without
+                              harm, and this is the normal state. commands: it is proven shorter on its command and loses nothing
   accept 'FUNCTION: LOSS'     turn on a way that is waiting; you repeat its loss, and `waiting` prints the whole line
   accept --not FUNCTION       take that yes back
   back                        undo the last change
@@ -107,7 +106,7 @@ pub unsafe extern "C" fn main(count: i32, words: *const *const libc::c_char) -> 
             match done {
                 Ok(text) => run::write_all(1, text.as_bytes()),
                 Err(why) => {
-                    run::write_all(2, format!("ensemble: {why}\n").as_bytes());
+                    run::write_all(2, format!("{NAME}: {why}\n").as_bytes());
                     return 1;
                 }
             }
@@ -130,8 +129,8 @@ fn copy() {
 fn person(words: &[&str]) -> Result<String> {
     let store = Store::open()?;
     match words {
-        [] | ["help" | "--help" | "-h"] => Ok(HELP.into()),
-        ["--version"] => Ok(format!("ensemble {}\n", env!("CARGO_PKG_VERSION"))),
+        [] | ["help" | "--help" | "-h"] => Ok(format!("{NAME}{HELP}")),
+        ["--version"] => Ok(format!("{NAME} {}\n", env!("CARGO_PKG_VERSION"))),
         ["list"] => list(&store),
         ["explain", "--", command @ ..] if !command.is_empty() => explain(&store, command),
         ["sentences"] => sentences(&store),
@@ -163,7 +162,7 @@ fn person(words: &[&str]) -> Result<String> {
         ["policy", name @ ("commands" | "proven")] => policy(&store, name),
         ["setup", options @ ..] => setup(&store, options),
         ["removal", options @ ..] => removal(&store, options),
-        _ => Err(format!("this is not known: {}\nTry: ensemble help", words.join(" "))),
+        _ => Err(format!("this is not known: {}\nTry: {NAME} help", words.join(" "))),
     }
 }
 
@@ -184,13 +183,15 @@ fn heading(store: &Store, state: &State) -> Result<String> {
     text += if state.commands {
         "Policy commands: a way is on that is proven shorter on its command and loses nothing, by your wish.\n"
     } else {
-        "Policy proven: only a way that won in whole jobs is on.\n"
+        "Policy proven: only a way that was also tested in whole jobs, without harm, is on.\n"
     };
     if store.is_off() {
-        text += "Everything is switched off at the moment. `ensemble on` allows the switches again.\n";
+        text += &format!("Everything is switched off at the moment. `{NAME} on` allows the switches again.\n");
     }
     if store.is_stale() {
-        text += "A program changed since the last look, so its functions pass through. `ensemble renew` looks again.\n";
+        text += &format!(
+            "A program changed since the last look, so its functions pass through. `{NAME} renew` looks again.\n"
+        );
     }
     Ok(text)
 }
@@ -208,7 +209,7 @@ fn list(store: &Store) -> Result<String> {
     let wins = all.iter().filter(|s| !s.on && s.win.is_some() && s.function.is_some()).count();
     if wins > 0 && !state.commands {
         text += &format!(
-            "{wins} of the others win on their command and wait for that proof. `ensemble policy commands` turns them on now.\n"
+            "{wins} of the others win on their command and wait for that proof. `{NAME} policy commands` turns them on now.\n"
         );
     }
     for s in all {
@@ -391,7 +392,7 @@ fn changes(old: &[Status], new: &[Status]) -> String {
 }
 
 fn unknown(id: &str) -> String {
-    format!("{id} is not a function of an installed tool. See: ensemble list")
+    format!("{id} is not a function of an installed tool. See: {NAME} list")
 }
 
 fn stands(store: &Store, state: &State, id: &str) -> Result<String> {
@@ -456,7 +457,7 @@ fn accept(store: &Store, line: &str) -> Result<String> {
     }
     let same = |s: &&Status| s.id != id && s.on && s.offer.as_ref().is_some_and(|o| o.function == offer.function);
     if let Some(other) = all.iter().find(same) {
-        return Err(format!("{0} is on for the same thing. Take it back first: ensemble accept --not {0}", other.id));
+        return Err(format!("{0} is on for the same thing. Take it back first: {NAME} accept --not {0}", other.id));
     }
     state.by_hand.remove(id);
     state.accepted.insert(id.into(), said.into());
@@ -504,7 +505,7 @@ fn setup(store: &Store, options: &[&str]) -> Result<String> {
         return Ok(text + "\nThis is a preview. Nothing was written. Add --yes to do it.\n");
     }
     change.make(store, true)?;
-    Ok(text + "\nDone. It counts from the next session on. `ensemble removal` takes it back.\n")
+    Ok(format!("{text}\nDone. It counts from the next session on. `{NAME} removal` takes it back.\n"))
 }
 
 fn removal(store: &Store, options: &[&str]) -> Result<String> {

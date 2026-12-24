@@ -1,4 +1,4 @@
-ensemble-plan	1
+choice-plan	1
 table	invented
 function	a.log	instead	1000
 command	git	log

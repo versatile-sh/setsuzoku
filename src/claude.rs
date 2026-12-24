@@ -1,7 +1,7 @@
 //! Everything that knows Claude Code: its two hooks and its settings file.
 
 use crate::store::Store;
-use crate::text::{Doing, Result, hash, write_whole};
+use crate::text::{Doing, NAME, Result, hash, write_whole};
 use crate::{plan, run, shell};
 use serde_json::{Map, Value, json};
 use std::io::Read;
@@ -102,7 +102,7 @@ fn ours(entry: &Value) -> bool {
     all.into_iter().flatten().any(|h| {
         h["args"][0] == "hook" && EVENTS.iter().any(|(_, which)| h["args"][1] == *which) && {
             let command = h["command"].as_str().unwrap_or_default();
-            Path::new(command).file_name() == Some("ensemble".as_ref())
+            Path::new(command).file_name() == Some(NAME.as_ref())
         }
     })
 }
