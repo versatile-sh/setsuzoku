@@ -58,14 +58,19 @@ fn passes_through_unchanged() {
     for words in cases {
         same(&home.run(words), &home.direct(words), &format!("{words:?}"));
     }
-    for (words, code) in
-        [(&["no-such-command"][..], 127), (&["./closed"], 126), (&["./missing"], 127), (&["/"], 126), (&[""], 127)]
-    {
+    for (words, code) in [(&["no-such-command"][..], 127), (&["./closed"], 126), (&["./missing"], 127), (&["/"], 126)] {
         let done = home.run(words);
         assert_eq!(done.status.code(), home.direct(words).status.code(), "{words:?}");
         assert_eq!(done.status.code(), Some(code), "{words:?}");
         assert!(done.stdout.is_empty() && !done.stderr.is_empty(), "{words:?}");
     }
+}
+
+#[test]
+fn an_empty_name_ends_with_127_as_in_bash_and_not_with_126_as_in_dash() {
+    let done = Home::new().run(&[""]);
+    assert_eq!(done.status.code(), Some(127));
+    assert!(done.stdout.is_empty() && !done.stderr.is_empty());
 }
 
 #[test]
