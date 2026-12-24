@@ -255,6 +255,7 @@ pub fn fill(function: &Function, command: &[&[u8]]) -> Vec<Vec<u8>> {
     for word in &function.call {
         match word.as_slice() {
             b"{command}" => call.extend(command.iter().map(|w| w.to_vec())),
+            b"{rest}" => call.extend(command.iter().skip(function.command.len()).map(|w| w.to_vec())),
             b"{file}" => call.extend(file(function, command).map(<[u8]>::to_vec)),
             other => call.push(other.to_vec()),
         }

@@ -4,11 +4,13 @@
 
 ## What it takes over today
 
-**None of 23.** The wrapper knows 23 calls of nine tools. The table is made from the results of [ai-tool-bench](https://github.com/versatile-sh/ai-tool-bench), and none of the calls has passed every question there. So today every command passes through untouched, and there is no reason to install this yet.
+**None of 28.** The wrapper knows 23 calls of nine tools, and 5 shorter ways to call `git` and `wc` without any tool. The table is made from the results of [ai-tool-bench](https://github.com/versatile-sh/ai-tool-bench), and none of the calls has passed every question there. So today every command passes through untouched, and there is no reason to install this yet.
 
 | Calls | Where they stand |
 | --- | --- |
 | **2 are close:** `jq -c` for a JSON file, `rtk wc -l` | shorter, and no fact is lost. No whole job with Claude has used them yet |
+| **4 ways without a tool are close, too:** `git status -sb`, `git show -U0`, `git log --format`, `wc -l < file` | the same. They need no download |
+| 1 way without a tool could be luck | `git diff -U0` |
 | 9 lose information | rtk for `find`, `ls`, `git log`, `git diff` and `git show`, the outline of ast-grep, html-to-markdown, both forms of esbuild |
 | 2 only do what a plain way does as well | rtk for `git status` prints the same as `git status -sb`; toon is not proven to beat `jq -c` |
 | 5 save nothing that is proven | rtk for `grep`, `cat` and `diff`, both forms of difftastic |

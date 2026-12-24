@@ -209,8 +209,9 @@ fn explain(store: &Store, command: &[&str]) -> Result<String> {
 fn add(store: &Store, manifest: &str, from: Option<&Path>) -> Result<String> {
     let unit = store.add(Path::new(manifest), from)?;
     let names: Vec<_> = unit.functions.iter().map(|e| unit.id(e)).collect();
+    let from = if unit.source.kind == "none" { "it only calls your own programs" } else { "its hash is right" };
     Ok(format!(
-        "{} {} is installed, and its hash is right. Licence {}, {}\nFunctions: {}\n",
+        "{} {} is installed, and {from}. Licence {}, {}\nFunctions: {}\n",
         unit.unit,
         unit.version,
         unit.licence,

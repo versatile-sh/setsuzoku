@@ -7,7 +7,7 @@ State: 24 December 2026. The name `ai-tool-select` is a working name.
 - The program is a wrapper. It looks at one command, asks a local table whether a tool is proven for it, and then calls that tool unchanged. In every other case nothing changes.
 - The table is made by a program from one file of the benchmark, `best.json`. The rule for on and off is in the benchmark and nowhere else.
 - A tool is a text file plus the unchanged original program. The table is a text file that only says on or off. Neither needs a new build.
-- **Today the table switches on none of 23 functions.** Two are close, `jq -c` and `rtk wc -l`: they pass every question about their output, and no whole job with Claude has used them yet.
+- **Today the table switches on none of 28 functions.** 23 belong to tools and 5 are shorter ways to call `git` and `wc`. Of the tools, two are close, `jq -c` and `rtk wc -l`: they pass every question about their output, and no whole job with Claude has used them yet.
 - "Best in every case" is a claim that nobody can promise in advance. Our own checks show ways in which it fails. This page says what has to be measured before we may say it.
 
 ## Parts
@@ -135,12 +135,32 @@ The table of 24 December 2026, made by `table make` from the results of that day
 | --- | ---: | --- |
 | on | 0 | |
 | shorter, nothing lost, but no whole job with Claude | 2 | `jq.json-compact`, `rtk.wc` |
+| the same, for a way without a tool | 4 | `git-short.status`, `git-short.show`, `git-short.log`, `wc-short.lines` |
+| could be luck, with all questions corrected together | 1 | `git-short.diff` |
 | something is lost | 9 | `rtk.find`, `rtk.ls`, `rtk.git-log`, `rtk.git-diff`, `rtk.git-show`, `ast-grep.outline`, `html-to-markdown.page`, `esbuild.js-minify`, `esbuild.js-whitespace` |
 | a simple way is as good | 2 | `rtk.git-status`, `toon.json` |
 | no saving is proven | 5 | `rtk.grep`, `rtk.read`, `rtk.diff`, `difftastic.git-diff`, `difftastic.git-diff-inline` |
 | no test | 5 | `rtk.git-branch`, `caveman.caveman`, `caveman.ultracave`, `caveman.megacave`, `ponytail.rules` |
 
-The added time of a tool is not measured yet, so no row says anything about it.
+The added time is not measured yet, so no row says anything about it.
+
+### Ways without a tool
+
+Often a flag of the plain command saves as much as a tool. `git status -sb` prints what rtk prints. So the benchmark judges these ways too, by the same rule, in the list `plain` of `best.json`. Here they are units like any other, but without a download: `units/git-short.toml` and `units/wc-short.toml` call the programs that are already there.
+
+The benchmark measured eight such ways. Three have no unit, because a wrapper cannot write them safely:
+
+| Way | Why not here |
+| --- | --- |
+| `git grep -n --heading` for `grep -rn` | `git grep` does not see files that git does not know, so matches can be missing |
+| `find ... -printf "%P\n"` | with two starting folders the output no longer says which one a file is in, and the description cannot ask for exactly one |
+| `ls -R` inside the folder | the tool runs in the folder of the command and not in another one |
+
+An agent can still write these three by itself.
+
+### The whole-job test that is missing
+
+A shorter `git diff` saves tokens in one output. If the agent then opens the file to see the lines around the change, the job costs more. No test of an output can show that. The plan stands in [the list of functions](https://github.com/versatile-sh/ai-tool-bench/blob/main/docs/FUNCTIONS.md#whole-jobs-with-the-plain-ways-not-started) of the benchmark: four sides, 5 jobs in 13 projects, 2 wordings, 520 sessions. At $0.14 for a session, the average list price of our sessions so far, that is about $73, and half of it for the first part. Before that, a count that costs nothing: how much of what the agent reads comes from these commands at all.
 
 A test can have kinds of question, such as "who calls this function". The benchmark then says on or off for each kind. A command does not show which kind it belongs to. So this program calls a tool only if it is on for all kinds. A narrower rule, such as "only in a large project", needs a test that has the size of the project as a kind.
 

@@ -17,8 +17,11 @@ pub struct Unit {
     pub version: String,
     pub licence: String,
     pub home: String,
+    /// Left out when the unit only calls programs of the computer.
+    #[serde(default = "nowhere")]
     pub source: Source,
     /// The files that a call uses. Each is checked by its hash when the unit is added.
+    #[serde(default)]
     pub files: Vec<String>,
     #[serde(default)]
     pub needs: Vec<Need>,
@@ -70,6 +73,10 @@ pub struct Entry {
     pub measured: Option<Measured>,
 }
 
+fn nowhere() -> Source {
+    Source { kind: "none".into(), url: String::new(), hash: "-".into() }
+}
+
 fn ten_seconds() -> u64 {
     10_000
 }
@@ -88,6 +95,14 @@ pub struct Output {
 pub struct Measured {
     pub test: String,
     pub side: String,
+    /// The words that name a way without a tool in the benchmark.
+    #[serde(default)]
+    pub plain: String,
+}
+
+fn is_name(text: &str) -> bool {
+    let known = |b: u8| b.is_ascii_alphanumeric() || b"._-".contains(&b);
+    !text.is_empty() && text.bytes().all(known) && !text.starts_with('.')
 }
 
 impl Unit {
@@ -100,11 +115,19 @@ impl Unit {
     }
 
     fn check(&self) -> Result<()> {
-        let plain = |s: &str| {
-            !s.is_empty() && s.bytes().all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b)) && !s.starts_with('.')
-        };
-        if !plain(&self.unit) || self.unit.contains('.') || !plain(&self.version) {
+        if !is_name(&self.unit) || self.unit.contains('.') || !is_name(&self.version) {
             return Err("a unit needs a plain name without a dot, and a plain version".into());
+        }
+        if self.source.kind == "none" {
+            let words = |entry: &Entry| entry.call.iter().chain(entry.env.values()).any(|w| w.contains("{unit}"));
+            if self.source.hash != "-"
+                || !self.files.is_empty()
+                || self.needs.is_empty()
+                || self.functions.iter().any(words)
+            {
+                return Err("a unit without a download names the programs that it needs, and no file of its own".into());
+            }
+            return self.check_functions();
         }
         let pinned = match self.source.kind.as_str() {
             "archive" | "file" => is_hash(&self.source.hash),
@@ -124,9 +147,13 @@ impl Unit {
                 return Err(format!("{file}: a file is a path inside the unit"));
             }
         }
+        self.check_functions()
+    }
+
+    fn check_functions(&self) -> Result<()> {
         for entry in &self.functions {
             entry.check().doing(&entry.name)?;
-            if !plain(&entry.name) || self.functions.iter().filter(|e| e.name == entry.name).count() > 1 {
+            if !is_name(&entry.name) || self.functions.iter().filter(|e| e.name == entry.name).count() > 1 {
                 return Err(format!("{}: a function needs a plain name of its own", entry.name));
             }
         }
@@ -145,6 +172,9 @@ impl Unit {
     /// Fetches the tool, or takes a copy of the download, and puts it into `into` when its hash is right.
     pub fn fetch(&self, from: Option<&Path>, into: &Path) -> Result<()> {
         std::fs::create_dir_all(into).doing("cannot create the folder of the unit")?;
+        if self.source.kind == "none" {
+            return Ok(());
+        }
         if self.source.kind == "git" {
             let url = from.map_or_else(|| self.source.url.clone().into(), |p| p.as_os_str().to_owned());
             let git = |args: &[&std::ffi::OsStr]| {

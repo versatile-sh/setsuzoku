@@ -18,6 +18,9 @@ struct Best {
     kind: String,
     from: String,
     choices: Vec<Choice>,
+    /// The ways without any tool, in the same form.
+    #[serde(default)]
+    plain: Vec<Choice>,
 }
 
 #[derive(Deserialize)]
@@ -26,6 +29,9 @@ struct Choice {
     side: String,
     #[serde(default)]
     function: String,
+    #[serde(default)]
+    plain: String,
+    #[serde(default)]
     tool_hash: String,
     examples: u64,
     state: String,
@@ -73,7 +79,7 @@ fn follow(bytes: &[u8], units: &[Unit]) -> Result<Table> {
         other => return Err(format!("this file is broken: its kind is {other}")),
     };
     let mut choices = BTreeMap::new();
-    for choice in &best.choices {
+    for choice in best.choices.iter().chain(&best.plain) {
         if !["on", "off"].contains(&choice.state.as_str()) {
             return Err(format!("this file is broken: a state is {}", choice.state));
         }
@@ -89,7 +95,10 @@ fn follow(bytes: &[u8], units: &[Unit]) -> Result<Table> {
             let (on, why) = match (measured, found) {
                 (None, _) => (false, "no test has measured this call".to_string()),
                 (Some(m), None) => (false, format!("there is no result yet of the test {}", m.test)),
-                (_, Some(choice)) if choice.tool_hash != unit.source.hash => {
+                (Some(m), Some(choice)) if choice.plain != m.plain => {
+                    (false, "the test measured another way".to_string())
+                }
+                (_, Some(choice)) if choice.plain.is_empty() && choice.tool_hash != unit.source.hash => {
                     (false, format!("the test measured another version than {}", unit.version))
                 }
                 (_, Some(choice)) => choice.answer(),

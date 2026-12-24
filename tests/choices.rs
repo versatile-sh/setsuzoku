@@ -476,6 +476,51 @@ fn an_update_follows_the_file_of_the_benchmark() {
 }
 
 #[test]
+fn a_way_without_a_tool_calls_the_program_of_the_computer() {
+    let home = Home::new();
+    let shown = |words: &[&str]| assert!(home.start("git").args(words).output().unwrap().status.success(), "{words:?}");
+    home.write("work/text", "one\ntwo\n".repeat(20));
+    shown(&["init", "-q"]);
+    shown(&["add", "text"]);
+    shown(&["-c", "user.name=Ada", "-c", "user.email=a@b.invalid", "commit", "-qm", "first words"]);
+    home.write("work/text", "one\ntwo\n".repeat(20) + "three\n");
+    let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("units");
+    for unit in ["git-short.toml", "wc-short.toml"] {
+        home.say(&["unit", "add", text(&folder.join(unit))]);
+    }
+    let ways: [(&str, &[&str], &[&str]); 5] = [
+        ("git-short.status", &["git", "status"], &["git", "status", "-sb"]),
+        ("git-short.diff", &["git", "diff", "--", "text"], &["git", "diff", "-U0", "--", "text"]),
+        ("git-short.show", &["git", "show", "HEAD"], &["git", "show", "-U0", "--format=%h %an %as%n%B", "HEAD"]),
+        ("git-short.log", &["git", "log", "-n", "3"], &["git", "log", "--format=%h %an %as%n%B", "-n", "3"]),
+        ("wc-short.lines", &["wc", "-l", "text"], &["sh", "-c", "wc -l < text"]),
+    ];
+    let mut choices = Vec::new();
+    for (id, command, short) in ways {
+        common::same(&home.run(command), &home.direct(command), id);
+        home.say(&["switch", id, "on"]);
+        common::same(&home.run(command), &home.direct(short), id);
+        assert!(home.direct(short).stdout.len() < home.direct(command).stdout.len(), "{id}");
+        home.say(&["switch", id, "auto"]);
+        choices.push(id);
+    }
+    home.say(&["switch", "wc-short.lines", "on"]);
+    for command in [&["wc", "-l", "text", "text"][..], &["wc", "-l", "missing"], &["wc", "-l"], &["wc", "text"]] {
+        common::same(&home.run(command), &home.direct(command), &format!("{command:?}"));
+    }
+    home.say(&["switch", "wc-short.lines", "auto"]);
+    let mut file = best("x", "off", "not proven");
+    file["plain"] = json!([{"test": "rtk-wc", "side": "expert-flags", "function": "count", "plain": "wc -l < file",
+        "examples": 13, "state": "on", "why": "proven"},
+        {"test": "rtk-git-status", "side": "expert-flags", "function": "status", "plain": "git status --another",
+        "examples": 13, "state": "on", "why": "proven"}]);
+    let place = home.write("best.json", file.to_string());
+    home.say(&["update", text(&place), "--invented"]);
+    common::same(&home.run(&["wc", "-l", "text"]), &home.direct(&["sh", "-c", "wc -l < text"]), "from the table");
+    common::same(&home.run(&["git", "status"]), &home.direct(&["git", "status"]), "another way was measured");
+}
+
+#[test]
 fn a_proof_for_some_kinds_of_question_is_not_enough_for_a_command() {
     let (home, hash) = tested();
     let place = home.path("best.json");
