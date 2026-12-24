@@ -48,9 +48,23 @@ jobs:
       - name: Install from the built files into an empty home folder
         run: ./install.test.sh
 
+  pictures:
+    name: the pictures are what their description draws
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: docs/assets/src
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: npm ci --ignore-scripts
+      - run: npm run check
+
   ci-ok:
     if: always()
-    needs: [test, build]
+    needs: [test, build, pictures]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -58,4 +72,5 @@ jobs:
         env:
           TESTS: ${{ needs.test.result }}
           BUILD: ${{ needs.build.result }}
-        run: test "$TESTS" = success && test "$BUILD" = success
+          PICTURES: ${{ needs.pictures.result }}
+        run: test "$TESTS" = success && test "$BUILD" = success && test "$PICTURES" = success

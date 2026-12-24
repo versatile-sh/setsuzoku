@@ -1,0 +1,324 @@
+{
+  "name": "Renketsu",
+  "pitch": [
+    "A tool runs only ",
+    "where it is proven",
+    "."
+  ],
+  "sub": "One program around the tools that promise to save tokens for AI coding agents.",
+  "look": "look.mjs",
+  "example": {
+    "commands": [
+      "git status",
+      "npm test",
+      "wc -l",
+      "cat notes.txt",
+      "make"
+    ],
+    "proven": "wc -l",
+    "tool": "rtk",
+    "icon": "scissors",
+    "shorter": 68.3
+  },
+  "sections": [
+    [
+      "what-it-is",
+      "",
+      "What it is",
+      ""
+    ],
+    [
+      "what-is-on-today",
+      "",
+      "What is on today",
+      ""
+    ],
+    [
+      "how-it-works",
+      "",
+      "How it works",
+      ""
+    ],
+    [
+      "the-first-minute",
+      "",
+      "The first minute",
+      ""
+    ],
+    [
+      "use-it",
+      "",
+      "Use it",
+      ""
+    ],
+    [
+      "you-have-the-last-word",
+      "",
+      "You have the last word",
+      ""
+    ],
+    [
+      "add-a-tool",
+      "",
+      "Add a tool",
+      ""
+    ],
+    [
+      "development-and-tests",
+      "",
+      "Development and tests",
+      ""
+    ],
+    [
+      "what-you-can-rely-on",
+      "",
+      "What you can rely on",
+      ""
+    ],
+    [
+      "contributing",
+      "",
+      "Contributing",
+      ""
+    ],
+    [
+      "license",
+      "",
+      "License",
+      ""
+    ]
+  ],
+  "diagrams": [
+    {
+      "slug": "how",
+      "kind": "system",
+      "why": "A stranger asks what happens to a command, so two real ones go through the picture: one with a proven tool and one without.",
+      "says": "A tool is called only where our tests say that it pays.",
+      "label": "How a command travels. Your agent runs two commands, wc -l and npm test. The program looks both up in its table, which is made from tests of whole jobs with Claude, with and without each tool. For wc -l the tool rtk is proven, so rtk answers, and your agent reads 68.3% less. For npm test nothing is proven, so your own command answers, and your agent reads the same text as always.",
+      "columns": [
+        {
+          "head": "Your agent runs a command",
+          "nodes": [
+            {
+              "id": "wc",
+              "icon": "terminal",
+              "title": "wc -l",
+              "code": true
+            },
+            {
+              "id": "npm",
+              "icon": "terminal",
+              "title": "npm test",
+              "code": true
+            }
+          ]
+        },
+        {
+          "head": "A table knows what is proven",
+          "weight": 1.25,
+          "nodes": [
+            {
+              "id": "bench",
+              "icon": "scale",
+              "title": "Our tests",
+              "sub": "whole jobs with Claude, with and without each tool"
+            },
+            {
+              "id": "table",
+              "icon": "file",
+              "title": "Proven for this command?",
+              "rows": [
+                [
+                  "wc -l",
+                  "yes, rtk"
+                ],
+                [
+                  "npm test",
+                  "no tool"
+                ]
+              ]
+            }
+          ]
+        },
+        {
+          "head": "One of two answers",
+          "nodes": [
+            {
+              "id": "rtk",
+              "icon": "check",
+              "title": "rtk wc -l",
+              "code": true,
+              "accent": true,
+              "tone": "plain",
+              "sub": "the tool itself, unchanged"
+            },
+            {
+              "id": "own",
+              "icon": "terminal",
+              "title": "npm test",
+              "code": true,
+              "sub": "your own command"
+            }
+          ]
+        },
+        {
+          "head": "Your agent reads",
+          "nodes": [
+            {
+              "id": "less",
+              "icon": "person",
+              "title": "68.3% less",
+              "accent": true,
+              "tone": "plain",
+              "sub": "and nothing is lost"
+            },
+            {
+              "id": "same",
+              "icon": "person",
+              "title": "The same as always",
+              "sub": "byte for byte"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from": "wc",
+          "to": "table"
+        },
+        {
+          "from": "npm",
+          "to": "table"
+        },
+        {
+          "from": "bench",
+          "to": "table"
+        },
+        {
+          "from": "table",
+          "to": "rtk",
+          "accent": true
+        },
+        {
+          "from": "table",
+          "to": "own"
+        },
+        {
+          "from": "rtk",
+          "to": "less",
+          "accent": true
+        },
+        {
+          "from": "own",
+          "to": "same"
+        }
+      ]
+    },
+    {
+      "slug": "structure",
+      "kind": "structure",
+      "why": "Somebody who adds a tool asks which file to write and which files the program writes.",
+      "says": "You write one file. The results decide the rest.",
+      "label": "Where things live. You write one file in units, for example units/jq.toml: where the tool comes from, its hash, its licence and its call. The benchmark writes best.json, which says what won. The program makes a table in tables from both, on or off for each thing that a tool does. src/plan.rs reads it and chooses, and src/run.rs starts the tool or your own command. The tests in spec and tests hold for any program that does the same.",
+      "columns": [
+        {
+          "head": "You write",
+          "nodes": [
+            {
+              "id": "unit",
+              "icon": "file",
+              "title": "units/jq.toml",
+              "code": true,
+              "accent": true,
+              "tone": "plain",
+              "sub": "where the tool comes from, its hash, its licence, its call"
+            }
+          ]
+        },
+        {
+          "head": "The tests say what won",
+          "nodes": [
+            {
+              "id": "best",
+              "icon": "scale",
+              "title": "best.json",
+              "code": true,
+              "sub": "from ai-tool-bench, another repository"
+            },
+            {
+              "id": "tables",
+              "icon": "folder",
+              "title": "tables/",
+              "code": true,
+              "sub": "on or off for each thing that a tool does; made by the program"
+            }
+          ]
+        },
+        {
+          "head": "The program runs it",
+          "nodes": [
+            {
+              "id": "plan",
+              "icon": "check",
+              "title": "src/plan.rs",
+              "code": true,
+              "sub": "chooses for one command"
+            },
+            {
+              "id": "run",
+              "icon": "terminal",
+              "title": "src/run.rs",
+              "code": true,
+              "sub": "starts the tool, or your own command"
+            }
+          ]
+        },
+        {
+          "head": "Tests hold it to that",
+          "nodes": [
+            {
+              "id": "spec",
+              "icon": "folder",
+              "title": "spec/",
+              "code": true,
+              "sub": "the rules, for any program"
+            },
+            {
+              "id": "tests",
+              "icon": "folder",
+              "title": "tests/",
+              "code": true,
+              "sub": "what a wrong tool or table may never do"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from": "unit",
+          "to": "tables"
+        },
+        {
+          "from": "best",
+          "to": "tables"
+        },
+        {
+          "from": "tables",
+          "to": "plan"
+        },
+        {
+          "from": "plan",
+          "to": "run"
+        },
+        {
+          "from": "plan",
+          "to": "spec"
+        },
+        {
+          "from": "run",
+          "to": "tests"
+        }
+      ]
+    }
+  ]
+}

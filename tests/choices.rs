@@ -1071,12 +1071,30 @@ fn the_tables_of_the_readme_come_from_the_table_of_choices() {
     let home = Home::new();
     let page = home.say(&["table", "page", text(&folder.join("tables/2026-12-24.tsv"))]);
     let readme = std::fs::read_to_string(folder.join("README.md")).unwrap();
+    let pages = readme.clone() + &std::fs::read_to_string(folder.join("docs/TABLES.md")).unwrap();
     let table = std::fs::read_to_string(folder.join("tables/2026-12-24.tsv")).unwrap();
     let most = table.lines().find_map(|l| l.strip_prefix("whole\t")).unwrap();
     assert!(readme.contains(&format!("take at most {most}% off a usual job")));
     for part in page.trim_end().split("\n\n") {
-        assert!(readme.contains(part), "the README has to hold this table:\n{part}");
+        assert!(pages.contains(part), "the README or docs/TABLES.md has to hold this table:\n{part}");
     }
+}
+
+#[test]
+fn the_numbers_in_the_pictures_come_from_the_table() {
+    let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let words = std::fs::read_to_string(folder.join("docs/assets/src/readme.assets.json")).unwrap();
+    let table = std::fs::read_to_string(folder.join("tables/2026-12-24.tsv")).unwrap();
+    let of = |kind: &str| table.lines().map(|l| l.split('\t').collect::<Vec<_>>()).find(|l| l[..2] == [kind, "rtk.wc"]);
+    let (switch, win) = (of("switch").unwrap(), of("win").unwrap());
+    let shorter = win[4].trim_start_matches('-');
+    let example = &serde_json::from_str::<serde_json::Value>(&words).unwrap()["example"];
+    assert_eq!((switch[4], win[2], win[3]), ("on", example["proven"].as_str().unwrap(), "rtk wc -l"));
+    assert_eq!(example["shorter"].to_string(), shorter);
+    let numbers: Vec<&str> = words.split('%').filter_map(|part| part.rsplit([' ', '"']).next()).collect();
+    let (last, all) = numbers.split_last().unwrap();
+    assert!(last.parse::<f64>().is_err() && all.len() > 1);
+    assert!(all.iter().all(|n| *n == shorter), "{all:?} should all be {shorter}");
 }
 
 #[test]

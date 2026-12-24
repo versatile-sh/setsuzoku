@@ -129,7 +129,7 @@ This program adds only what the benchmark cannot know:
 - A function counts only if its description names the test and the side.
 - One command has one way. [Two policies](#two-policies) says which one.
 
-What this means today stands in the tables at the top of the [README](../README.md). The program writes them: `renketsu table page tables/2026-12-24.tsv`.
+What this means today stands in the tables of the [README](../README.md#what-is-on-today) and of [the page with all results](TABLES.md). The program writes them: `renketsu table page tables/2026-12-24.tsv`.
 
 The added time is not measured yet, so no row says anything about it.
 
