@@ -66,6 +66,11 @@ session normal "wc -l text"
 check "in the normal mode no new question comes, and wc is the original" "$(answer normal 0)" "$lines"
 rules=(--permission-mode bypassPermissions)
 
+rules=(--permission-mode bypassPermissions --disallowedTools "Bash(wc:*)")
+session line "wc -l text"
+check "a rule on the command line that forbids wc still counts" "$(answer line 0)" "Permission to use Bash with command wc -l text has been denied."
+rules=(--permission-mode bypassPermissions)
+
 ai-tool-select removal --yes > /dev/null
 if [ -e /tmp/no-settings ]; then check "removal leaves no settings behind" "$(ls "$HOME/.claude/settings.json" 2>&1 | grep -c 'No such')" 1
 else check "removal gives the old settings back" "$(cat "$HOME/.claude/settings.json")" "$(cat /tmp/settings)"; fi

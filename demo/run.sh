@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
-program=${1:-$here/../target/x86_64-unknown-linux-gnu/release/ai-tool-select}
+program=${1:-$here/../dist/ai-tool-select}
 AI_TOOL_SELECT_HOME=$(mktemp -d)
 export AI_TOOL_SELECT_HOME
 trap 'rm -rf "$AI_TOOL_SELECT_HOME"' EXIT
