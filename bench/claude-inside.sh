@@ -10,12 +10,13 @@ ANTHROPIC_API_KEY=$(echo none)
 export ANTHROPIC_API_KEY DISABLE_AUTOUPDATER=1 CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1
 failed=0
 rules=(--permission-mode bypassPermissions)
+start=(claude)
 
 session() {
     name=$1
     shift
     node /bench/script.mjs script "$@" > "/tmp/log/$name.json"
-    fakemodel "/tmp/log/$name.json" "/tmp/log/$name.log" claude -p "${prompt:-start}" --model claude-sonnet-5-6 "${rules[@]}" \
+    fakemodel "/tmp/log/$name.json" "/tmp/log/$name.log" "${start[@]}" -p "${prompt:-start}" --model claude-sonnet-5-6 "${rules[@]}" \
         --output-format json > "/tmp/log/$name.out" 2> "/tmp/log/$name.err" < /dev/null || cat "/tmp/log/$name.err"
 }
 heard() { node /bench/script.mjs heard "/tmp/log/$1.log" "$2"; }
@@ -106,6 +107,27 @@ check "in the normal mode Claude Code still asks before the map tool" "$(answer 
 rules=(--permission-mode bypassPermissions)
 prompt=start
 cd /tmp/work
+
+printf '%s\n' 'unit = "lean"' 'version = "1"' 'licence = "MIT"' 'home = "https://example.invalid"' '[[function]]' 'name = "f"' \
+    'what = "invented"' 'way = "start"' 'without = ["Workflow", "ScheduleWakeup", "NoSuchTool"]' > /tmp/lean.toml
+"$NAME" unit add /tmp/lean.toml > /dev/null
+tools() { node /bench/script.mjs tools "/tmp/log/$1.log"; }
+session tools-plain "echo done"
+start=("$NAME" claude)
+session tools-off "echo done"
+check "the start command alone is plain claude" "$(tools tools-off)" "$(tools tools-plain)"
+"$NAME" switch lean.f on > /dev/null
+session tools-less "echo done"
+check "switched on, only the named tools are missing" "$(tools tools-less)" "$(tools tools-plain | grep -vx "Workflow\|ScheduleWakeup")"
+rules+=(--allowedTools Workflow)
+session tools-asked "echo done"
+check "a tool that the person names stays" "$(tools tools-asked)" "$(tools tools-plain | grep -vx ScheduleWakeup)"
+rules=(--permission-mode bypassPermissions --settings '{"env":{"OWN":"1"}}')
+session tools-own "echo \$OWN"
+check "with settings of the person nothing is added, and they count" "$(tools tools-own) $(answer tools-own 0)" "$(tools tools-plain) 1"
+rules=(--permission-mode bypassPermissions)
+check "other commands of claude answer the same" "$("$NAME" claude mcp list 2>&1)" "$(claude mcp list 2>&1)"
+start=(claude)
 
 "$NAME" removal --yes > /dev/null
 if [ -e /tmp/no-settings ]; then check "removal leaves no settings behind" "$(ls "$HOME/.claude/settings.json" 2>&1 | grep -c 'No such')" 1

@@ -129,6 +129,10 @@
           "why": "not tested"
         },
         {
+          "id": "claude-short.unused-tools",
+          "why": "not tested"
+        },
+        {
           "id": "difftastic.git-diff",
           "why": "no saving is proven",
           "measured": "56% more to read"

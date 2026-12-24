@@ -7,6 +7,7 @@ switch	ast-grep.outline	0.51.4	a2030b4b2751ae86be87c8943ae8d136c0ca4756b5ebf47e9
 switch	caveman.caveman	5.1.0	35c0b3066f039a5e49f07faec2585270da15e37f	off	agent-sessions	16	no-saving	No saving is proven: whole jobs cost 3% more.
 switch	caveman.megacave	5.1.0	35c0b3066f039a5e49f07faec2585270da15e37f	off	-	0	no-test	no test has measured this call
 switch	caveman.ultracave	5.1.0	35c0b3066f039a5e49f07faec2585270da15e37f	off	-	0	no-test	no test has measured this call
+switch	claude-short.unused-tools	1	-	off	-	0	no-test	no test has measured this call
 switch	difftastic.git-diff	0.72.0	27b9c1fe038a95682eed241265a3cacb781227730f106104b617e10067d38ff4	off	difftastic-diff	40	no-saving	No saving is proven: 56% more to read.
 switch	difftastic.git-diff-inline	0.72.0	27b9c1fe038a95682eed241265a3cacb781227730f106104b617e10067d38ff4	off	difftastic-diff	40	no-saving	No saving is proven: 34% more to read.
 switch	esbuild.js-minify	0.28.2	9573bb2233aab0f9ea7647d5cca9726113cc1768de61d66b17267f4db84488f6	off	esbuild-minify	9	no-quality	The output is smaller, but something is lost.
@@ -63,4 +64,4 @@ tested	agent-rewrite-codemod.codemod	codemod 2.2.1	make the same change in many 
 tested	agent-rewrite-comby.comby	comby 1.9.0	make the same change in many places	not	no-saving	No saving is proven: whole jobs cost 18% more.
 tested	toon-json.yaml	yq 4.55.1	read a JSON file	not	no-saving	No saving is proven: 42% more to read.
 tested	yek-packer.yek	yek 0.26.0	read a whole folder	not	no-quality	The output is smaller, but something is lost.
-end	60
+end	61

@@ -25,7 +25,7 @@ The names are those of `setsuzoku list`.
 | `caveman.caveman`, `difftastic.git-diff`, `difftastic.git-diff-inline`, `graphify.who-calls`, `ponytail.rules`, `rtk.diff`, `rtk.grep`, `rtk.read` | no saving is proven |
 | `rtk.git-status`, `toon.json`, `toon.pasted-json` | a simpler way is as good |
 | `git-short.diff` | its win could be luck |
-| `caveman.megacave`, `caveman.ultracave`, `rtk.git-branch` | not tested |
+| `caveman.megacave`, `caveman.ultracave`, `claude-short.unused-tools`, `rtk.git-branch` | not tested |
 | `wc-short.lines` | another way is on for the same command |
 <!-- /made -->
 

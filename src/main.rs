@@ -13,6 +13,7 @@ mod question;
 mod run;
 mod shell;
 mod short;
+mod start;
 mod store;
 mod table;
 mod text;
@@ -36,6 +37,10 @@ See
   sentences                   the proven sentences for your own instructions, and nothing else; you put them there
   tested                      what the benchmark says about tools that are not installed here; nothing calls them
   log                         the changes so far
+
+Start Claude Code
+  claude [WORDS]              starts claude with your words as they are. If a function for it is on, some built-in tools are
+                              left out. A tool that you name stays, and with --settings, --tools or --agents nothing is left out
 
 Text that you hand over
   paste [FILE]                prints a web page, JSON or JavaScript shorter, if whole jobs with such a pasted text were proven
@@ -113,6 +118,11 @@ pub unsafe extern "C" fn main(count: i32, words: *const *const libc::c_char) -> 
             run::write_all(1, &[chosen.unwrap_or(b"pass through"), b"\n"].concat());
         }
         [b"copy"] => copy(),
+        [b"claude", words @ ..] => {
+            let Err(why) = start::claude(words);
+            run::write_all(2, format!("{NAME}: {why}\n").as_bytes());
+            return 1;
+        }
         [b"paste", options @ ..] => {
             let options: Option<Vec<&str>> = options.iter().map(|w| std::str::from_utf8(w).ok()).collect();
             return i32::from(paste::person(&options.unwrap_or(vec!["--"])));
@@ -189,6 +199,8 @@ fn person(words: &[&str]) -> Result<String> {
 /// Handed over text has no session, so a choice about it counts at once.
 const AT_ONCE: &str = "It counts from the next `paste` on.\n";
 const TWO_MORE: &str = "Questions need two more hooks in Claude Code. The command `setup` shows them.\n";
+const BY_START: &str =
+    concat!("It works only when you start Claude Code with `", env!("CARGO_PKG_NAME"), " claude`.\n");
 const NEXT: &str = "It counts from the next session on. A session that runs now keeps its choices.\n";
 
 fn heading(store: &Store, state: &State) -> Result<String> {
@@ -427,7 +439,11 @@ fn stands(store: &Store, state: &State, id: &str) -> Result<String> {
             Some(offer) if s.on && state.accepted.contains_key(id) => format!("you accepted that {}.", offer.loss),
             _ => s.why.clone(),
         };
-        let hooks = if s.on && s.is_for_questions() { TWO_MORE } else { "" };
+        let hooks = match s.on {
+            true if s.is_for_questions() => TWO_MORE,
+            true if s.is_for_start() => BY_START,
+            _ => "",
+        };
         format!("{} is {word}: {why}\n{}{hooks}", s.id, if s.is_for_paste() { AT_ONCE } else { NEXT })
     }))
 }

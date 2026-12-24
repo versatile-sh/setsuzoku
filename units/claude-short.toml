@@ -1,0 +1,10 @@
+unit = "claude-short"
+version = "1"
+licence = "none: it only starts your own claude"
+home = "https://code.claude.com/docs/en/settings"
+
+[[function]]
+name = "unused-tools"
+what = "Claude Code without three built-in tools that you rarely need"
+way = "start"
+without = ["Workflow", "ReportFindings", "ScheduleWakeup"]

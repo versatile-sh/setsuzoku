@@ -46,17 +46,19 @@ env	<name>	<value>
 call	<word>...
 back	<bytes or json>	<word>...
 text	<absolute path>
+without	<name of a tool>...
 end	<number of functions>
 ```
 
 The lines from `function` to `call` come once for each function. After the line `function`, the others may come in any order.
 
-- `way` is `instead`, `filter`, `session`, `paste` or `question`.
-- `command`, `flags`, `endings`, `output`, `exits`, `phrases`, `call`, `back` and `text` come at most once for a function. `file` and `env` may repeat.
+- `way` is `instead`, `filter`, `session`, `paste`, `question` or `start`.
+- `command`, `flags`, `endings`, `output`, `exits`, `phrases`, `call`, `back`, `text` and `without` come at most once for a function. `file` and `env` may repeat.
 - A word is never empty. A number has 1 to 19 digits and nothing else. An exit code is 0 to 255.
 - A path starts with `/`. The name of a variable is not empty and holds no `=`.
 - `instead` needs `command` and `exits`, and has no `output`. `filter` needs `command` and `output`. `session` has no `command`. `paste` has no `command` and needs `output`. Each of these needs `call`. `question` needs `phrases` and has neither `command` nor `call`, and no other way has `phrases`. Each way needs at least one `file`.
 - A `session` may have `text` in place of `call`. The path is one of its `file` lines, and then it has no `env`. The text of that file is what it says. No other way has `text`.
+- `start` needs `without` and a `file`, and has nothing else. No other way has `without`.
 - Only `filter` has `back`. Its first word says how to compare, and the rest is a call. The call gets the short text on its standard input and nothing else. When its output does not hold the original, the original stays.
   - `bytes`: every byte is the same. White space at the very end does not count.
   - `json`: only where `output` is `json`. Both are valid JSON, and they are the same byte for byte after the white space outside of strings is taken out. So `1.0` is not `1`, `"\u0041"` is not `"A"`, and the order of the keys counts.

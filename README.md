@@ -96,7 +96,7 @@ Many tools promise to save tokens for AI coding agents; some do it only for one 
 |  | no saving is proven | `caveman.caveman` (whole jobs cost 3% more), `difftastic.git-diff` (56% more to read), `difftastic.git-diff-inline` (34% more to read), `graphify.who-calls`, `ponytail.rules` (3% off whole jobs can be luck), `rtk.diff` (the output is as long), `rtk.grep` (15% less to read can be luck), `rtk.read` (the output is as long), codemod 2.2.1 (whole jobs cost 4% more), comby 1.9.0 (whole jobs cost 18% more), yq 4.55.1 (42% more to read) |
 |  | a simpler way is as good | `rtk.git-status`, `toon.json`, `toon.pasted-json` |
 |  | its win could be luck | `git-short.diff` |
-|  | not tested | `caveman.megacave`, `caveman.ultracave`, `rtk.git-branch` |
+|  | not tested | `caveman.megacave`, `caveman.ultracave`, `claude-short.unused-tools`, `rtk.git-branch` |
 |  | another way is on for the same command | `wc-short.lines` |
 <!-- /made -->
 
@@ -260,6 +260,8 @@ setsuzoku removal --yes  # takes it back, byte for byte
 ```
 
 Your command always runs first, unchanged, under your own rules. If a tool is proven for it, Claude then reads the shorter text of the tool. So no new question about permission comes up. Commands with a pipe, a variable or a star are left alone. A running session keeps its choices; a change counts from the next one.
+
+**Start Claude Code without tools that you do not need:** Claude Code sends the description of each built-in tool with every session. `setsuzoku claude` starts it with your words as they are, and can leave some of these tools out. That part is off until a recording proves it, and until then the command is plain `claude`. A tool that you name on the command line always stays. If you like it: `alias claude='setsuzoku claude'`.
 
 **See what it does:**
 

@@ -128,6 +128,9 @@ pub struct Entry {
     /// A file of the unit with the words for the start of a session, in place of a call.
     #[serde(default)]
     pub text: String,
+    /// The built-in tools of Claude Code that a start leaves out.
+    #[serde(default)]
+    pub without: Vec<String>,
     #[serde(default = "ten_seconds")]
     pub wait_ms: u64,
     #[serde(default)]
@@ -192,7 +195,7 @@ impl Unit {
             let words = |entry: &Entry| entry.call.iter().chain(entry.env.values()).any(|w| w.contains("{unit}"));
             if self.source.hash != "-"
                 || !self.files.is_empty()
-                || self.needs.is_empty()
+                || self.needs.is_empty() && self.functions.iter().any(|entry| entry.way != "start")
                 || self.functions.iter().any(words)
             {
                 return Err("a unit without a download names the programs that it needs, and no file of its own".into());
@@ -398,12 +401,12 @@ impl Unit {
         if is_field(&word) { Ok(word) } else { Err(format!("{word}: a word cannot hold a tab or a new line")) }
     }
 
-    /// Turns an entry into what a plan holds. A function for questions names its manifest first, which holds the rest.
+    /// Turns an entry into what a plan holds. A function without a file of its own names its manifest first.
     pub fn function(&self, entry: &Entry, folder: &Path, needed: &[PathBuf]) -> Result<Function> {
         let fill = |word: &String| self.filled(word, folder, needed).map(String::into_bytes);
         let plain = |words: &[String]| words.iter().map(|w| w.clone().into_bytes()).collect::<Vec<_>>();
         let mut stamps = Vec::new();
-        let manifest = (entry.way()? == Way::Question).then(|| folder.with_file_name("unit.toml"));
+        let manifest = matches!(entry.way()?, Way::Question | Way::Start).then(|| folder.with_file_name("unit.toml"));
         let files = self.files.iter().filter(|f| !f.ends_with('/')).map(|f| folder.join(f));
         for file in manifest.into_iter().chain(files).chain(needed.iter().cloned()) {
             stamps.push(run::stamp(file.as_os_str().as_bytes()).ok_or(format!("{} is missing", file.display()))?);
@@ -416,6 +419,7 @@ impl Unit {
             flags: plain(&entry.flags),
             endings: plain(&entry.endings),
             phrases: plain(&entry.phrases),
+            without: plain(&entry.without),
             output: entry.kind()?,
             exits: entry.exits.clone(),
             stamps,
@@ -451,8 +455,9 @@ impl Entry {
             "filter" => Ok(Way::Filter),
             "session" => Ok(Way::Session),
             "question" => Ok(Way::Question),
+            "start" => Ok(Way::Start),
             "paste" => Ok(Way::Paste),
-            other => Err(format!("{other}: a function works instead, filter, session, question or paste")),
+            other => Err(format!("{other}: a function works instead, filter, session, question, start or paste")),
         }
     }
 
@@ -488,8 +493,10 @@ impl Entry {
             .chain(&self.back)
             .chain(self.env.values());
         let asks = way == Way::Question;
+        let starts = way == Way::Start;
         let speaks = way == Way::Session && !self.text.is_empty();
-        if words.chain(&self.phrases).any(|w| w.is_empty() || !is_field(w)) || self.call.is_empty() != (asks || speaks)
+        if words.chain(&self.phrases).any(|w| w.is_empty() || !is_field(w))
+            || self.call.is_empty() != (asks || speaks || starts)
         {
             return Err("a word cannot be empty or hold a tab or a new line".into());
         }
@@ -508,6 +515,10 @@ impl Entry {
         }
         if self.back.iter().any(|word| taken.iter().any(|t| word.contains(t))) {
             return Err("the way back gets the short text alone, and not the command or the file".into());
+        }
+        let is_start = self.command.is_empty() && kind.is_none() && self.env.is_empty() && self.exits.is_empty();
+        if self.without.is_empty() == starts || !self.without.iter().all(|t| is_name(t)) || starts && !is_start {
+            return Err("a function for the start names the built-in tools that it leaves out, and nothing else".into());
         }
         match way {
             Way::Instead if !self.only_reads => {

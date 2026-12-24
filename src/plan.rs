@@ -14,6 +14,8 @@ pub enum Way {
     Session,
     /// The tool holds a map of the project for one kind of question.
     Question,
+    /// Claude Code starts without some of its built-in tools.
+    Start,
     /// The tool shortens a text that a person hands over. No plan holds one, because no command starts it.
     Paste,
 }
@@ -67,6 +69,8 @@ pub struct Function {
     pub back: Option<(Same, Vec<Vec<u8>>)>,
     /// A file whose text is what the function says at the start of a session, in place of a call.
     pub text: Option<Vec<u8>>,
+    /// The built-in tools that a start leaves out.
+    pub without: Vec<Vec<u8>>,
 }
 
 /// What a session works with: only functions that are on, installed and unchanged.
@@ -123,6 +127,7 @@ pub fn parse(text: &[u8]) -> Option<Plan> {
                     b"filter" => Way::Filter,
                     b"session" => Way::Session,
                     b"question" => Way::Question,
+                    b"start" => Way::Start,
                     _ => return None,
                 },
                 wait_ms: number(wait)?,
@@ -137,6 +142,7 @@ pub fn parse(text: &[u8]) -> Option<Plan> {
                 call: Vec::new(),
                 back: None,
                 text: None,
+                without: Vec::new(),
             });
             continue;
         }
@@ -156,6 +162,7 @@ pub fn parse(text: &[u8]) -> Option<Plan> {
                 };
                 function.back = Some((same, words(call)?));
             }
+            b"without" if function.without.is_empty() => function.without = words(rest)?,
             b"text" if function.text.is_none() => {
                 let [path] = rest else { return None };
                 function.text = Some(path.to_vec());
@@ -207,13 +214,19 @@ fn is_whole(function: &Function) -> bool {
         Way::Filter => !function.command.is_empty() && function.output.is_some(),
         Way::Session => function.command.is_empty() && (function.text.is_none() || function.env.is_empty()),
         Way::Question => function.command.is_empty() && !function.phrases.is_empty(),
+        Way::Start => {
+            let nothing = function.output.is_none() && function.exits.is_empty() && function.env.is_empty();
+            function.command.is_empty() && !function.without.is_empty() && nothing
+        }
         Way::Paste => false,
     };
     let asks = function.way == Way::Question;
+    let starts = function.way == Way::Start;
     let speaks = function.way == Way::Session && function.text.is_some();
     let is_kept = |path: &Vec<u8>| speaks && function.stamps.iter().any(|stamp| stamp.path == *path);
     shaped
-        && function.call.is_empty() == (asks || speaks)
+        && function.call.is_empty() == (asks || speaks || starts)
+        && (starts || function.without.is_empty())
         && (asks || function.phrases.is_empty())
         && function.back.as_ref().is_none_or(|(same, _)| function.way == Way::Filter && same.suits(function.output))
         && function.text.as_ref().is_none_or(is_kept)

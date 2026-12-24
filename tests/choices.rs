@@ -2,7 +2,7 @@
 
 mod common;
 
-use common::{Home, NAME, PROGRAM, Tool, text};
+use common::{Home, NAME, NOTHING, PROGRAM, Tool, text};
 use serde_json::{Value, json};
 use std::process::Command;
 
@@ -1169,5 +1169,70 @@ fn an_update_tells_the_new_verdict_about_a_tool_that_is_not_here() {
         assert!(update(state, reason, "--invented").contains(&line), "{reason}");
         assert!(home.say(&["tested"]).contains(verdict));
         assert!(!home.say(&["list"]).contains("absent"), "it is told apart, and is no function");
+    }
+}
+
+/// A `claude` that prints its words, each with its end marked, and a unit that leaves two tools out.
+fn starting() -> Home {
+    let home = Home::new();
+    home.command("claude", "printf '%s|' \"$@\"; exit 7");
+    let unit = "unit = \"lean\"\nversion = \"1\"\nlicence = \"MIT\"\nhome = \"https://example.invalid\"\n\
+                [[function]]\nname = \"f\"\nwhat = \"invented\"\n\
+                way = \"start\"\nwithout = [\"Workflow\", \"ScheduleWakeup\"]\n";
+    home.say(&["unit", "add", text(&home.write("units/lean.toml", unit))]);
+    home
+}
+
+#[test]
+fn claude_starts_with_the_words_of_the_person_and_without_the_tools_that_are_off() {
+    use std::ffi::OsStr;
+    use std::os::unix::ffi::OsStrExt;
+    let home = starting();
+    let odd = OsStr::from_bytes(b"\xff a\nb\t'\"");
+    let start = |words: &[&OsStr]| {
+        let done = home.start(PROGRAM).arg("claude").args(words).output().unwrap();
+        assert_eq!((done.status.code(), done.stderr.as_slice()), (Some(7), NOTHING));
+        done.stdout
+    };
+    let given = [OsStr::new("-p"), odd, OsStr::new(""), OsStr::new("--")];
+    let same = [b"-p|", odd.as_bytes(), b"||--|"].concat();
+    assert_eq!(start(&given), same, "off until it is switched on");
+
+    let said = home.say(&["switch", "lean.f", "on"]);
+    assert!(said.contains("only when you start Claude Code with"), "{said}");
+    let without = |tools: &str| format!("--settings|{{\"permissions\":{{\"deny\":[{tools}]}}}}|");
+    let both = without("\"Workflow\",\"ScheduleWakeup\"");
+    assert_eq!(start(&given), [both.as_bytes(), &same].concat());
+    let asked = [OsStr::new("--allowedTools"), OsStr::new("Workflow")];
+    assert_eq!(start(&asked), format!("{}--allowedTools|Workflow|", without("\"ScheduleWakeup\"")).as_bytes());
+    let own = [OsStr::new("--settings"), OsStr::new("mine.json")];
+    assert_eq!(start(&own), b"--settings|mine.json|", "the settings of the person stand alone");
+
+    home.say(&["off"]);
+    assert_eq!(start(&given), same);
+    home.say(&["on"]);
+    home.write("store/plan", "broken");
+    assert_eq!(start(&given), same);
+}
+
+#[test]
+fn a_claude_that_starts_this_program_is_not_started() {
+    let home = starting();
+    home.command("claude", &format!("exec {NAME} claude \"$@\""));
+    let done = home.ask(&["claude", "-p", "x"]);
+    assert_eq!(done.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&done.stderr).contains("An alias does not do that"));
+}
+
+#[test]
+fn a_start_that_does_more_than_leaving_tools_out_is_refused() {
+    let home = Home::new();
+    for more in ["", "without = [\"Bash(git *)\"]", "without = [\"\"]", "without = [\"A\"]\nenv = { B = \"c\" }"] {
+        let unit = format!(
+            "unit = \"lean\"\nversion = \"1\"\nlicence = \"MIT\"\nhome = \"https://example.invalid\"\n\
+             [[function]]\nname = \"f\"\nwhat = \"invented\"\nway = \"start\"\n{more}\n"
+        );
+        let said = home.refused(&["unit", "add", text(&home.write("units/lean.toml", unit))]);
+        assert!(said.contains("names the built-in tools that it leaves out"), "{more}: {said}");
     }
 }
