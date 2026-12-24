@@ -118,9 +118,9 @@ fn waits(name: &str, way: &Status, others: usize) -> String {
     let start = format!("this is {name}, and {} waits for your yes", way.id);
     match &way.offer {
         Some(offer) if others == 1 => {
-            let price = offer.change.trim_start_matches('-');
+            let [total, typical] = offer.change.in_words();
             format!(
-                "{start}. Whole jobs cost {price}% less with it, and in our tests {}. If you want it: {}",
+                "{start}. Whole jobs cost {total} with it, a typical one {typical}, and in our tests {}. If you want it: {}",
                 offer.loss,
                 offer.yes(&way.id)
             )

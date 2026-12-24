@@ -18,7 +18,8 @@
     "proven": "wc -l",
     "tool": "rtk",
     "icon": "scissors",
-    "shorter": 68.3
+    "less": 36,
+    "typical": 68
   },
   "sections": [
     [
@@ -339,7 +340,7 @@
   "pictures": {
     "how": {
       "says": "A tool is called only where our tests say that it pays.",
-      "label": "How Setsuzoku works, drawn with the two leaves of its mark. Joined: a tool wins. Your agent runs wc -l, the tool rtk answers, and a typical output is 68.3% shorter. Apart: no tool wins. Your agent runs npm test, your own command runs, and your agent reads the same text as always.",
+      "label": "How Setsuzoku works, drawn with the two leaves of its mark. Joined: a tool wins. Your agent runs wc -l, the tool rtk answers, and there is 36% less to read; a typical output is 68% shorter. Apart: no tool wins. Your agent runs npm test, your own command runs, and your agent reads the same text as always.",
       "runs": "you run",
       "wins": "tool that wins",
       "none": "no tool",
@@ -348,7 +349,7 @@
           "head": "Joined: a tool wins",
           "command": "wc -l",
           "tool": "rtk",
-          "reads": "a typical output is 68.3% shorter",
+          "reads": "36% less to read",
           "note": "the tool itself, unchanged"
         },
         {

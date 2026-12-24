@@ -20,11 +20,12 @@ if (!(most > 0)) throw new Error("the share of a whole job is missing: give the 
 const inline = { today: say("today"), most: `${most}%` };
 
 const pictures = "docs/assets/src/readme.assets.json";
-const { proven, tool, shorter } = JSON.parse(read(pictures)).example;
-const [, , , , change] = lines.find(([kind, , command, call]) => kind === "win" && command === proven && call === `${tool} ${proven}`) ?? [];
-if (!change) throw new Error(`${tool} has no win for ${proven} any more: choose another example in ${pictures}`);
-const now = change.replace("-", "");
-const percent = (text) => text.replaceAll(`${shorter}%`, `${now}%`);
+const { proven, tool, less, typical } = JSON.parse(read(pictures)).example;
+const [, , , , ...changes] = lines.find(([kind, , command, call]) => kind === "win" && command === proven && call === `${tool} ${proven}`) ?? [];
+if (changes.length !== 2) throw new Error(`${tool} has no win for ${proven} any more: choose another example in ${pictures}`);
+const [typicalNow, lessNow] = changes.map((change) => Math.round(-Number(change)));
+const now = { [`${less}%`]: `${lessNow}%`, [`${typical}%`]: `${typicalNow}%` };
+const percent = (text) => text.replace(/\b\d+%/g, (number) => now[number] ?? number);
 
 for (const file of ["README.md", "docs/TABLES.md", "docs/DESIGN.md"]) {
   const text = read(file)
@@ -36,5 +37,5 @@ for (const file of ["README.md", "docs/TABLES.md", "docs/DESIGN.md"]) {
     .replace(/ alt="[^"]*"/g, percent);
   writeFileSync(root + file, text);
 }
-writeFileSync(root + pictures, percent(read(pictures)).replace(`"shorter": ${shorter}`, `"shorter": ${Number(now)}`));
+writeFileSync(root + pictures, percent(read(pictures)).replace(`"less": ${less},`, `"less": ${lessNow},`).replace(`"typical": ${typical}`, `"typical": ${typicalNow}`));
 console.log("the pages say what tables/today.tsv says");

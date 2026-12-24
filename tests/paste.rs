@@ -44,8 +44,7 @@ fn row(state: &str, hash: &str) -> Value {
     if state == "named_loss" {
         row["reason"] = "named-loss".into();
         row["loss"] = json!({"words": "3 of 9 colours are missing"});
-        row["saving"] =
-            json!({"test": "work", "change_pct": -20.0, "examples": 13, "title": "a recording", "jobs": "questions"});
+        row["saving"] = json!({"test": "work", "change_pct": -20.0, "total_change_pct": -30.0, "examples": 13, "title": "a recording", "jobs": "questions"});
     }
     row
 }

@@ -68,8 +68,34 @@ pub struct Win {
     /// The command and what runs in its place, for people.
     pub command: String,
     pub runs: String,
-    /// The change of the output in percent, such as -29.7. For text that is handed over it is the price of the whole job.
-    pub change: String,
+    /// The change of the output. For text that is handed over it is the price of the whole job.
+    pub change: Change,
+}
+
+/// A change in percent with its sign, such as -29.7. The typical one is proven, and the switches use only that one.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Change {
+    pub typical: String,
+    /// All examples of the test added up, where a long one weighs more. The benchmark puts this number first.
+    pub total: String,
+}
+
+impl Change {
+    pub fn typical(&self) -> f64 {
+        self.typical.parse().unwrap_or_default()
+    }
+
+    pub fn total(&self) -> f64 {
+        self.total.parse().unwrap_or_default()
+    }
+
+    /// The total and the typical change for people, such as `36% less` and `68% less`.
+    pub fn in_words(&self) -> [String; 2] {
+        [self.total(), self.typical()].map(|percent| {
+            let word = if percent > 0.0 { "more" } else { "less" };
+            format!("{:.0}% {word}", percent.abs().round())
+        })
+    }
 }
 
 impl Win {
@@ -77,8 +103,14 @@ impl Win {
         self.command.starts_with("pasted ")
     }
 
-    pub fn percent(&self) -> f64 {
-        self.change.parse().unwrap_or_default()
+    /// The gain as the beginning of a sentence.
+    pub fn in_words(&self) -> String {
+        let [total, typical] = self.change.in_words();
+        if self.is_of_whole_jobs() {
+            format!("Whole jobs cost {total}, a typical one {typical}")
+        } else {
+            format!("{total} to read, a typical output {typical}")
+        }
     }
 }
 
@@ -88,8 +120,8 @@ pub struct Offer {
     /// The function in the words of the benchmark. Two ways with the same one are two answers to one question.
     pub function: String,
     pub loss: String,
-    /// The change of the price of a whole job in percent, such as -42.5.
-    pub change: String,
+    /// The change of the price of a whole job.
+    pub change: Change,
     pub examples: String,
     /// The jobs that were recorded. The saving holds for these only.
     pub jobs: String,
@@ -102,10 +134,6 @@ impl Offer {
     /// The whole line for a person who takes the loss.
     pub fn yes(&self, id: &str) -> String {
         format!("{NAME} accept {}", shell::quoted(&format!("{id}: {}", self.loss)))
-    }
-
-    pub fn percent(&self) -> f64 {
-        self.change.parse().unwrap_or_default()
     }
 }
 
@@ -171,25 +199,25 @@ impl Table {
                         offer: None,
                     });
                 }
-                ["win", id, command, runs, change] => {
+                ["win", id, command, runs, typical, total] => {
                     let last = switches.last_mut().filter(|s| s.id == *id && s.win.is_none());
-                    let Some(last) = last.filter(|_| [command, runs].iter().all(|w| !w.is_empty()) && is_less(change))
-                    else {
+                    let change = change(typical, total).filter(|_| [command, runs].iter().all(|w| !w.is_empty()));
+                    let Some((last, change)) = last.zip(change) else {
                         return Err(broken(&format!("the win of {id} fits no function")));
                     };
-                    let [command, runs, change] = [command, runs, change].map(|w| (*w).to_string());
+                    let [command, runs] = [command, runs].map(|w| (*w).to_string());
                     last.win = Some(Win { command, runs, change });
                 }
-                ["loss", id, function, loss, change, examples, jobs, recording, proof] => {
+                ["loss", id, function, loss, typical, total, examples, jobs, recording, proof] => {
                     let last = switches.last_mut().filter(|s| s.id == *id && !s.on && s.offer.is_none());
-                    let known = line.iter().all(|field| !field.is_empty()) && is_less(change);
-                    let Some(last) = last.filter(|_| known) else {
+                    let change = change(typical, total).filter(|_| line.iter().all(|field| !field.is_empty()));
+                    let Some((last, change)) = last.zip(change) else {
                         return Err(broken(&format!("the loss of {id} fits no function that is off")));
                     };
                     last.offer = Some(Offer {
                         function: (*function).into(),
                         loss: (*loss).into(),
-                        change: (*change).into(),
+                        change,
                         examples: (*examples).into(),
                         jobs: (*jobs).into(),
                         recording: (*recording).into(),
@@ -242,14 +270,15 @@ impl Table {
             }
             text += &format!("switch\t{}\n", fields.join("\t"));
             if let Some(w) = &s.win {
-                let fields = [&s.id, &w.command, &w.runs, &w.change].map(String::as_str);
+                let fields = [&s.id, &w.command, &w.runs, &w.change.typical, &w.change.total].map(String::as_str);
                 if fields.iter().any(|f| !is_field(f)) {
                     return Err(format!("{}: a field holds a tab or a new line", s.id));
                 }
                 text += &format!("win\t{}\n", fields.join("\t"));
             }
             let Some(o) = &s.offer else { continue };
-            let fields = [&s.id, &o.function, &o.loss, &o.change, &o.examples, &o.jobs, &o.recording, &o.proof]
+            let Change { typical, total } = &o.change;
+            let fields = [&s.id, &o.function, &o.loss, typical, total, &o.examples, &o.jobs, &o.recording, &o.proof]
                 .map(String::as_str);
             if fields.iter().any(|f| !is_field(f)) {
                 return Err(format!("{}: a field holds a tab or a new line", s.id));
@@ -285,6 +314,9 @@ impl Table {
     }
 }
 
-fn is_less(change: &str) -> bool {
-    change.parse::<f64>().is_ok_and(|percent| percent.is_finite() && percent < 0.0)
+/// Nothing when one of the two is no number, or when the typical change saves nothing.
+fn change(typical: &str, total: &str) -> Option<Change> {
+    let number = |text: &str| text.parse::<f64>().ok().filter(|percent| percent.is_finite());
+    number(total)?;
+    (number(typical)? < 0.0).then(|| Change { typical: typical.into(), total: total.into() })
 }

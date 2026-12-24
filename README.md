@@ -35,7 +35,7 @@ Many tools promise to save tokens for AI coding agents; some do it only for one 
     <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/assets/diagram-how-phone-dark.svg">
     <source media="(max-width: 600px)" srcset="docs/assets/diagram-how-phone-light.svg">
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/diagram-how-dark.svg">
-    <img src="docs/assets/diagram-how-light.svg" alt="How Setsuzoku works, drawn with the two leaves of its mark. Joined: a tool wins. Your agent runs wc -l, the tool rtk answers, and a typical output is 68.3% shorter. Apart: no tool wins. Your agent runs npm test, your own command runs, and your agent reads the same text as always." width="100%">
+    <img src="docs/assets/diagram-how-light.svg" alt="How Setsuzoku works, drawn with the two leaves of its mark. Joined: a tool wins. Your agent runs wc -l, the tool rtk answers, and there is 36% less to read; a typical output is 68% shorter. Apart: no tool wins. Your agent runs npm test, your own command runs, and your agent reads the same text as always." width="100%">
   </picture>
 </p>
 
@@ -59,10 +59,12 @@ Many tools promise to save tokens for AI coding agents; some do it only for one 
 
 <!-- made: on -->
 | On today | Runs in its place | Gain |
-| --- | --- | ---: |
-| JSON that you paste | `jq -c .` | whole job cheaper by **6.7%** |
-| `wc -l` | `rtk wc -l` | output shorter by **68.3%** |
+| --- | --- | --- |
+| JSON that you paste | `jq -c .` | whole jobs cost **8% less**; a typical job 7% less |
+| `wc -l` | `rtk wc -l` | **36% less** to read; a typical output 68% less |
 <!-- /made -->
+
+**The bold number** adds up all examples of the test, as the benchmark does. The typical one counts each example the same.
 
 **Pasted web pages and JavaScript wait for your yes,** because the tool leaves something out.
 
@@ -72,11 +74,11 @@ Many tools promise to save tokens for AI coding agents; some do it only for one 
 `setsuzoku waiting` shows the line that turns one on.
 
 <!-- made: waiting -->
-| Text that you paste | Way | Whole job cheaper by | What it leaves out |
-| --- | --- | ---: | --- |
-| a web page | `html-text.pasted-page` | **45.7%** | 567 of 568 link addresses, 4 of 48 titles and 37 of 1,002 paragraph starts |
-| a web page | `html-to-markdown.pasted-page` | **42.0%** | 12 of 568 link addresses and 8 of 1,002 paragraph starts |
-| a JavaScript file | `esbuild.pasted-js` | **24.6%** | 500 of 533 comment starts, 31 of 115 function names, 44 of 1,543 text starts and 6 of 225 member names |
+| Text that you paste | Way | Whole jobs cost | A typical job | What it leaves out |
+| --- | --- | ---: | ---: | --- |
+| a web page | `html-text.pasted-page` | **49% less** | 46% less | 567 of 568 link addresses, 4 of 48 titles and 37 of 1,002 paragraph starts |
+| a web page | `html-to-markdown.pasted-page` | **45% less** | 42% less | 12 of 568 link addresses and 8 of 1,002 paragraph starts |
+| a JavaScript file | `esbuild.pasted-js` | **25% less** | 25% less | 500 of 533 comment starts, 31 of 115 function names, 44 of 1,543 text starts and 6 of 225 member names |
 <!-- /made -->
 
 </details>
@@ -99,15 +101,15 @@ Many tools promise to save tokens for AI coding agents; some do it only for one 
 For these commands a way is proven shorter and loses nothing:
 
 <!-- made: commands -->
-| Command | Runs in its place | Shorter by | If that program is missing |
-| --- | --- | ---: | --- |
-| `find` | `find -printf %P` | **53.2%** | nothing changes |
-| `grep -rn` | `git grep -n --heading` | **34.7%** | nothing changes |
-| `git status` | `git status -sb` | **29.7%** | nothing changes |
-| `git show` | `git show -U0 --format` | **22.4%** | nothing changes |
-| `cat FILE.json` | `jq -c . FILE` | **19.3%** | nothing changes |
-| `git log` | `git log --format` | **17.6%** | nothing changes |
-| `ls -R` | `ls -R in the folder` | **9.0%** | nothing changes |
+| Command | Runs in its place | To read | A typical output | If that program is missing |
+| --- | --- | ---: | ---: | --- |
+| `find` | `find -printf %P` | **53% less** | 53% less | nothing changes |
+| `grep -rn` | `git grep -n --heading` | **34% less** | 35% less | nothing changes |
+| `git status` | `git status -sb` | **23% less** | 30% less | nothing changes |
+| `git log` | `git log --format` | **16% less** | 18% less | nothing changes |
+| `cat FILE.json` | `jq -c . FILE` | **16% less** | 19% less | nothing changes |
+| `git show` | `git show -U0 --format` | **15% less** | 22% less | nothing changes |
+| `ls -R` | `ls -R in the folder` | **2% less** | 9% less | nothing changes |
 <!-- /made -->
 
 - **They wait, and are off.** Nobody has proven yet that a whole job with Claude gets cheaper or stays as good. All such ways together take at most <!-- made: most -->2.2%<!-- /made --> off a usual job.
@@ -175,7 +177,7 @@ setsuzoku: JSON, by jq.pasted-json: 37% shorter, 13863 to 8739 bytes. In our tes
 
 ```console
 $ setsuzoku paste page.html > page.md
-setsuzoku: unchanged: this is HTML, and html-to-markdown.pasted-page waits for your yes. Whole jobs cost 42.0% less with it, and in our tests 12 of 568 link addresses and 8 of 1,002 paragraph starts are missing. If you want it: setsuzoku accept 'html-to-markdown.pasted-page: 12 of 568 link addresses and 8 of 1,002 paragraph starts are missing'
+setsuzoku: unchanged: this is HTML, and html-to-markdown.pasted-page waits for your yes. Whole jobs cost 45% less with it, a typical one 42% less, and in our tests 12 of 568 link addresses and 8 of 1,002 paragraph starts are missing. If you want it: setsuzoku accept 'html-to-markdown.pasted-page: 12 of 568 link addresses and 8 of 1,002 paragraph starts are missing'
 ```
 
 **To say yes,** copy the end of that line:

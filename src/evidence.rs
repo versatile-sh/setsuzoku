@@ -1,7 +1,7 @@
 //! Makes a table from `best.json`, the file in which ai-tool-bench says what is best for what, and why.
 //! The rule for on and off is there and not here. This program only looks whether the row is about the installed version.
 
-use crate::table::{Offer, Sentence, Switch, Table, Tested, Win};
+use crate::table::{Change, Offer, Sentence, Switch, Table, Tested, Win};
 use crate::text::{Doing, Result};
 use crate::unit::Unit;
 use serde::Deserialize;
@@ -53,6 +53,8 @@ struct Choice {
     reason: String,
     #[serde(default)]
     change_pct: Option<f64>,
+    #[serde(default)]
+    total_change_pct: Option<f64>,
     why: String,
     #[serde(default)]
     kinds: Vec<Kind>,
@@ -83,6 +85,7 @@ struct Loss {
 struct Saving {
     test: String,
     change_pct: f64,
+    total_change_pct: f64,
     examples: u64,
     title: String,
     jobs: String,
@@ -108,7 +111,7 @@ impl Choice {
         (self.state == NAMED_LOSS).then(|| Offer {
             function: self.function.clone(),
             loss: loss.words.clone(),
-            change: format!("{:.1}", saving.change_pct),
+            change: changed(saving.change_pct, saving.total_change_pct),
             examples: saving.examples.to_string(),
             jobs: saving.jobs.clone(),
             recording: saving.title.clone(),
@@ -119,21 +122,21 @@ impl Choice {
     /// What a way wins that is on, or that is proven on its command and waits for whole jobs.
     fn win(&self, command: String, runs: String) -> Option<Win> {
         let change = self.change_pct.filter(|change| self.kinds.is_empty() && *change < 0.0)?;
-        Some(Win { command, runs, change: format!("{change:.1}") })
+        Some(Win { command, runs, change: changed(change, self.total_change_pct?) })
     }
 
     /// A command does not say which kind of question it answers, so a proof for some kinds only is not enough here.
     fn answer(&self, win: Option<&Win>, whole: Option<&str>) -> (bool, String) {
         if let Some(win) = win {
-            let shorter = win.change.trim_start_matches('-');
             let most = whole
                 .map_or(String::new(), |most| format!(" All such ways together take at most {most}% off a usual one."));
             let examples = self.examples;
             return (
                 false,
                 format!(
-                    "It wins on this command: {shorter}% shorter in {examples} independent examples, and nothing is lost. \
-                     Nobody has proven an effect on a whole job.{most}"
+                    "It wins on this command: {}, in {examples} independent examples, and nothing is lost. \
+                     Nobody has proven an effect on a whole job.{most}",
+                    win.in_words()
                 ),
             );
         }
@@ -146,6 +149,10 @@ impl Choice {
         let won = if won.is_empty() { "the whole test and no kind of question alone".into() } else { won.join(", ") };
         (false, format!("proven only for {won}, and a command does not say what it is about"))
     }
+}
+
+fn changed(typical: f64, total: f64) -> Change {
+    Change { typical: format!("{typical:.1}"), total: format!("{total:.1}") }
 }
 
 /// Makes the table for these units from the file, or from the folder with results that holds it.
@@ -183,6 +190,9 @@ fn follow(bytes: &[u8], whole: Option<String>, units: &[Unit]) -> Result<Table> 
         if choice.reason == CANDIDATE && (choice.state != "off" || choice.change_pct.is_none_or(|c| c >= 0.0)) {
             return Err(format!("this file is broken: {} in {} wins nothing", choice.side, choice.test));
         }
+        if choice.change_pct.is_some() != choice.total_change_pct.is_some() {
+            return Err(format!("this file is too old: {} in {} has no total", choice.side, choice.test));
+        }
         if choice.state == NAMED_LOSS && choice.offer().is_none() {
             return Err(format!("this file is broken: {} in {} has a loss without a name", choice.side, choice.test));
         }
@@ -216,7 +226,7 @@ fn follow(bytes: &[u8], whole: Option<String>, units: &[Unit]) -> Result<Table> 
                     let waits = choice.reason == CANDIDATE && !entry.is_for_paste();
                     let (on, why) = choice.answer(win_of(choice).filter(|_| waits).as_ref(), whole.as_deref());
                     win = win_of(choice).filter(|_| waits || on);
-                    (on, why)
+                    (on, win.as_ref().filter(|_| on).map_or(why.clone(), |win| format!("{}. The proof: {why}", win.in_words())))
                 }
             };
             switches.push(Switch {
