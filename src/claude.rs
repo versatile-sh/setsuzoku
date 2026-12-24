@@ -8,14 +8,7 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 
 /// The event of Claude Code, the name of our hook, and the tools of Claude that it looks at.
-const EVENTS: [(&str, &str, &str); 4] = [
-    ("PostToolUse", "after", "Bash"),
-    ("SessionStart", "start", ""),
-    ("UserPromptSubmit", "asked", ""),
-    ("PreToolUse", "before", "Bash|Grep|Read|Glob"),
-];
-/// The last two are only for functions that answer questions.
-const USUAL: usize = 2;
+const EVENTS: [(&str, &str, &str); 2] = [("PostToolUse", "after", "Bash"), ("SessionStart", "start", "")];
 
 /// A command that took longer than this does not run a second time inside a tool.
 const LONGEST_AGAIN_MS: u64 = 1000;
@@ -29,8 +22,6 @@ pub fn hook(which: &str) {
     let answer = match which {
         "after" => after(&store, &news).map(|a| a.to_string().into_bytes()),
         "start" => start(&store, &news, &input),
-        "asked" => map::asked(&store, &news).map(|a| a.to_string().into_bytes()),
-        "before" => map::before(&store, &news, &input).map(|a| a.to_string().into_bytes()),
         _ => None,
     };
     if let Some(answer) = answer {
@@ -38,12 +29,27 @@ pub fn hook(which: &str) {
     }
 }
 
-/// Fixes the plan of a session at its start, and lets the one start function speak.
+/// Fixes the plan of a session at its start. Then the one session function speaks, and the tool with a map.
 fn start(store: &Store, news: &Value, input: &[u8]) -> Option<Vec<u8>> {
     let plan = store.plan(&store.pin(news["session_id"].as_str()?)?)?;
-    map::start(store, news);
-    let function = plan::at_start(&plan)?;
-    run::unchanged(function).then(|| run::at_start(function, input)).flatten()
+    let function = plan::at_start(&plan).filter(|f| run::unchanged(f));
+    let first = function.and_then(|f| run::at_start(f, input));
+    match (first, map::start(store, news, &plan)) {
+        (Some(first), Some(second)) => Some(both(&first, &second)),
+        (first, second) => first.or(second.map(String::into_bytes)),
+    }
+}
+
+/// One answer of a hook with the words of two. A tool speaks in plain text or in the JSON of Claude Code.
+fn both(first: &[u8], second: &str) -> Vec<u8> {
+    let Ok(Value::Object(mut answer)) = serde_json::from_slice(first) else {
+        return [first.trim_ascii_end(), b"\n\n", second.as_bytes()].concat();
+    };
+    let said = answer.get("hookSpecificOutput").and_then(|own| own["additionalContext"].as_str());
+    let words = said.map_or(second.into(), |said| format!("{said}\n\n{second}"));
+    let own = json!({"hookEventName": "SessionStart", "additionalContext": words});
+    answer.insert("hookSpecificOutput".into(), own);
+    Value::Object(answer).to_string().into_bytes()
 }
 
 /// Gives Claude the shorter text in place of what a command printed. The command itself ran untouched, under the rules
@@ -139,8 +145,8 @@ fn print(settings: &Value) -> Result<Vec<u8>> {
     Ok(text)
 }
 
-/// What setting up would change. Hooks for questions come only when a function for questions is on.
-pub fn setup(questions: bool) -> Result<Change> {
+/// What setting up would change.
+pub fn setup() -> Result<Change> {
     let path = settings_folder().join("settings.json");
     let (now, mut settings) = load(&path)?;
     let own = std::env::current_exe().doing("cannot find this program")?;
@@ -156,7 +162,7 @@ pub fn setup(questions: bool) -> Result<Change> {
             ));
         }
     }
-    for (event, which, tools) in EVENTS.into_iter().take(if questions { EVENTS.len() } else { USUAL }) {
+    for (event, which, tools) in EVENTS {
         let mut entry = json!({"hooks": [{"type": "command", "command": own, "args": ["hook", which], "timeout": 20}]});
         if !tools.is_empty() {
             entry = json!({"matcher": tools, "hooks": entry["hooks"]});

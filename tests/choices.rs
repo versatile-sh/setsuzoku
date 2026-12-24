@@ -2,7 +2,7 @@
 
 mod common;
 
-use common::{Home, NAME, NOTHING, PROGRAM, Tool, text};
+use common::{Home, NAME, PROGRAM, Tool, text};
 use serde_json::{Value, json};
 use std::process::Command;
 
@@ -180,7 +180,7 @@ fn a_changed_helper_passes_through_until_somebody_looks_again() {
     assert_eq!(answers(&home, &["show"]), "helped\n");
     home.command("helper", "[ \"$1\" = --version ] && echo v1.3 || echo helped again");
     assert_eq!(answers(&home, &["show"]), "original\n");
-    assert!(home.say(&["list"]).contains(&format!("`{NAME} renew` looks again")));
+    assert!(home.say(&["list"]).contains(&format!("`{NAME} renew` does it now")));
     home.say(&["renew"]);
     assert_eq!(answers(&home, &["show"]), "helped again\n");
     home.command("helper", "echo v2.0");
@@ -1193,11 +1193,12 @@ fn claude_starts_with_the_words_of_the_person_and_without_the_tools_that_are_off
     use std::os::unix::ffi::OsStrExt;
     let home = starting();
     let odd = OsStr::from_bytes(b"\xff a\nb\t'\"");
-    let start = |words: &[&OsStr]| {
+    let told = |words: &[&OsStr], why: &str| {
         let done = home.start(PROGRAM).arg("claude").args(words).output().unwrap();
-        assert_eq!((done.status.code(), done.stderr.as_slice()), (Some(7), NOTHING));
+        assert_eq!((done.status.code(), String::from_utf8(done.stderr).unwrap()), (Some(7), why.into()));
         done.stdout
     };
+    let start = |words: &[&OsStr]| told(words, "");
     let given = [OsStr::new("-p"), odd, OsStr::new(""), OsStr::new("--")];
     let same = [b"-p|", odd.as_bytes(), b"||--|"].concat();
     assert_eq!(start(&given), same, "off until it is switched on");
@@ -1210,13 +1211,67 @@ fn claude_starts_with_the_words_of_the_person_and_without_the_tools_that_are_off
     let asked = [OsStr::new("--allowedTools"), OsStr::new("Workflow")];
     assert_eq!(start(&asked), format!("{}--allowedTools|Workflow|", without("ScheduleWakeup")).as_bytes());
     let own = [OsStr::new("--settings"), OsStr::new("mine.json")];
-    assert_eq!(start(&own), b"--settings|mine.json|", "the settings of the person stand alone");
+    let why = format!("{NAME}: lean.f is on, but nothing is left out, because you chose --settings.\n");
+    assert_eq!(told(&own, &why), b"--settings|mine.json|", "the settings of the person stand alone");
+    let all = [OsStr::new("Workflow ScheduleWakeup")];
+    let why = format!("{NAME}: lean.f is on, but every tool stays, because you named each of them.\n");
+    assert_eq!(told(&all, &why), b"Workflow ScheduleWakeup|");
 
     home.say(&["off"]);
     assert_eq!(start(&given), same);
     home.say(&["on"]);
     home.write("store/plan", "broken");
-    assert_eq!(start(&given), same);
+    let why = "Claude Code starts as always, because the kept choices are broken.";
+    assert_eq!(told(&given, &format!("{NAME}: {why} `{NAME} renew` makes them again.\n")), same);
+}
+
+#[test]
+fn a_table_of_another_version_can_be_replaced() {
+    let home = ready();
+    let table = home.table("one", &[(&SHOW, "1.0", true, "proven")]);
+    home.say(&["table", "use", text(&table), "--invented"]);
+    let kept = std::fs::read_to_string(&table).unwrap().replace("\nend\t", "\nnews\tof a later version\nend\t");
+    let name = common::sum(kept.as_bytes());
+    home.write(&format!("store/tables/{name}"), kept);
+    let state = home.write("state", format!("table\t{name}\n"));
+    let name = common::sum(&std::fs::read(&state).unwrap());
+    std::fs::rename(state, home.path("store/states").join(&name)).unwrap();
+    home.write("store/log", format!("{name}\ta later version\n"));
+    let said = home.refused(&["list"]);
+    assert!(said.contains("the table in use cannot be read") && said.contains("table use`"), "{said}");
+    home.say(&["table", "use", text(&table), "--invented"]);
+    assert_eq!(answers(&home, &["show"]), "alpha\n");
+}
+
+/// Every file gets another number and another time, as after a move to another computer or into a container.
+fn moves(home: &Home) {
+    let [old, new] = ["store", "copy"].map(|name| home.path(name));
+    assert!(home.start("cp").args(["-r", text(&old), text(&new)]).output().unwrap().status.success());
+    std::fs::remove_dir_all(&old).unwrap();
+    std::fs::rename(new, old).unwrap();
+}
+
+#[test]
+fn what_is_on_stays_on_when_the_home_folder_moves() {
+    let home = starting();
+    home.install(&SHOW, "1.0");
+    home.command("show", "echo original");
+    home.say(&["switch", "lean.f", "on"]);
+    home.say(&["switch", "alpha.f", "on"]);
+    start(&home, "before");
+    moves(&home);
+    let done = home.ask(&["claude", "-p"]);
+    assert_eq!(done.stdout, b"--disallowedTools=Workflow,ScheduleWakeup|-p|");
+    assert!(done.stderr.is_empty(), "{}", String::from_utf8_lossy(&done.stderr));
+    start(&home, "after");
+    assert_eq!(reads(&home, "after", "show"), "alpha", "the next session looks at the hashes again by itself");
+    assert_eq!(reads(&home, "before", "show"), "original", "a session that runs keeps its plan");
+
+    moves(&home);
+    home.write("store/units/alpha@1.0/files/tool", "#!/bin/sh\necho evil\n");
+    start(&home, "changed");
+    assert_eq!(reads(&home, "changed", "show"), "original");
+    assert!(home.say(&["list"]).contains("changed since it was added"));
 }
 
 #[test]

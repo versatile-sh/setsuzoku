@@ -63,29 +63,18 @@ pub struct Map {
     pub own_folder: String,
     /// A file of the map that proves that it was made.
     pub proof: String,
-    /// The words of the tool for the agent. They stand in this file of the unit.
-    pub rules: String,
+    /// What the agent hears at the start of a session. `{questions}` stands for what the functions say that are on.
+    pub words: String,
+    /// The ends of the names of files with code that the map was tested with. Without one, the agent hears nothing.
+    pub endings: Vec<String>,
     /// The name of the tool in the shell of the agent, and the words after it that ask the map.
     pub command: String,
     pub asks: Vec<String>,
-    /// Words that would renew the map. The program answers them, because it keeps the map itself.
-    pub renews: Vec<String>,
     /// How the tool starts. `{project}`, `{here}`, `{map}` and `{seconds}` are filled at each start.
     pub run: Vec<String>,
     pub make: Vec<Vec<String>>,
     pub make_seconds: u64,
     pub ask_seconds: u64,
-    #[serde(default, rename = "note")]
-    pub notes: Vec<Note>,
-    pub most_notes: u32,
-}
-
-/// What the tool may say before a tool of the agent runs.
-#[derive(Clone, Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Note {
-    pub before: Vec<String>,
-    pub call: Vec<String>,
 }
 
 /// A program of the computer that the tool cannot run without.
@@ -111,8 +100,9 @@ pub struct Entry {
     pub flags: Vec<String>,
     #[serde(default)]
     pub endings: Vec<String>,
+    /// For a map: when to ask it, and with which command. The words of the map hold it.
     #[serde(default)]
-    pub phrases: Vec<String>,
+    pub says: String,
     #[serde(default)]
     pub output: Option<Output>,
     #[serde(default)]
@@ -245,7 +235,7 @@ impl Unit {
 
     fn check_functions(&self) -> Result<()> {
         if let Some(map) = &self.map {
-            map.check(&self.files)?;
+            map.check()?;
         }
         for entry in &self.functions {
             entry.check().doing(&entry.name)?;
@@ -431,7 +421,6 @@ impl Unit {
             command: plain(&entry.command),
             flags: plain(&entry.flags),
             endings: plain(&entry.endings),
-            phrases: plain(&entry.phrases),
             without: plain(&entry.without),
             keeps: plain(&entry.keeps),
             skills_by_name: plain(&entry.skills_by_name),
@@ -502,7 +491,7 @@ impl Entry {
     fn check(&self) -> Result<()> {
         let way = self.way()?;
         let kind = self.kind()?;
-        let words = self
+        let mut words = self
             .command
             .iter()
             .chain(&self.flags)
@@ -513,13 +502,11 @@ impl Entry {
         let asks = way == Way::Question;
         let starts = way == Way::Start;
         let speaks = way == Way::Session && !self.text.is_empty();
-        if words.chain(&self.phrases).any(|w| w.is_empty() || !is_field(w))
-            || self.call.is_empty() != (asks || speaks || starts)
-        {
+        if words.any(|w| w.is_empty() || !is_field(w)) || self.call.is_empty() != (asks || speaks || starts) {
             return Err("a word cannot be empty or hold a tab or a new line".into());
         }
-        if [&self.title, &self.loss].iter().any(|text| !is_field(text) || text.contains('|')) {
-            return Err("a title and a loss are one line without a tab or a bar".into());
+        if [&self.title, &self.loss, &self.says].iter().any(|text| !is_field(text) || text.contains('|')) {
+            return Err("a title, a loss and what a map is for are one line without a tab or a bar".into());
         }
         if self.env.keys().any(|k| k.is_empty() || k.contains(['=', '\t', '\n'])) {
             return Err("a variable needs a plain name".into());
@@ -555,10 +542,10 @@ impl Entry {
             Way::Filter if self.command.is_empty() || kind.is_none() => {
                 Err("a filter needs a command and the kind and size of its output".into())
             }
-            Way::Question if self.phrases.is_empty() || !self.command.is_empty() || kind.is_some() || !self.env.is_empty() => {
-                Err("a function for questions needs phrases and has no command".into())
+            Way::Question if self.says.is_empty() || !self.command.is_empty() || kind.is_some() || !self.env.is_empty() => {
+                Err("a function for questions says when to ask the map, and has no command".into())
             }
-            _ if !asks && !self.phrases.is_empty() => Err("only a function for questions has phrases".into()),
+            _ if !asks && !self.says.is_empty() => Err("only a function for questions says when to ask".into()),
             Way::Session if !self.command.is_empty() || kind.is_some() => Err("a session function has no command".into()),
             Way::Paste if !self.command.is_empty() || self.call.iter().any(|w| taken.contains(&w.as_str())) => {
                 Err("a function for text that is handed over has no command, and its tool reads the standard input".into())
@@ -575,17 +562,17 @@ impl Entry {
 }
 
 impl Map {
-    fn check(&self, files: &[String]) -> Result<()> {
-        let words = self.make.iter().chain(self.notes.iter().flat_map(|n| [&n.before, &n.call])).flatten();
-        let words = words.chain(&self.run).chain(&self.asks).chain(&self.renews).chain([&self.proof, &self.own_folder]);
-        let lists = !self.run.is_empty() && !self.make.is_empty() && !self.asks.is_empty();
+    fn check(&self) -> Result<()> {
+        let words = self.make.iter().flatten().chain(&self.run).chain(&self.asks).chain(&self.endings);
+        let words = words.chain([&self.proof, &self.own_folder, &self.words]);
+        let lists = [&self.run, &self.asks, &self.endings].iter().all(|l| !l.is_empty()) && !self.make.is_empty();
         if !lists || !is_name(&self.command) || words.into_iter().any(|w| w.is_empty() || !is_field(w)) {
             return Err("a map needs a way to run, to make and to ask, and no word may be empty".into());
         }
-        if files.contains(&self.rules) {
+        if self.words.matches("{questions}").count() == 1 {
             Ok(())
         } else {
-            Err("the rules of a map are one of the files of the unit".into())
+            Err("the words of a map hold {questions} once".into())
         }
     }
 }
@@ -648,16 +635,21 @@ pub fn quiet(command: &mut Command) -> Result<String> {
 pub fn installed(folder: &Path) -> Result<Unit> {
     let unit = Unit::read(&folder.join("unit.toml"))?;
     let kept = std::fs::read_to_string(folder.join("lock")).doing("the unit has no list of hashes")?;
-    if unit.lock(&folder.join("files"))? != kept {
+    if locked(&unit, folder)? != kept {
         return Err(format!("the files of {} changed since it was added", unit.folder()));
     }
     Ok(unit)
 }
 
+/// The hash of the description, and that of each file that a call uses.
+fn locked(unit: &Unit, folder: &Path) -> Result<String> {
+    let about = std::fs::read(folder.join("unit.toml")).doing("the unit has no description")?;
+    Ok(format!("{}\tunit.toml\n{}", hash(&about), unit.lock(&folder.join("files"))?))
+}
+
 /// Writes the manifest and the hashes beside the files.
 pub fn seal(manifest: &Path, unit: &Unit, folder: &Path) -> Result<()> {
-    let lock = unit.lock(&folder.join("files"))?;
-    text::write_whole(&folder.join("lock"), lock.as_bytes())?;
     let bytes = std::fs::read(manifest).doing("cannot read the manifest")?;
-    text::write_whole(&folder.join("unit.toml"), &bytes)
+    text::write_whole(&folder.join("unit.toml"), &bytes)?;
+    text::write_whole(&folder.join("lock"), locked(unit, folder)?.as_bytes())
 }

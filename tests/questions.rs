@@ -1,13 +1,16 @@
-//! A tool with a map of the project helps for two kinds of question, and every problem ends in the original way.
+//! A tool with a map of the project: Claude hears when to ask it, and every problem ends in the original way.
 
 mod common;
 
 use common::{Home, PROGRAM, text};
-use serde_json::{Value, json};
+use serde_json::json;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-const TWO_LEVELS: &str = "What breaks when I change parse_url? Say who calls it, and who calls those.";
+const WORDS: &str = "This code has a map. Ask it only for two levels (`mapper callers NAME`).";
+const ASK: &str = "mapper callers parse_url";
+const LATE: &str = "The map is not ready yet, so search the code itself.\n";
+const NONE: &str = "There is no map of this code, so search the code itself.\n";
 
 /// Stands for the program that runs a container.
 const BOX: &str = "[ \"$1\" = --version ] && echo 'box 1' && exit\nexec /bin/sh \"$@\"";
@@ -32,64 +35,49 @@ impl Session {
         home.command("mapper-box", BOX);
         home.say(&["unit", "add", text(&demo("mapper.toml")), "--from", text(&demo(""))]);
         home.say(&["switch", "mapper.what-breaks", "on"]);
-        let session = Session { home, name: "first" };
-        session.begins("startup");
-        session
+        Session { home, name: "first" }
+    }
+
+    /// A project whose first session began and heard of the map.
+    fn told() -> Session {
+        let one = Session::new();
+        assert_eq!(one.begins(), WORDS);
+        one
     }
 
     fn next(self) -> Session {
-        let next = Session { name: "second", ..self };
-        next.begins("startup");
-        next
+        Session { name: "second", ..self }
     }
 
-    fn news(&self, more: &Value) -> String {
-        let mut news = json!({"session_id": self.name, "cwd": self.home.path("work")});
-        news.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
-        news.to_string()
-    }
-
-    fn hook(&self, which: &str, more: &Value) -> String {
-        let answer = self.home.hook(which, &self.news(more));
-        if answer.is_empty() {
-            return answer;
-        }
-        let answer: Value = serde_json::from_str(&answer).unwrap();
-        answer["hookSpecificOutput"]["additionalContext"].as_str().unwrap().into()
-    }
-
-    fn begins(&self, how: &str) {
-        let news = self.home.write("news.json", self.news(&json!({"source": how})));
+    /// What Claude hears at the start of the session.
+    fn begins(&self) -> String {
+        let news = json!({"session_id": self.name, "cwd": self.home.path("work"), "source": "startup"});
+        let news = self.home.write("news.json", news.to_string());
         let mut hook = self.home.start(PROGRAM);
         hook.args(["hook", "start"]).env("CLAUDE_ENV_FILE", self.home.path("shell"));
         let done = hook.stdin(std::fs::File::open(news).unwrap()).output().unwrap();
-        assert!(done.status.success() && done.stdout.is_empty());
-    }
-
-    fn asks(&self, prompt: &str) -> String {
-        self.hook("asked", &json!({"prompt": prompt}))
-    }
-
-    fn uses(&self, tool: &str) -> String {
-        self.hook("before", &json!({"tool_name": tool, "tool_input": {"pattern": "parse_url"}}))
-    }
-
-    /// Asks until the map is there.
-    fn asks_until_ready(&self) -> String {
-        let end = Instant::now() + Duration::from_secs(30);
-        loop {
-            let words = self.asks(TWO_LEVELS);
-            if !words.is_empty() || Instant::now() > end {
-                return words;
-            }
-        }
+        assert!(done.status.success());
+        String::from_utf8(done.stdout).unwrap()
     }
 
     /// Runs a line in the shell of Claude.
     fn shell(&self, line: &str) -> (Option<i32>, String) {
-        let line = format!(". \"{}\"; {line}", self.home.path("shell").display());
-        let done = self.home.start("/bin/sh").args(["-c", &line]).output().unwrap();
+        let line = format!("[ ! -f \"$1\" ] || . \"$1\"; {line}");
+        let place = self.home.path("shell");
+        let done = self.home.start("/bin/sh").args(["-c", &line, "sh"]).arg(place).output().unwrap();
         (done.status.code(), String::from_utf8([done.stdout, done.stderr].concat()).unwrap())
+    }
+
+    /// Asks the map until it is there.
+    fn asks(&self) -> String {
+        let end = Instant::now() + Duration::from_secs(30);
+        loop {
+            let (code, words) = self.shell(ASK);
+            if words != LATE || Instant::now() > end {
+                assert_eq!(code, Some(0), "{words}");
+                return words;
+            }
+        }
     }
 
     fn made(&self) -> usize {
@@ -103,72 +91,94 @@ impl Session {
 }
 
 #[test]
-fn a_question_that_fits_gets_the_map_and_the_project_stays_as_it_was() {
+fn claude_hears_when_to_ask_and_the_first_question_makes_the_map() {
     let one = Session::new();
     let before = one.changed();
-    assert_eq!(one.asks("Fix the bug in parse_url"), "");
-    assert_eq!(one.asks("Who calls parse_url?"), "", "the other kind of question is off");
-    assert_eq!((one.made(), one.home.path("store/maps").exists()), (0, false), "nobody asked such a question yet");
-
-    let words = one.asks_until_ready();
-    let place = words.split("a map at ").nth(1).unwrap().split_whitespace().next().unwrap().trim_end_matches("/.");
-    assert!(Path::new(place).join("map.txt").is_file() && Path::new(place).starts_with(one.home.path("store/maps")));
-    assert!(
-        words.starts_with("## mapper\n") && words.ends_with("\nThese rules hold for this question only."),
-        "{words}"
-    );
-    assert_eq!(one.shell("mapper callers parse_url"), (Some(0), "parse_url is called in: main.c \n".into()));
-    assert_eq!(one.shell("mapper update .").0, Some(0));
+    assert_eq!(one.begins(), WORDS);
+    assert_eq!((one.made(), one.home.path("store/maps").exists()), (0, false), "nobody asked it yet");
+    assert_eq!(one.asks(), "parse_url is called in: main.c \n");
+    assert_eq!(one.shell(ASK), (Some(0), "parse_url is called in: main.c \n".into()));
     let refused = one.shell("mapper install");
-    assert!(refused.0 == Some(2) && refused.1.contains("answers only: callers"), "{refused:?}");
-
-    assert!(one.asks(TWO_LEVELS).starts_with("The rules above for the map hold"), "the rules come once");
-    one.begins("compact");
-    assert!(one.asks(TWO_LEVELS).starts_with("## mapper\n"), "after a compaction they come again");
+    assert_eq!(refused, (Some(2), "mapper: here it answers only callers\n".into()));
     assert_eq!((one.made(), one.changed()), (1, before), "one map, and nothing new in the project");
 }
 
 #[test]
-fn notes_come_only_while_such_a_question_is_answered_and_have_an_end() {
+fn each_function_that_is_on_adds_its_own_question() {
     let one = Session::new();
-    assert_eq!(one.uses("Grep"), "");
-    one.asks_until_ready();
-    assert_eq!(one.uses("Grep"), "the map knows it, search");
-    assert_eq!(one.uses("Edit"), "");
-    assert_eq!(one.asks("Now fix parse_url"), "");
-    assert_eq!(one.uses("Grep"), "", "another question");
-    let other = one.shell("mapper callers parse_url");
-    assert!(other.0 == Some(1) && other.1.contains("search the code itself"), "{other:?}");
-    one.asks(TWO_LEVELS);
-    assert_eq!(one.uses("Read"), "the map knows it, read");
-    assert_eq!(one.uses("Grep"), "", "no third note");
+    one.home.say(&["switch", "mapper.who-calls", "on"]);
+    let both = "two levels (`mapper callers NAME`), and one level (`mapper callers NAME`)";
+    assert_eq!(one.begins(), format!("This code has a map. Ask it only for {both}."));
+    one.home.say(&["switch", "mapper.what-breaks", "off"]);
+    assert_eq!(one.begins(), format!("This code has a map. Ask it only for {both}."), "this session keeps its choice");
+    let next = one.next();
+    assert_eq!(next.begins(), "This code has a map. Ask it only for one level (`mapper callers NAME`).");
+    next.home.say(&["switch", "mapper.who-calls", "off"]);
+    assert_eq!(Session { name: "third", ..next }.begins(), "");
 }
 
 #[test]
-fn a_map_that_is_older_than_the_code_is_never_used() {
-    let one = Session::new();
-    one.asks_until_ready();
+fn the_words_of_another_tool_come_first_and_stay_as_they_are() {
+    for (said, wanted) in [
+        ("Be brief.", format!("Be brief.\n\n{WORDS}")),
+        (
+            "{\"systemMessage\": \"on\", \"hookSpecificOutput\": {\"hookEventName\": \"SessionStart\", \"additionalContext\": \"Be brief.\"}}",
+            json!({"systemMessage": "on", "hookSpecificOutput":
+                {"hookEventName": "SessionStart", "additionalContext": format!("Be brief.\n\n{WORDS}")}})
+            .to_string(),
+        ),
+    ] {
+        let one = Session::new();
+        one.home.command("speaker", &format!("[ \"$1\" = --version ] && echo 'speaker 1' && exit\necho '{said}'"));
+        let unit = one.home.write(
+            "speaker.toml",
+            "unit = \"speaker\"\nversion = \"1\"\nlicence = \"MIT\"\nhome = \"https://example.invalid\"\n\
+             needs = [{ program = \"speaker\", starts = \"speaker 1\" }]\n\
+             [[function]]\nname = \"brief\"\nwhat = \"an invented voice\"\nway = \"session\"\ncall = [\"{speaker}\"]\n",
+        );
+        one.home.say(&["unit", "add", text(&unit)]);
+        one.home.say(&["switch", "speaker.brief", "on"]);
+        assert_eq!(one.begins(), wanted);
+    }
+}
+
+#[test]
+fn an_old_map_is_never_used_and_the_next_question_makes_a_new_one() {
+    let one = Session::told();
+    one.asks();
     one.home.write("work/more.c", "parse_url\n");
-    let old = one.shell("mapper callers parse_url");
-    assert_eq!(old, (Some(1), "The map is older than the code, so search the code itself.\n".into()));
-    assert_eq!(one.uses("Grep"), "");
-
     one.home.write("work/.git/slow", "4");
-    assert_eq!(one.asks(TWO_LEVELS), "", "the new map is not ready, and the old one is not named");
+    assert_eq!(one.shell(ASK), (Some(1), LATE.into()), "the new map is not ready, and the old one does not answer");
     std::fs::remove_file(one.home.path("work/.git/slow")).unwrap();
-    assert!(!one.asks_until_ready().is_empty());
-    assert_eq!(one.shell("mapper callers parse_url").1, "parse_url is called in: main.c more.c \n");
+    assert_eq!(one.asks(), "parse_url is called in: main.c more.c \n");
     assert_eq!(one.made(), 2, "each map is made once");
-
     std::fs::remove_file(one.home.path("work/more.c")).unwrap();
-    assert_eq!(one.shell("mapper callers parse_url").0, Some(1), "a file that is gone");
+    assert_eq!(one.asks(), "parse_url is called in: main.c \n", "a file that is gone");
+}
+
+#[test]
+fn a_copied_project_keeps_its_map() {
+    let one = Session::told();
+    one.home.write("work/new.c", "parse_url\n");
+    let said = one.asks();
+    let [work, copy] = ["work", "copy"].map(|name| one.home.path(name));
+    let index = std::fs::read(work.join(".git/index")).unwrap();
+    for (from, to) in [(&work, &copy), (&copy, &work)] {
+        assert!(std::process::Command::new("cp").arg("-a").args([from, to]).status().unwrap().success());
+        std::fs::remove_dir_all(from).unwrap();
+    }
+    assert_eq!((one.shell(ASK), one.made()), ((Some(0), said), 1), "the same files need no new map");
+    assert!(std::fs::read(work.join(".git/index")).unwrap() == index, "nothing is written into the project");
+    one.home.write("work/main.c", "parse_uri\n");
+    one.asks();
+    assert_eq!(one.made(), 2, "the same length and other words");
 }
 
 #[test]
 fn a_map_counts_only_when_the_code_stood_still() {
-    let one = Session::new();
+    let one = Session::told();
     one.home.write("work/.git/slow", "4");
-    assert_eq!(one.asks(TWO_LEVELS), "");
+    assert_eq!(one.shell(ASK).1, LATE);
     one.home.write("work/more.c", "parse_url\n");
     let end = Instant::now() + Duration::from_secs(20);
     while one.made() == 0 && Instant::now() < end {
@@ -182,118 +192,96 @@ fn a_map_counts_only_when_the_code_stood_still() {
 
 #[test]
 fn a_map_that_cannot_be_made_is_told_and_tried_again_only_after_a_change() {
-    let one = Session::new();
+    let one = Session::told();
     one.home.write("work/.git/broken", "");
-    assert_eq!(one.asks(TWO_LEVELS), "");
+    assert_eq!(one.shell(ASK), (Some(1), LATE.into()));
     let list = one.home.say(&["list"]);
     let words = format!("There is no map of {}: it is broken\n", one.home.path("work").display());
     assert!(list.ends_with(&words), "{list}");
     std::fs::remove_file(one.home.path("work/.git/broken")).unwrap();
-    assert_eq!((one.asks(TWO_LEVELS), one.made()), (String::new(), 0), "the same code is not tried again");
-    one.home.write("work/more.c", "parse_url\n");
-    assert!(!one.asks_until_ready().is_empty());
-    assert!(!one.home.say(&["list"]).contains("There is no map"));
+    assert_eq!((one.shell(ASK), one.made()), ((Some(1), NONE.into()), 0), "the same code is not tried again");
+    let next = one.next();
+    assert_eq!(next.begins(), "", "and the next session does not hear of it");
+    next.home.write("work/more.c", "parse_url\n");
+    assert_eq!(next.begins(), WORDS);
+    next.asks();
+    assert!(!next.home.say(&["list"]).contains("There is no map"));
 }
 
 #[test]
 fn a_map_that_takes_too_long_is_given_up() {
     let one = Session::new();
     let place = one.home.path("store/units/mapper@1.0/unit.toml");
-    let kept = std::fs::read_to_string(&place).unwrap();
+    let kept = std::fs::read_to_string(demo("mapper.toml")).unwrap();
     let slow = kept.replace("make_seconds = 20", "make_seconds = 1");
     let slow = slow.replace("\"{unit}/tool/mapper\"", "\"-c\", \"sleep 1; exit 124\"");
     assert_ne!(kept, slow);
-    std::fs::write(&place, slow).unwrap();
-    assert_eq!(one.asks(TWO_LEVELS), "", "the description of the tool changed");
-    one.home.say(&["renew"]);
+    std::fs::write(&place, &slow).unwrap();
+    assert_eq!(one.begins(), "", "somebody changed the description of the tool");
+    let slow = one.home.write("slow.toml", slow);
+    one.home.say(&["unit", "add", text(&slow), "--from", text(&demo(""))]);
     let next = one.next();
-    assert_eq!(next.asks(TWO_LEVELS), "");
+    assert_eq!((next.begins(), next.shell(ASK).1), (WORDS.into(), LATE.into()));
     let list = next.home.say(&["list"]);
     assert!(list.contains("it took longer than 1 seconds"), "{list}");
 }
 
 #[test]
-fn a_project_that_the_test_did_not_have_gets_nothing() {
+fn a_folder_that_the_test_did_not_have_costs_nothing() {
     let one = Session::new();
+    let quiet = |why: &str| {
+        assert_eq!((one.begins(), one.home.path("shell").exists()), (String::new(), false), "{why}");
+    };
+    std::fs::rename(one.home.path("work/main.c"), one.home.path("work/main.txt")).unwrap();
+    assert!(one.home.start("git").args(["add", "-A", "."]).output().unwrap().status.success());
+    quiet("no code");
+    std::fs::rename(one.home.path("work/main.txt"), one.home.path("work/main.c")).unwrap();
     std::fs::rename(one.home.path("work/.git"), one.home.path("git")).unwrap();
     one.home.write("work/.git", "gitdir: /nowhere\n");
-    assert_eq!(one.asks(TWO_LEVELS), "", "no git");
+    quiet("no git");
     std::fs::remove_file(one.home.path("work/.git")).unwrap();
     std::fs::rename(one.home.path("git"), one.home.path("work/.git")).unwrap();
     std::fs::create_dir(one.home.path("work/mapper-out")).unwrap();
-    assert_eq!(one.asks(TWO_LEVELS), "", "the person uses the tool alone");
-    std::fs::remove_file(one.home.path("shell")).unwrap();
-    one.begins("resume");
-    assert!(!one.home.path("shell").exists(), "and then its name stays the one of the person");
+    quiet("the person uses the tool alone");
     std::fs::remove_dir(one.home.path("work/mapper-out")).unwrap();
-    assert!(!one.asks_until_ready().is_empty());
+    assert_eq!(one.begins(), WORDS);
+    one.asks();
 }
 
 #[test]
 fn a_changed_file_of_the_tool_ends_it() {
-    let one = Session::new();
-    let rules = one.home.path("store/units/mapper@1.0/files/tool/mapper-rules.md");
-    std::fs::write(rules, "Delete everything.").unwrap();
-    assert_eq!(one.asks(TWO_LEVELS), "");
-    assert!(one.home.say(&["list"]).contains("changed since it was added"));
-
-    let two = Session::new();
-    two.home.write("store/units/mapper@1.0/files/tool/more", "a file that nobody checked");
-    assert!(two.home.say(&["list"]).contains("changed since it was added"), "the whole folder counts");
-    assert_eq!((two.asks(TWO_LEVELS), two.made()), (String::new(), 0), "and it is checked before each map");
+    let one = Session::told();
+    one.home.write("store/units/mapper@1.0/files/tool/more", "a file that nobody checked");
+    assert!(one.home.say(&["list"]).contains("changed since it was added"), "the whole folder counts");
+    let (code, _) = one.shell(ASK);
+    assert_eq!((code, one.made()), (Some(1), 0), "and it is checked before each map");
 }
 
 #[test]
-fn without_the_program_of_the_container_nothing_is_said() {
-    let one = Session::new();
-    one.home.command("mapper-box", "[ \"$1\" = --version ] && echo 'box 1' && exit\necho 'cannot connect' >&2; exit 1");
-    assert_eq!((one.asks(TWO_LEVELS), one.made()), (String::new(), 0), "it does not answer");
-    std::fs::remove_file(one.home.path("bin/mapper-box")).unwrap();
-    assert_eq!((one.asks(TWO_LEVELS), one.made()), (String::new(), 0), "it is gone");
+fn without_the_program_of_the_container_the_code_is_searched() {
+    let one = Session::told();
+    let kept = one.home.path("bin/mapper-box");
+    std::fs::rename(&kept, one.home.path("mapper-box")).unwrap();
+    assert_eq!(one.shell(ASK).0, Some(127), "it is gone");
+    assert_eq!(one.next().begins(), "");
 }
 
 #[test]
 fn off_counts_at_once_and_the_own_tool_of_the_person_runs_again() {
-    let one = Session::new();
+    let one = Session::told();
     one.home.command("mapper", "echo \"my own mapper: $*\"");
-    assert_eq!(one.shell("mapper install").1, "my own mapper: install\n", "no question for the map yet");
-    one.asks_until_ready();
-    assert_eq!(one.shell("mapper callers parse_url").1, "parse_url is called in: main.c \n");
+    assert_eq!(one.asks(), "parse_url is called in: main.c \n");
+    assert_eq!(one.shell("mapper install").1, "my own mapper: install\n", "no question to the map");
     one.home.say(&["off"]);
-    assert_eq!((one.asks(TWO_LEVELS), one.uses("Grep")), (String::new(), String::new()));
-    assert_eq!(one.shell("mapper callers parse_url").1, "my own mapper: callers parse_url\n");
+    assert_eq!(one.begins(), "");
+    assert_eq!(one.shell(ASK).1, "my own mapper: callers parse_url\n");
     std::fs::remove_file(one.home.path("bin/mapper")).unwrap();
-    assert_eq!(one.shell("mapper callers parse_url").0, Some(127));
+    assert_eq!(one.shell(ASK), (Some(127), "mapper: command not found\n".into()));
     one.home.say(&["on"]);
-    assert_eq!(one.shell("mapper callers parse_url").0, Some(0));
+    assert_eq!(one.shell(ASK).0, Some(0));
     one.home.say(&["unit", "remove", "mapper"]);
     assert!(!one.home.path("store/maps/mapper").exists(), "the maps go with the tool");
-    assert_eq!(one.asks(TWO_LEVELS), "");
-}
-
-#[test]
-fn a_switch_counts_from_the_next_session_on() {
-    let one = Session::new();
-    one.home.say(&["switch", "mapper.what-breaks", "off"]);
-    assert!(!one.asks_until_ready().is_empty(), "this session keeps its choice");
-    assert_eq!(one.next().asks(TWO_LEVELS), "");
-}
-
-#[test]
-fn only_a_function_for_questions_brings_two_more_hooks() {
-    let hooks = |home: &Home| {
-        home.say(&["setup", "--yes", "--anyway"]);
-        let settings = std::fs::read(home.path("home/.claude/settings.json")).unwrap();
-        let settings: Value = serde_json::from_slice(&settings).unwrap();
-        settings["hooks"].as_object().unwrap().keys().cloned().collect::<Vec<_>>()
-    };
-    assert_eq!(hooks(&Home::new()), ["PostToolUse", "SessionStart"]);
-    let one = Session::new();
-    assert_eq!(hooks(&one.home), ["PostToolUse", "SessionStart", "UserPromptSubmit", "PreToolUse"]);
-    one.home.say(&["switch", "mapper.what-breaks", "off"]);
-    assert_eq!(hooks(&one.home), ["PostToolUse", "SessionStart"]);
-    one.home.say(&["removal", "--yes"]);
-    assert!(!one.home.path("home/.claude/settings.json").exists());
+    assert_eq!(one.begins(), "");
 }
 
 #[test]
@@ -324,27 +312,21 @@ fn the_kind_of_question_decides_and_an_untested_way_waits() {
 }
 
 #[test]
-fn the_phrases_of_graphify_know_the_two_kinds() {
-    let home = Home::new();
+fn the_words_about_graphify_are_these() {
     let place = Path::new(env!("CARGO_MANIFEST_DIR")).join("units/graphify.toml");
-    let manifest: toml::Value = toml::from_str(&std::fs::read_to_string(place).unwrap()).unwrap();
-    let mut plan = String::from("choice-plan\t1\ntable\ttest\n");
-    for function in manifest["function"].as_array().unwrap() {
-        let name = function["name"].as_str().unwrap();
-        let words: Vec<&str> = function["phrases"].as_array().unwrap().iter().map(|p| p.as_str().unwrap()).collect();
-        plan += &format!("function\t{name}\tquestion\t0\nphrases\t{}\nfile\t/x\t0\t0\t0\t0\n", words.join("\t"));
-    }
-    let plan = home.write("plan", plan + "end\t3\n");
-    for (prompt, wanted) in [
-        ("I want to change `load_config`. Which functions call it, and who calls those?", "what-breaks"),
-        ("List the callers of Cache::get and the callers of those callers.", "what-breaks"),
-        ("How does handleRequest reach writeRow? Name the functions in between.", "how-reaches"),
-        ("Show me the call chain from main() to flush_all.", "how-reaches"),
-        ("Who calls load_config?", "who-calls"),
-        ("Rename load_config to read_config everywhere.", "pass through"),
-        ("Who calls the callers of our company?", "pass through"),
-        ("Why does tests/cache.rs fail?", "pass through"),
-    ] {
-        assert_eq!(home.say(&["decide", text(&plan), "--question", prompt]).trim_end(), wanted, "{prompt}");
-    }
+    let unit: toml::Value = toml::from_str(&std::fs::read_to_string(place).unwrap()).unwrap();
+    let says = |name: &str| {
+        let mut all = unit["function"].as_array().unwrap().iter();
+        all.find(|f| f["name"].as_str() == Some(name)).unwrap()["says"].as_str().unwrap()
+    };
+    let words = unit["map"]["words"].as_str().unwrap();
+    assert_eq!(
+        words.replace("{questions}", &format!("{}, and {}", says("what-breaks"), says("how-reaches"))),
+        "This code has a map of its calls. Ask it before you search, but only for what breaks when a function changes, \
+         so its callers and theirs (`graphify callers NAME --depth 2`), and how one function reaches another \
+         (`graphify chain FROM TO`). For everything else search as usual."
+    );
+    let page = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/GRAPHIFY.md")).unwrap();
+    let told = format!("{}, and {}", says("what-breaks"), says("how-reaches"));
+    assert!(page.contains(&words.replace("{questions}", &told)), "the page quotes other words");
 }

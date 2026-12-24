@@ -1,6 +1,6 @@
 //! Starts Claude Code for a person. A function that is on may leave out built-in tools and shorten the list of skills.
 
-use crate::plan::{Function, Way};
+use crate::plan::{Function, Plan, Way};
 use crate::run;
 use crate::skills;
 use crate::store::Store;
@@ -8,35 +8,69 @@ use crate::text::NAME;
 use std::ffi::OsStr;
 use std::os::unix::ffi::OsStrExt;
 
-/// With one of these the person chooses the tools or brings a file that may do it, so nothing is added.
-const CHOSEN: [&[u8]; 4] = [b"--settings", b"--tools", b"--agent", b"--agents"];
+/// With one of these the person chooses the tools or brings a file that may do it, so nothing is left out.
+const CHOSEN: [&str; 4] = ["--settings", "--tools", "--agent", "--agents"];
 const LONGEST_SCRIPT: u64 = 1 << 16;
 
-/// Becomes `claude` with the words of the person, byte for byte.
+/// Becomes `claude` with the words of the person, byte for byte. What a switched-on start cannot do is told in a line.
 pub fn claude(words: &[&[u8]]) -> Result<std::convert::Infallible, String> {
     if starts_us(b"claude") {
         return Err(format!("the `claude` on your search path starts {NAME} again. An alias does not do that"));
     }
-    let more = chosen().map(|function| added(&function, words)).unwrap_or_default();
+    let mut more = Vec::new();
+    match chosen() {
+        Ok(None) => {}
+        Ok(Some(function)) => {
+            let (added, missing) = added(&function, words);
+            for why in missing {
+                tell(&format!("{} is on, but {why}", String::from_utf8_lossy(&function.id)));
+            }
+            more = added;
+        }
+        Err(why) => tell(&format!("Claude Code starts as always, because {why}")),
+    }
     let more = more.iter().map(Vec::as_slice);
     let all: Vec<&[u8]> = [b"claude".as_slice()].into_iter().chain(more).chain(words.iter().copied()).collect();
     run::become_command(&all)
 }
 
-fn chosen() -> Option<Function> {
-    let store = Store::open().ok()?;
-    let plan = store.plan(&store.current_plan()?)?;
-    plan.functions.into_iter().find(|f| f.way == Way::Start).filter(run::unchanged)
+fn tell(line: &str) {
+    run::write_all(2, format!("{NAME}: {line}.\n").as_bytes());
 }
 
-/// The words that stand before those of the person. Each is one word with `=`, so it cannot swallow the next one.
-fn added(function: &Function, words: &[&[u8]]) -> Vec<Vec<u8>> {
-    let has = |options: &[&[u8]]| words.iter().any(|w| options.contains(&w.split(|b| *b == b'=').next().unwrap_or(w)));
-    if has(&CHOSEN) {
-        return Vec::new();
+/// The start that is on. Its plan holds all its words, so no file has to be as it was when the plan was made.
+fn chosen() -> Result<Option<Function>, String> {
+    let store = Store::open()?;
+    if store.is_off() || !store.root.join("plan").exists() {
+        return Ok(None);
     }
-    let skills = if has(&[b"--add-dir"]) { &[][..] } else { &function.skills_by_name };
-    skills::by_name(skills).into_iter().chain(tools(function, words)).collect()
+    let plan = store.current_plan().and_then(|name| store.plan(&name));
+    let Plan { functions, .. } = plan.ok_or(format!("the kept choices are broken. `{NAME} renew` makes them again"))?;
+    Ok(functions.into_iter().find(|f| f.way == Way::Start))
+}
+
+/// The words that stand before those of the person, and what cannot be done. Each word has a `=`, so it swallows no other.
+fn added(function: &Function, words: &[&[u8]]) -> (Vec<Vec<u8>>, Vec<String>) {
+    let has = |option: &str| words.iter().any(|w| w.split(|b| *b == b'=').next() == Some(option.as_bytes()));
+    if let Some(option) = CHOSEN.iter().find(|option| has(option)) {
+        return (Vec::new(), vec![format!("nothing is left out, because you chose {option}")]);
+    }
+    let (mut all, mut missing) = (Vec::new(), Vec::new());
+    if !function.skills_by_name.is_empty() {
+        let list = match has("--add-dir") {
+            true => Err("you chose --add-dir".into()),
+            false => skills::by_name(&function.skills_by_name),
+        };
+        match list {
+            Ok(word) => all.push(word),
+            Err(why) => missing.push(format!("the list of skills stays long, because {why}")),
+        }
+    }
+    match tools(function, words) {
+        Some(word) => all.push(word),
+        None => missing.push("every tool stays, because you named each of them".into()),
+    }
+    (all, missing)
 }
 
 fn tools(function: &Function, words: &[&[u8]]) -> Option<Vec<u8>> {
@@ -79,7 +113,7 @@ mod tests {
         );
         let plan = crate::plan::parse(plan.as_bytes()).unwrap();
         let words: Vec<&[u8]> = words.iter().map(|word| word.as_bytes()).collect();
-        String::from_utf8(added(&plan.functions[0], &words).join(&b'|')).unwrap()
+        String::from_utf8(added(&plan.functions[0], &words).0.join(&b'|')).unwrap()
     }
 
     #[test]

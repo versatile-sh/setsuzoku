@@ -1,13 +1,13 @@
-//! Keeps maps of projects for the kinds of question where a map was proven, and hands them to Claude Code.
-//! Every problem ends in the original way: Claude then hears nothing of a map.
+//! Keeps maps of projects for the kinds of question where a map was proven, and tells Claude Code how to ask them.
+//! Every problem ends in the original way: Claude then searches the code itself.
 
-use crate::plan::{self, Function, Way};
+use crate::plan::{Function, Plan, Way};
 use crate::store::{Store, is_older_than_a_month};
 use crate::text::{Doing, NAME, Result, hash, write_whole};
 use crate::unit::{Map, Unit};
 use crate::{run, shell, unit};
-use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
+use serde_json::Value;
+use std::ffi::OsStr;
 use std::os::fd::AsRawFd;
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
@@ -19,25 +19,13 @@ use std::time::{Duration, Instant};
 /// A mark of the last question. A map that nobody asked for a month goes away.
 const USED: &str = "used";
 
-/// The longest time that a question waits for a map that is being made.
+/// The longest time that a question to the map waits for a map that is being made.
 const PATIENCE: Duration = Duration::from_secs(3);
-const NOTE_WAIT: Duration = Duration::from_secs(10);
-const ONLY_NOW: &str = "\nThese rules hold for this question only.";
-const STILL: &str = "The rules above for the map hold for this question too, and the map is as new as the code.";
+/// A tool gets so much time to end by itself after its own limit.
+const GRACE: Duration = Duration::from_secs(10);
 
 fn session_word() -> String {
     format!("{}_SESSION", NAME.to_uppercase())
-}
-
-/// What a session has heard about a map so far.
-#[derive(Default, Serialize, Deserialize)]
-struct Turn {
-    /// Whether the question of this moment is one for the map.
-    now: bool,
-    told: bool,
-    notes: u32,
-    manifest: PathBuf,
-    project: PathBuf,
 }
 
 /// One tool and one project.
@@ -45,7 +33,6 @@ struct Place {
     map: Map,
     /// The run words of the tool, with the programs of the computer filled in.
     run: Vec<String>,
-    rules: PathBuf,
     version: String,
     project: PathBuf,
     folder: PathBuf,
@@ -70,15 +57,7 @@ impl Place {
         if project.join(&map.own_folder).exists() {
             return Err(format!("the project has its own {}", map.own_folder));
         }
-        Ok(Place {
-            rules: files.join(&map.rules),
-            map,
-            run,
-            version: unit.folder(),
-            project: project.into(),
-            folder,
-            manifest: manifest.into(),
-        })
+        Ok(Place { map, run, version: unit.folder(), project: project.into(), folder, manifest: manifest.into() })
     }
 
     fn made(&self) -> PathBuf {
@@ -92,15 +71,17 @@ impl Place {
     }
 
     /// What a map belongs to: the version of the tool, the project, and the state of all files that git knows, and of new ones.
+    /// `git status` reads a file whose time or number alone changed, so a copied project keeps its map.
     fn state(&self) -> Option<String> {
         let mut all = format!("{}\t{}\n", self.version, self.project.display()).into_bytes();
         all.extend(git(&self.project, &["ls-files", "-s", "-z"])?);
-        let mut changed = git(&self.project, &["diff-files", "--name-only", "-z"])?;
-        changed.extend(git(&self.project, &["ls-files", "--others", "--exclude-standard", "-z"])?);
-        for name in changed.split(|b| *b == 0).filter(|name| !name.is_empty()) {
+        let status = ["status", "--porcelain", "--untracked-files=all", "--no-renames", "-z"];
+        let changed = git(&self.project, &status)?;
+        let changed = changed.split(|b| *b == 0).filter_map(|line| line.split_at_checked(3));
+        for (_, name) in changed.filter(|(mark, _)| mark[1] != b' ') {
             all.extend(name);
-            let about = std::fs::symlink_metadata(self.project.join(std::ffi::OsStr::from_bytes(name))).ok();
-            let about = about.map(|a| [a.size() as i64, a.mtime(), a.mtime_nsec(), a.ino() as i64]);
+            let about = std::fs::symlink_metadata(self.project.join(OsStr::from_bytes(name))).ok();
+            let about = about.map(|a| [a.size() as i64, a.mtime(), a.mtime_nsec()]);
             all.extend(format!("\t{about:?}\n").bytes());
         }
         Some(hash(&all))
@@ -166,7 +147,7 @@ impl Place {
         for step in &self.map.make {
             let left = end.saturating_duration_since(Instant::now());
             let words = self.call(step, &self.project, draft, left.as_secs().max(1));
-            if let Err(why) = run::result(&words, None, left + NOTE_WAIT) {
+            if let Err(why) = run::result(&words, None, left + GRACE) {
                 let slow = Instant::now() >= end;
                 return Err(if slow { format!("it took longer than {} seconds", self.map.make_seconds) } else { why });
             }
@@ -174,23 +155,30 @@ impl Place {
         if draft.join(&self.map.proof).is_file() { Ok(()) } else { Err(format!("it made no {}", self.map.proof)) }
     }
 
-    /// Whether the map is ready now or within a short wait. If not, it is made in the background for the next question.
-    fn is_ready(&self, manifest: &Path) -> bool {
+    /// Whether the code is in a language that the map was tested with.
+    fn can_read(&self) -> bool {
+        let files = git(&self.project, &["ls-files", "--cached", "--others", "--exclude-standard", "-z"]);
+        let reads = |name: &[u8]| self.map.endings.iter().any(|ending| name.ends_with(ending.as_bytes()));
+        files.is_some_and(|all| all.split(|b| *b == 0).any(reads))
+    }
+
+    /// Waits a short time for the map. If it is not ready then, it is made in the background for the next question.
+    fn is_ready(&self) -> std::result::Result<(), &'static str> {
         if self.is_fresh() {
-            return true;
+            return Ok(());
         }
         let state = self.state();
-        if state.is_none() || self.kept("failed") == state || !in_background(manifest, &self.project) {
-            return false;
+        if state.is_none() || self.kept("failed") == state || !in_background(&self.manifest, &self.project) {
+            return Err("There is no map of this code");
         }
         let end = Instant::now() + PATIENCE;
         while Instant::now() < end {
             std::thread::sleep(Duration::from_millis(100));
-            if self.kept("state") == state {
-                return self.is_fresh();
+            if self.kept("state") == state && self.is_fresh() {
+                return Ok(());
             }
         }
-        false
+        Err("The map is not ready yet")
     }
 }
 
@@ -209,7 +197,7 @@ fn git(project: &Path, words: &[&str]) -> Option<Vec<u8>> {
 fn project_of(folder: &Path) -> Option<PathBuf> {
     let mut place = git(folder, &["rev-parse", "--show-toplevel"])?;
     place.pop_if(|last| *last == b'\n');
-    Some(PathBuf::from(std::ffi::OsStr::from_bytes(&place))).filter(|p| p.is_absolute())
+    Some(PathBuf::from(OsStr::from_bytes(&place))).filter(|p| p.is_absolute())
 }
 
 /// Starts the making as a process of its own, which goes on when the hook and the session end.
@@ -232,91 +220,27 @@ pub fn make(store: &Store, manifest: &str, project: &str) -> Result<()> {
     Place::new(store, Path::new(manifest), Path::new(project))?.make()
 }
 
-fn turn(store: &Store, session: &str) -> Option<Turn> {
-    serde_json::from_slice(&std::fs::read(store.turn(session)?).ok()?).ok()
+/// The first tool with a map that a plan holds: its functions, its description and the place of that.
+fn mapped(plan: &Plan) -> Option<(Vec<&Function>, Unit, PathBuf)> {
+    let about = |f: &Function| Some(Path::new(OsStr::from_bytes(&f.stamps.first()?.path)).to_path_buf());
+    let all = || plan.functions.iter().filter(|f| f.way == Way::Question);
+    let manifest = about(all().next()?)?;
+    let same: Vec<_> = all().filter(|f| about(f).as_ref() == Some(&manifest)).collect();
+    let unit = same.iter().all(|f| run::unchanged(f)).then(|| Unit::read(&manifest))?.ok()?;
+    Some((same, unit, manifest))
 }
 
-fn keep(store: &Store, session: &str, turn: &Turn) -> Option<()> {
-    write_whole(&store.turn(session)?, &serde_json::to_vec(turn).ok()?).ok()
-}
-
-/// Looks at a question before Claude reads it, and puts the words of the tool beside it when there is a map for it.
-pub fn asked(store: &Store, news: &Value) -> Option<Value> {
+/// What Claude hears of the map at the start of a session, and the name of the tool in its shell. No map is made here.
+pub fn start(store: &Store, news: &Value, plan: &Plan) -> Option<String> {
     let session = news["session_id"].as_str()?;
-    let plan = store.plan(&store.pinned(session)?)?;
-    let mut turn = turn(store, session).unwrap_or_default();
-    let words =
-        plan::asked(&plan, news["prompt"].as_str()?).and_then(|function| begin(store, news, function, &mut turn));
-    if words.is_none() && !turn.now {
-        return None;
-    }
-    turn.now = words.is_some();
-    keep(store, session, &turn)?;
-    Some(says("UserPromptSubmit", &words?))
-}
-
-fn begin(store: &Store, news: &Value, function: &Function, turn: &mut Turn) -> Option<String> {
-    if !run::unchanged(function) {
-        return None;
-    }
-    let manifest = Path::new(std::ffi::OsStr::from_bytes(&function.stamps.first()?.path)).to_path_buf();
-    let project = project_of(Path::new(news["cwd"].as_str()?))?;
-    let place = Place::new(store, &manifest, &project).ok()?;
-    if !place.is_ready(&manifest) {
-        return None;
-    }
-    write_whole(&place.folder.join(USED), b"").ok()?;
-    if (&turn.manifest, &turn.project) != (&manifest, &project) {
-        *turn = Turn { manifest, project, ..Turn::default() };
-    }
-    if std::mem::replace(&mut turn.told, true) {
-        return Some(STILL.into());
-    }
-    let rules = std::fs::read_to_string(&place.rules).ok()?;
-    let there = format!("{}/", place.made().display());
-    Some(rules.replace(&format!("{}/", place.map.own_folder), &there) + ONLY_NOW)
-}
-
-fn says(event: &str, words: &str) -> Value {
-    json!({"hookSpecificOutput": {"hookEventName": event, "additionalContext": words}})
-}
-
-/// Lets the tool say its own note before a search or a read, while Claude answers such a question.
-pub fn before(store: &Store, news: &Value, input: &[u8]) -> Option<Value> {
-    let session = news["session_id"].as_str()?;
-    let mut turn = turn(store, session).filter(|turn| turn.now)?;
-    store.plan(&store.pinned(session)?)?;
-    let place = Place::new(store, &turn.manifest, &turn.project).ok()?;
-    let tool = news["tool_name"].as_str()?;
-    let note = place.map.notes.iter().find(|n| n.before.iter().any(|name| name == tool))?;
-    if turn.notes >= place.map.most_notes || !place.is_fresh() {
-        return None;
-    }
-    let here = Path::new(news["cwd"].as_str()?);
-    let words = place.call(&note.call, here, &place.made(), NOTE_WAIT.as_secs());
-    let answer: Value = serde_json::from_slice(&run::result(&words, Some(input), NOTE_WAIT).ok()?).ok()?;
-    let words = answer["hookSpecificOutput"]["additionalContext"].as_str()?;
-    turn.notes += 1;
-    keep(store, session, &turn)?;
-    Some(says("PreToolUse", words))
-}
-
-/// Prepares a session: the name of the tool in the shell of Claude, and the rules again after a compaction.
-pub fn start(store: &Store, news: &Value) -> Option<()> {
-    let session = news["session_id"].as_str()?;
-    if let Some(turn) = turn(store, session).filter(|_| news["source"] == "compact") {
-        keep(store, session, &Turn { told: false, notes: 0, ..turn });
-    }
-    let plan = store.plan(&store.pinned(session)?)?;
-    let function = plan.functions.iter().find(|f| f.way == Way::Question)?;
-    let unit = Unit::read(Path::new(std::ffi::OsStr::from_bytes(&function.stamps.first()?.path))).ok()?;
-    let map = unit.map?;
-    if project_of(Path::new(news["cwd"].as_str()?))?.join(&map.own_folder).exists() {
+    let (functions, unit, manifest) = mapped(plan)?;
+    let place = Place::new(store, &manifest, &project_of(Path::new(news["cwd"].as_str()?))?).ok()?;
+    if !place.can_read() || place.kept("failed").is_some_and(|failed| place.state() == Some(failed)) {
         return None;
     }
     let own = std::env::current_exe().ok()?;
-    let command = store.commands().join(&map.command);
-    let script = format!("#!/bin/sh\nexec {} map ask {} \"$@\"\n", shell::quoted(own.to_str()?), map.command);
+    let command = store.commands().join(&place.map.command);
+    let script = format!("#!/bin/sh\nexec {} map ask {} \"$@\"\n", shell::quoted(own.to_str()?), place.map.command);
     if std::fs::read_to_string(&command).ok().as_ref() != Some(&script) {
         write_whole(&command, script.as_bytes()).ok()?;
         std::fs::set_permissions(&command, std::fs::Permissions::from_mode(0o755)).ok()?;
@@ -329,46 +253,45 @@ pub fn start(store: &Store, news: &Value) -> Option<()> {
     );
     let mut file =
         std::fs::OpenOptions::new().append(true).create(true).open(std::env::var_os("CLAUDE_ENV_FILE")?).ok()?;
-    std::io::Write::write_all(&mut file, lines.as_bytes()).ok()
+    std::io::Write::write_all(&mut file, lines.as_bytes()).ok()?;
+    let is_on = |id: String| functions.iter().any(|f| f.id == id.as_bytes());
+    let says: Vec<_> = unit.functions.iter().filter(|e| is_on(unit.id(e))).map(|e| e.says.as_str()).collect();
+    Some(place.map.words.replace("{questions}", &says.join(", and ")))
 }
 
-/// Answers for the tool in the shell of Claude. Without a question for the map, the own tool of the person runs.
+/// Answers for the tool in the shell of Claude. What is no question to the map goes to the person's own copy of the tool.
 pub fn command(store: &Store, name: &[u8], words: &[&[u8]]) -> ! {
     let session = std::env::var(session_word()).unwrap_or_default();
-    let counts = store.pinned(&session).and_then(|name| store.plan(&name)).is_some();
-    let Some(turn) = turn(store, &session).filter(|_| counts) else { stand_aside(store, name, words) };
-    let end = |code: u8, text: &str| -> ! {
-        run::write_all(if code == 0 { 1 } else { 2 }, format!("{text}\n").as_bytes());
-        run::leave(code)
-    };
-    let Ok(place) = Place::new(store, &turn.manifest, &turn.project) else { stand_aside(store, name, words) };
-    let words: Vec<String> = words.iter().map(|w| String::from_utf8_lossy(w).into_owned()).collect();
-    let first = words.first().map_or("", String::as_str);
-    if place.map.renews.iter().any(|w| w == first) {
-        end(0, &format!("{NAME} keeps this map, so there is nothing to do."));
-    }
-    if !place.map.asks.iter().any(|w| w == first) {
-        end(2, &format!("Here {} answers only: {}.", place.map.command, place.map.asks.join(", ")));
-    }
-    if !turn.now {
-        end(1, "This question is none for the map, so search the code itself.");
-    }
-    if !place.is_fresh() {
-        end(1, "The map is older than the code, so search the code itself.");
-    }
+    let plan = store.pinned(&session).and_then(|name| store.plan(&name));
     let here = std::env::current_dir().unwrap_or_default();
+    let place = plan.as_ref().and_then(mapped).and_then(|(_, unit, manifest)| {
+        unit.map.filter(|map| map.command.as_bytes() == name)?;
+        Place::new(store, &manifest, &project_of(&here)?).ok()
+    });
+    let Some(place) = place else { stand_aside(store, name, words, 127, "command not found") };
+    let asks = &place.map.asks;
+    if !words.first().is_some_and(|first| asks.iter().any(|ask| ask.as_bytes() == *first)) {
+        stand_aside(store, name, words, 2, &format!("here it answers only {}", asks.join(", ")))
+    }
+    if let Err(why) = place.is_ready() {
+        run::write_all(2, format!("{why}, so search the code itself.\n").as_bytes());
+        run::leave(1);
+    }
+    let _ = write_whole(&place.folder.join(USED), b"");
+    let words: Vec<String> = words.iter().map(|w| String::from_utf8_lossy(w).into_owned()).collect();
     let call = place.call(&words, &here, &place.made(), place.map.ask_seconds);
     run::become_command(&call.iter().map(Vec::as_slice).collect::<Vec<_>>())
 }
 
-fn stand_aside(store: &Store, name: &[u8], words: &[&[u8]]) -> ! {
+/// Runs the person's own copy of the tool, or says why there is no answer.
+fn stand_aside(store: &Store, name: &[u8], words: &[&[u8]], code: u8, why: &str) -> ! {
     let own = store.commands();
     let folders: Vec<PathBuf> =
         std::env::var_os("PATH").iter().flat_map(std::env::split_paths).filter(|p| *p != own).collect();
-    let place = |folder: &PathBuf| folder.join(std::ffi::OsStr::from_bytes(name));
+    let place = |folder: &PathBuf| folder.join(OsStr::from_bytes(name));
     let Some(program) = folders.iter().map(place).find(|path| path.is_file()) else {
-        run::write_all(2, &[name, b": command not found\n"].concat());
-        run::leave(127)
+        run::write_all(2, &[name, b": ", why.as_bytes(), b"\n"].concat());
+        run::leave(code)
     };
     run::become_command(&[&[program.as_os_str().as_bytes()], words].concat())
 }

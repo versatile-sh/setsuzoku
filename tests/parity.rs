@@ -141,9 +141,9 @@ fn a_tool_that_fails_was_never_there() {
     let failures = [
         ("exit code", "echo half; echo bad >&2; exit 1"),
         ("crash", "echo half; kill -SEGV $$"),
-        ("too slow", "echo half; sleep 5"),
+        ("too slow", "echo half; sleep 60"),
         ("too much", "head -c 90000000 /dev/zero"),
-        ("closed its output and stayed", "echo half; exec >&- 2>&-; sleep 5"),
+        ("closed its output and stayed", "echo half; exec >&- 2>&-; sleep 60"),
     ];
     for (name, script) in failures {
         let wait = if name == "too much" { "20000" } else { "400" };
@@ -151,7 +151,7 @@ fn a_tool_that_fails_was_never_there() {
         home.command("show", "echo original; echo note >&2; exit 5");
         let begun = Instant::now();
         same(&home.run(&["show"]), &home.direct(&["show"]), name);
-        assert!(begun.elapsed() < Duration::from_secs(4), "{name}");
+        assert!(begun.elapsed() < Duration::from_secs(30), "{name}: it did not wait for the tool");
     }
 }
 

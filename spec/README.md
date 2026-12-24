@@ -17,7 +17,6 @@ This page describes the two parts that carry the promise of the project: the **d
 | Command | What it does |
 | --- | --- |
 | `PROGRAM decide PLAN -- WORD...` | prints the name of the chosen function, or `pass through`, and a new line |
-| `PROGRAM decide PLAN --question TEXT` | the same for a question of a person |
 | `PROGRAM copy` | writes everything from standard input to standard output |
 
 Both end with exit code 0.
@@ -40,7 +39,6 @@ flags	<word>...
 endings	<word>...
 output	<json|html|text>	<smallest size>	<largest size>
 exits	<number>...
-phrases	<phrase>...
 file	<absolute path>	<size>	<modified>	<changed>	<inode>
 env	<name>	<value>
 call	<word>...
@@ -55,10 +53,10 @@ end	<number of functions>
 The lines from `function` to `call` come once for each function. After the line `function`, the others may come in any order.
 
 - `way` is `instead`, `filter`, `session`, `paste`, `question` or `start`.
-- `command`, `flags`, `endings`, `output`, `exits`, `phrases`, `call`, `back`, `text`, `without`, `keeps` and `skills` come at most once for a function. `file` and `env` may repeat.
+- `command`, `flags`, `endings`, `output`, `exits`, `call`, `back`, `text`, `without`, `keeps` and `skills` come at most once for a function. `file` and `env` may repeat.
 - A word is never empty. A number has 1 to 19 digits and nothing else. An exit code is 0 to 255.
 - A path starts with `/`. The name of a variable is not empty and holds no `=`.
-- `instead` needs `command` and `exits`, and has no `output`. `filter` needs `command` and `output`. `session` has no `command`. `paste` has no `command` and needs `output`. Each of these needs `call`. `question` needs `phrases` and has neither `command` nor `call`, and no other way has `phrases`. Each way needs at least one `file`.
+- `instead` needs `command` and `exits`, and has no `output`. `filter` needs `command` and `output`. `session` has no `command`. `paste` has no `command` and needs `output`. Each of these needs `call`. `question` has only `file` lines: it is a tool with a map of the project, and the first path is its description. Each way needs at least one `file`.
 - A `session` may have `text` in place of `call`. The path is one of its `file` lines, and then it has no `env`. The text of that file is what it says. No other way has `text`.
 - `start` needs `without` and a `file`, may have `keeps` and `skills`, and has nothing else. No other way has these three. With `keeps` only these built-in tools are there, and `without` names the known ones that go. `skills` are built-in skills that are listed by name only. A skill is left as it is when the person names it in `skillOverrides` or has one of the same name.
 - Only `filter` has `back`. Its first word says how to compare, and the rest is a call. The call gets the short text on its standard input and nothing else. When its output does not hold the original, the original stays.
@@ -83,14 +81,6 @@ The input is a plan and the words of one command. A function fits when all of th
 4. If there are `endings`, that word ends with one of them.
 
 If exactly one function fits, it is chosen. If none or more than one fits, the command passes through.
-
-**A question** is decided by its words. It fits a function of the way `question` when all of this holds:
-
-1. It has at most 2,000 bytes.
-2. It names something from code: `a_b`, `aB`, `a::b`, `a()` or `a.b`.
-3. One of the `phrases` stands in it. Capital letters count as small ones, and everything that is no letter, digit or one of `_.:()'/-` counts as one space. A phrase stands only at whole words. ` * ` in a phrase is a gap of at most 90 bytes.
-
-If more than one function fits, the first one of the plan is chosen.
 
 So the answer is always one function of the plan, or pass through. Nothing in the command can name a program that is not in the plan.
 

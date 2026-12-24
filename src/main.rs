@@ -9,7 +9,6 @@ mod map;
 mod page;
 mod paste;
 mod plan;
-mod question;
 mod run;
 mod shell;
 mod short;
@@ -81,7 +80,6 @@ For programs
   table page FILE             the tables of the README, from a table of choices
   table today FILE            the numbers of docs/DESIGN.md, from a table of choices
   decide PLAN -- COMMAND      the decision alone
-  decide PLAN --question TEXT the same for a question
   copy                        the copying alone
 ";
 
@@ -112,12 +110,6 @@ pub unsafe extern "C" fn main(count: i32, words: *const *const libc::c_char) -> 
             Ok(store) => map::command(&store, name, words),
             Err(_) => return 1,
         },
-        [b"decide", place, b"--question", prompt] => {
-            let plan = std::fs::read(OsStr::from_bytes(place)).ok().and_then(|b| plan::parse(&b));
-            let prompt = String::from_utf8_lossy(prompt);
-            let chosen = plan.as_ref().and_then(|p| Some(plan::asked(p, &prompt)?.id.as_slice()));
-            run::write_all(1, &[chosen.unwrap_or(b"pass through"), b"\n"].concat());
-        }
         [b"copy"] => copy(),
         [b"claude", words @ ..] => {
             let Err(why) = start::claude(words);
@@ -199,7 +191,6 @@ fn person(words: &[&str]) -> Result<String> {
 
 /// Handed over text has no session, so a choice about it counts at once.
 const AT_ONCE: &str = "It counts from the next `paste` on.\n";
-const TWO_MORE: &str = "Questions need two more hooks in Claude Code. The command `setup` shows them.\n";
 const BY_START: &str =
     concat!("It works only when you start Claude Code with `", env!("CARGO_PKG_NAME"), " claude`.\n");
 const NEXT: &str = "It counts from the next session on. A session that runs now keeps its choices.\n";
@@ -224,7 +215,7 @@ fn heading(store: &Store, state: &State) -> Result<String> {
     }
     if store.is_stale() {
         text += &format!(
-            "A program changed since the last look, so its functions pass through. `{NAME} renew` looks again.\n"
+            "A program changed since the last look. The next session looks again, and `{NAME} renew` does it now.\n"
         );
     }
     Ok(text)
@@ -327,10 +318,10 @@ fn add(store: &Store, manifest: &str, from: Option<&Path>) -> Result<String> {
 }
 
 fn difference(store: &Store, state: &State, table: &Table) -> Result<String> {
-    let old = store.status(state)?;
+    let used = store.table_to_replace(state);
+    let old = store.status_with(used.as_ref(), state)?;
     let new = store.status_with(Some(table), state)?;
     let mut text = changes(&old, &new);
-    let used = store.table(state)?;
     let was =
         |id: &str, words: &str| used.iter().flat_map(|t| &t.sentences).any(|s| s.on && s.id == id && s.text == words);
     for s in table.sentences.iter().filter(|s| s.on && !was(&s.id, &s.text)) {
@@ -370,7 +361,7 @@ fn update(store: &Store, place: &str, look: bool, invented: bool) -> Result<Stri
         return Err("no tool is installed, so there is nothing to choose".into());
     }
     let state = store.state()?;
-    if store.table(&state)?.as_ref() == Some(&table) {
+    if store.table_to_replace(&state).as_ref() == Some(&table) {
         return Ok(format!("Table {} is in use already. Nothing changed.\n", table.version));
     }
     if look {
@@ -443,7 +434,6 @@ fn stands(store: &Store, state: &State, id: &str) -> Result<String> {
             _ => s.why.clone(),
         };
         let hooks = match s.on {
-            true if s.is_for_questions() => TWO_MORE,
             true if s.is_for_start() => BY_START,
             _ => "",
         };
@@ -553,7 +543,7 @@ fn setup(store: &Store, options: &[&str]) -> Result<String> {
     }
     let all = store.status(&store.state()?)?;
     let on = all.iter().filter(|s| s.on).count();
-    let change = claude::setup(all.iter().any(|s| s.on && s.is_for_questions()))?;
+    let change = claude::setup()?;
     if change.is_nothing() {
         return Ok("The setup is already there.\n".into());
     }
