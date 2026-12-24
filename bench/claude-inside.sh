@@ -16,7 +16,7 @@ session() {
     name=$1
     shift
     node /bench/script.mjs script "$@" > "/tmp/log/$name.json"
-    fakemodel "/tmp/log/$name.json" "/tmp/log/$name.log" "${start[@]}" -p "${prompt:-start}" --model claude-sonnet-5-6 "${rules[@]}" \
+    fakemodel "/tmp/log/$name.json" "/tmp/log/$name.log" "${start[@]}" -p start --model claude-sonnet-5-6 "${rules[@]}" \
         --output-format json > "/tmp/log/$name.out" 2> "/tmp/log/$name.err" < /dev/null || cat "/tmp/log/$name.err"
 }
 heard() { node /bench/script.mjs heard "/tmp/log/$1.log" "$2"; }
@@ -88,24 +88,24 @@ git init -q . && git add main.c
 "$NAME" unit add /demo/mapper.toml --from /demo > /dev/null
 "$NAME" switch mapper.what-breaks on > /dev/null
 "$NAME" setup --yes > /dev/null
-rules_text="This project has a map at " note_text="the map knows it, search" shell_text="search the code itself"
+words="This code has a map."
 
-prompt="Fix parse_url"
-session other "mapper callers parse_url" "cat main.c"
-check "another question hears nothing of the map" "$(heard other "$rules_text") $(heard other "$note_text")" "0 0"
-check "and the map does not answer it" "$(answer other 0 | grep -c "$shell_text\|command not found")" 1
-prompt="Who calls parse_url, and who calls those?"
-session map "mapper callers parse_url" "mapper install" "cat main.c" "cat main.c"
-check "a question that fits gets the rules of the map, once" "$(heard map "$rules_text")" 1
-check "the map answers in the shell of Claude" "$(answer map 0)" "parse_url is called in: main.c"
-check "the map tool can do nothing else there" "$(answer map 1 | tail -n 1)" "Here mapper answers only: callers."
-check "its own notes come, and not more than two" "$(heard map "$note_text")" 2
+session map "mapper callers parse_url" "mapper install" "cat main.c"
+check "Claude hears of the map at the start, once" "$(heard map "$words")" 1
+check "its first question makes the map, and the map answers" "$(answer map 0)" "parse_url is called in: main.c"
+check "the map tool can do nothing else there" "$(answer map 1 | tail -n 1)" "mapper: here it answers only callers"
 check "the project stays as it was" "$(git status --porcelain)" "A  main.c"
 rules=(--permission-mode default)
 session asking "mapper callers parse_url"
 check "in the normal mode Claude Code still asks before the map tool" "$(answer asking 0 | grep -c "requires approval\|haven't granted\|permission")" 1
 rules=(--permission-mode bypassPermissions)
-prompt=start
+mkdir /tmp/letters
+cd /tmp/letters
+echo parse_url > main.txt
+git init -q . && git add main.txt
+session letters "mapper callers parse_url"
+check "a folder without code hears nothing of the map" "$(heard letters "$words")" 0
+check "and has no map tool" "$(answer letters 0 | grep -c "command not found")" 1
 cd /tmp/work
 
 "$NAME" unit add /units/claude-short.toml > /dev/null

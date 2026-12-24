@@ -10,8 +10,4 @@ case $1 in
         ls "$project" > "$map/map.txt"
         ;;
     callers) echo "$2 is called in: $(tr '\n' ' ' < "$map/map.txt")" ;;
-    note)
-        cat > /dev/null
-        printf '{"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": "the map knows it, %s"}}\n' "$2"
-        ;;
 esac

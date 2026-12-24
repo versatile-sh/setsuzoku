@@ -37,7 +37,6 @@ State: 24 December 2026.
 | `src/evidence.rs` | how to turn `best.json` into a table | the rule for on and off |
 | `src/claude.rs` | the hooks and the settings of Claude Code | everything about tools |
 | `src/start.rs` | which built-in tools a start leaves out, and which ones the person named | everything else about Claude Code |
-| `src/question.rs` | how to recognise a kind of question by its words | files, processes and tools |
 | `src/map.rs` | how to make and keep [the map of a project](GRAPHIFY.md) and how to hand it to Claude | which tool makes the map |
 
 The table names functions such as `rtk.git-log`. A line counts only when the installed tool has the version and the hash that were measured. So a table can never bring in a program. The worst thing a wrong table can do is to switch on a function of a tool that you installed yourself.
@@ -101,7 +100,7 @@ Where the wrapper can be noticed, when it is used on a command line:
   <img src="assets/section-design-claude-code-light.svg" alt="Claude Code" width="100%">
 </picture>
 
-The setup writes two hooks into the settings: one at the start of a session, one **after** each Bash command. It shows the change first. Taking it back gives the old bytes back. If somebody changed the file since, only our hooks go away. Two more hooks come only while a function for questions is on: one at each question, one **before** a search or a read. Neither changes a command. [The page about Graphify](GRAPHIFY.md) says what they do.
+The setup writes two hooks into the settings: one at the start of a session, one **after** each Bash command. It shows the change first. Taking it back gives the old bytes back. If somebody changed the file since, only our hooks go away. A tool with a map of the project needs no hook of its own: at the start of a session Claude reads when to ask it. [The page about Graphify](GRAPHIFY.md) says more.
 
 The command of the agent always runs first, untouched, under the rules of the user. Then the hook looks at it. If a function is on for this command, the tool runs, and Claude reads the shorter text in place of the original (`updatedToolOutput`). So:
 
@@ -307,7 +306,9 @@ This reads `best.json`, makes the table, prints what goes on and off and why, an
 
 A file that is broken, has another form or holds one row twice changes nothing. A file with invented numbers is refused without `--invented`. `tests/choices.rs` walks through three releases with invented numbers: not proven, proven, proof lost. Three sessions that start in between each keep what they started with.
 
-A result about a tool without a description, such as codemod or Graphify, has nothing to turn on. The table keeps it in a line `tested`, `update` tells when its verdict changes, and `setsuzoku tested` shows them all. So every new verdict arrives with new results, and without new code.
+**The program does not fetch a table by itself**, because a table decides which programs run on your computer, and a hash that lies beside the table proves nothing about who made it. A fetch needs a table that the release signs in the step that makes its checksums, the public key inside this program, and a number that never goes down, so that nobody can hand out an old table as a new one.
+
+A result about a tool without a description, such as codemod, has nothing to turn on. The table keeps it in a line `tested`, `update` tells when its verdict changes, and `setsuzoku tested` shows them all. So every new verdict arrives with new results, and without new code.
 
 <a id="the-benchmark-of-the-wrapper-not-built"></a>
 

@@ -2,7 +2,7 @@ unit = "graphify"
 version = "0.9.133"
 licence = "Apache-2.0"
 home = "https://github.com/Graphify-Labs/graphify"
-files = ["site/", "tools/", "site/graphify/always_on/claude-md.md"]
+files = ["site/", "tools/"]
 needs = [{ program = "docker", starts = "Docker version" }]
 unpack = [
     "{docker}", "run", "--rm", "--network", "none", "--user", "{user}", "--volume", "{unit}:/unit", "--workdir",
@@ -143,14 +143,13 @@ hash = "e924509dcac5a6054da357e3d6bcf37ea82984ee1d2a376569753d32f61ea8bb"
 [map]
 own_folder = "graphify-out"
 proof = "graph.json"
-rules = "site/graphify/always_on/claude-md.md"
+words = "This code has a map of its calls. Ask it before you search, but only for {questions}. For everything else search as usual."
+endings = [".go", ".js", ".jsx", ".mjs", ".cjs", ".py", ".rs", ".ts", ".tsx", ".mts", ".cts"]
 command = "graphify"
 asks = ["def", "callers", "callees", "chain", "importers", "tests", "outline", "query", "path", "explain", "section"]
-renews = ["update"]
 make = [["extract", ".", "--code-only"], ["cluster-only", ".", "--no-viz", "--no-label"]]
 make_seconds = 600
 ask_seconds = 60
-most_notes = 5
 run = [
     "{docker}", "run", "--rm", "--interactive", "--init", "--network", "none", "--cap-drop", "ALL", "--security-opt",
     "no-new-privileges", "--read-only", "--tmpfs", "/tmp", "--cpu-shares", "256", "--user", "{user}", "--volume",
@@ -162,32 +161,12 @@ run = [
     "{seconds}", "python", "-m", "graphify",
 ]
 
-[[map.note]]
-before = ["Bash", "Grep"]
-call = ["hook-guard", "search"]
-
-[[map.note]]
-before = ["Read", "Glob"]
-call = ["hook-guard", "read"]
-
 [[function]]
 name = "what-breaks"
 title = 'Graphify for "what breaks when this changes?"'
 what = "what breaks when a function changes: its callers, and their callers"
 way = "question"
-phrases = [
-    "callers * callers", "call it * call those", "call it * call these", "call it * call them",
-    "calls it * calls those", "calls it * calls that", "calls it * calls the callers", "who calls * who calls",
-    "what calls * what calls", "which functions call * call those", "which functions call * call these",
-    "who uses * who uses", "uses it * uses that", "used by * uses them", "use it * use those",
-    "calls * the ones that call", "calls it * the ones above", "two levels", "one level more", "one level above",
-    "one level up", "levels up", "levels above", "two calls above", "callers * the ones that call",
-    "callers * the callers of", "callers and the ones above", "direct callers * above",
-    "directly or with one function in between", "call it * call * those", "functions call * callers of those",
-    "functions that call * functions that call", "functions that call * call those",
-    "functions that call * call the ones", "who calls * that calls", "call it * calls those", "call it * calls them",
-    "calls it * calls them", "who calls * calls those", "who calls * calls them",
-]
+says = "what breaks when a function changes, so its callers and theirs (`graphify callers NAME --depth 2`)"
 measured = { test = "graphify-sessions", side = "graphify", kind = "what breaks when it changes" }
 waits = "Graphify won in whole jobs; our way of calling it is not tested yet"
 
@@ -196,15 +175,7 @@ name = "how-reaches"
 title = 'Graphify for "how does this reach that?"'
 what = "how one function reaches another"
 way = "question"
-phrases = [
-    "functions * in between", "called * in between", "functions * between them", "functions * between the two",
-    "functions * between these", "called between", "sits between", "functions between them",
-    "which functions are between", "call chain", "chain of calls", "path of calls", "calls lead from", "trace * to",
-    "the calls from * to", "how does * end up in", "how does * get to", "how * gets to", "how does * get from",
-    "how does * reach", "how does it reach", "steps from * to", "called on the way", "how do we get from * to",
-    "goes from * to", "go through before", "called from * to", "through which functions", "are in the middle",
-    "functions run between", "what happens between", "functions * from the one to the other", "how do we get * to",
-]
+says = "how one function reaches another (`graphify chain FROM TO`)"
 measured = { test = "graphify-sessions", side = "graphify", kind = "how one function reaches another" }
 waits = "Graphify won in whole jobs; our way of calling it is not tested yet"
 
@@ -213,8 +184,6 @@ name = "who-calls"
 title = 'Graphify for "who calls this?"'
 what = "who calls a function"
 way = "question"
-phrases = [
-    "who calls", "what calls", "which functions call", "the callers of", "all callers", "where is * called",
-]
+says = "who calls a function (`graphify callers NAME`)"
 measured = { test = "graphify-sessions", side = "graphify", kind = "who calls it" }
 waits = "Graphify won in whole jobs; our way of calling it is not tested yet"

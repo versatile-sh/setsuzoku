@@ -44,10 +44,6 @@ impl Status {
         !self.on && self.offer.is_some() && self.function.is_some()
     }
 
-    pub fn is_for_questions(&self) -> bool {
-        self.function.as_ref().is_some_and(|f| f.way == Way::Question)
-    }
-
     pub fn is_for_start(&self) -> bool {
         self.function.as_ref().is_some_and(|f| f.way == Way::Start)
     }
@@ -127,17 +123,11 @@ impl Store {
     }
 
     fn forget_old_sessions(&self) {
-        let all = ["sessions", "turns"].map(|folder| std::fs::read_dir(self.root.join(folder)));
-        for entry in all.into_iter().flatten().flatten().flatten() {
+        for entry in std::fs::read_dir(self.root.join("sessions")).into_iter().flatten().flatten() {
             if is_older_than_a_month(&entry.path()) {
                 let _ = std::fs::remove_file(entry.path());
             }
         }
-    }
-
-    /// What a session heard about a map.
-    pub fn turn(&self, session: &str) -> Option<PathBuf> {
-        self.session(session).map(|_| self.root.join("turns").join(session))
     }
 
     /// The maps of a unit, one folder for each project.
@@ -145,7 +135,7 @@ impl Store {
         self.root.join("maps").join(unit)
     }
 
-    /// Stands first on the search path of Claude's shell while a function for questions is on.
+    /// Stands first on the search path of Claude's shell while a tool with a map is on.
     pub fn commands(&self) -> PathBuf {
         self.root.join("commands")
     }
@@ -478,7 +468,6 @@ pub fn print(table: &str, functions: &[Function]) -> Vec<u8> {
             ("command", &f.command),
             ("flags", &f.flags),
             ("endings", &f.endings),
-            ("phrases", &f.phrases),
             ("call", &f.call),
             ("without", &f.without),
             ("keeps", &f.keeps),
