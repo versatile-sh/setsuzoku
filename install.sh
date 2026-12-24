@@ -1,6 +1,6 @@
 #!/bin/sh
 set -eu
-name=renketsu
+name=setsuzoku
 
 usage() {
     cat <<TEXT

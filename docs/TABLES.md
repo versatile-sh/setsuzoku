@@ -4,7 +4,7 @@ The [README](../README.md#what-is-on-today) shows what is on, what waits for you
 
 ## What stays untouched, and why
 
-The names are those of `renketsu list`.
+The names are those of `setsuzoku list`.
 
 <!-- made: untouched -->
 | What stays untouched | Why |

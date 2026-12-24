@@ -3,7 +3,7 @@
     <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/assets/banner-hero-phone-dark.svg">
     <source media="(max-width: 600px)" srcset="docs/assets/banner-hero-phone-light.svg">
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-hero-dark.svg">
-    <img src="docs/assets/banner-hero-light.svg" alt="Renketsu: A tool runs only where it is proven. One program around the tools that promise to save tokens for AI coding agents. The picture shows 5 commands as lines. Only wc -l gets a tool, rtk, and its line comes out 68.3% shorter. The others run straight through." width="100%">
+    <img src="docs/assets/banner-hero-light.svg" alt="Setsuzoku: A tool runs only where it is proven. One program around the tools that promise to save tokens for AI coding agents. The picture shows 5 commands as lines. Only wc -l gets a tool, rtk, and its line comes out 68.3% shorter. The others run straight through." width="100%">
   </picture>
 </p>
 
@@ -21,7 +21,7 @@
   <img src="docs/assets/section-what-it-is-light.svg" alt="What it is" width="100%">
 </picture>
 
-Many tools promise to save tokens for AI coding agents. Some do, some do it only for one command, and some lose what the agent needed. Renketsu is one program that sits around all of them. For each command it asks a table: is a tool **proven** to help here? If yes, it calls that tool, unchanged. If not, your command runs as if nothing were installed.
+Many tools promise to save tokens for AI coding agents. Some do, some do it only for one command, and some lose what the agent needed. Setsuzoku is one program that sits around all of them. For each command it asks a table: is a tool **proven** to help here? If yes, it calls that tool, unchanged. If not, your command runs as if nothing were installed.
 
 "Proven" takes two things. A text got shorter without a loss, or a whole job with an AI got cheaper. And in tests with whole jobs nothing got worse: not the answers, not the price, not the time. We measure that ourselves, in [ai-tool-bench](https://github.com/versatile-sh/ai-tool-bench), and the table is made from those results by a program.
 
@@ -39,7 +39,7 @@ Many tools promise to save tokens for AI coding agents. Some do, some do it only
 | `wc -l` | `rtk wc -l` | output shorter by **68.3%** |
 <!-- /made -->
 
-These need your yes first, because they leave something out. `renketsu waiting` shows the line for it.
+These need your yes first, because they leave something out. `setsuzoku waiting` shows the line for it.
 
 <!-- made: waiting -->
 | Text that you paste | Way | Whole job cheaper by | What it leaves out |
@@ -67,7 +67,7 @@ For these commands a way is proven shorter and loses nothing:
 <!-- /made -->
 
 - **They wait, and are off.** Nobody has proven yet that a whole job with Claude gets cheaper or stays as good. All such ways together take at most <!-- made: most -->2.2%<!-- /made --> off a usual job.
-- **You want them now?** `renketsu policy commands` turns them on, and `renketsu back` takes it back.
+- **You want them now?** `setsuzoku policy commands` turns them on, and `setsuzoku back` takes it back.
 
 **Who gains from this:** people, and agents that write the plain commands. Claude Code mostly does not. In [1,266 recorded sessions](https://github.com/versatile-sh/ai-tool-bench/blob/main/docs/FUNCTIONS.md#how-often-a-wrapper-would-act) it wrote a short form of `git status` by itself, 349 of 349 times. It also joins commands in one line, and there the wrapper does not touch anything. It would have acted in one of these sessions.
 
@@ -93,7 +93,7 @@ Everything else stays untouched. [All results, also the bad ones](docs/TABLES.md
 2. **The table says on or off,** for each thing that a tool can do. It cannot bring in a program.
 3. **A command that matches gets its tool.** Every other command runs as it always did, with the same output, errors and exit code.
 4. **In every doubt the original stays:** the tool fails, takes too long, or gives a text that is not shorter.
-5. **New results make a new table.** `renketsu update` tells you what changes, and why.
+5. **New results make a new table.** `setsuzoku update` tells you what changes, and why.
 
 <a id="the-first-minute"></a>
 
@@ -107,21 +107,21 @@ Long data, code or web pages that you hand to an AI cost money each time it read
 **Install.** It runs on Linux with an x86-64 processor. One command fetches the program and checks its hash:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/versatile-sh/renketsu/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/versatile-sh/setsuzoku/main/install.sh | sh
 ```
 
-This works from the first release on. Until then, build it: you need Docker, and `./build.sh` makes the file `dist/renketsu`. Put it into a folder of your `PATH`. It is not on crates.io, npm or Homebrew.
+This works from the first release on. Until then, build it: you need Docker, and `./build.sh` makes the file `dist/setsuzoku`. Put it into a folder of your `PATH`. It is not on crates.io, npm or Homebrew.
 
 **Take the first tools and the table,** from this folder:
 
 ```console
-$ renketsu unit add units/jq.toml
+$ setsuzoku unit add units/jq.toml
 jq 1.8.1 is installed, and its hash is right. Licence MIT, https://github.com/jqlang/jq
 Functions: jq.json-compact, jq.pasted-json
-$ renketsu unit add units/html-to-markdown.toml
+$ setsuzoku unit add units/html-to-markdown.toml
 html-to-markdown 2.5.3 is installed, and its hash is right. Licence MIT, https://github.com/JohannesKaufmann/html-to-markdown
 Functions: html-to-markdown.page, html-to-markdown.pasted-page
-$ renketsu table use tables/today.tsv
+$ setsuzoku table use tables/today.tsv
 ```
 
 The last line also prints what this table turns on, and why.
@@ -129,30 +129,30 @@ The last line also prints what this table turns on, and why.
 **JSON** gets shorter without another question, because our tests found nothing missing:
 
 ```console
-$ renketsu paste data.json > short.json
-renketsu: JSON, by jq.pasted-json: 37% shorter, 13863 to 8739 bytes. In our tests this way leaves nothing out.
+$ setsuzoku paste data.json > short.json
+setsuzoku: JSON, by jq.pasted-json: 37% shorter, 13863 to 8739 bytes. In our tests this way leaves nothing out.
 ```
 
 **A web page** waits for your yes, because something is missing afterwards. Until then you get it back as it was:
 
 ```console
-$ renketsu paste page.html > page.md
-renketsu: unchanged: this is HTML, and html-to-markdown.pasted-page waits for your yes. Whole jobs cost 42.0% less with it, and in our tests 12 of 568 link addresses and 8 of 1,002 paragraph starts are missing. If you want it: renketsu accept 'html-to-markdown.pasted-page: 12 of 568 link addresses and 8 of 1,002 paragraph starts are missing'
+$ setsuzoku paste page.html > page.md
+setsuzoku: unchanged: this is HTML, and html-to-markdown.pasted-page waits for your yes. Whole jobs cost 42.0% less with it, and in our tests 12 of 568 link addresses and 8 of 1,002 paragraph starts are missing. If you want it: setsuzoku accept 'html-to-markdown.pasted-page: 12 of 568 link addresses and 8 of 1,002 paragraph starts are missing'
 ```
 
 **To say yes,** copy the end of that line:
 
 ```console
-$ renketsu accept 'html-to-markdown.pasted-page: 12 of 568 link addresses and 8 of 1,002 paragraph starts are missing'
+$ setsuzoku accept 'html-to-markdown.pasted-page: 12 of 568 link addresses and 8 of 1,002 paragraph starts are missing'
 html-to-markdown.pasted-page is on: you accepted that 12 of 568 link addresses and 8 of 1,002 paragraph starts are missing.
 It counts from the next `paste` on.
-$ renketsu paste page.html > page.md
-renketsu: HTML, by html-to-markdown.pasted-page: 69% shorter, 63245 to 19447 bytes. In our tests of this way 12 of 568 link addresses and 8 of 1,002 paragraph starts are missing.
+$ setsuzoku paste page.html > page.md
+setsuzoku: HTML, by html-to-markdown.pasted-page: 69% shorter, 63245 to 19447 bytes. In our tests of this way 12 of 568 link addresses and 8 of 1,002 paragraph starts are missing.
 ```
 
-The percent in these lines is the length of your text. A whole job costs less by another number, which stands in the tables above. `renketsu accept --not html-to-markdown.pasted-page` takes the yes back.
+The percent in these lines is the length of your text. A whole job costs less by another number, which stands in the tables above. `setsuzoku accept --not html-to-markdown.pasted-page` takes the yes back.
 
-**From the clipboard:** copy, run `renketsu paste --clipboard`, paste. This was tested only with stand-ins for the clipboard, and never with a real one.
+**From the clipboard:** copy, run `setsuzoku paste --clipboard`, paste. This was tested only with stand-ins for the clipboard, and never with a real one.
 
 <a id="use-it"></a>
 
@@ -164,9 +164,9 @@ The percent in these lines is the length of your text. A whole job costs less by
 **With Claude Code:**
 
 ```sh
-renketsu setup          # shows the change of your settings, writes nothing
-renketsu setup --yes    # makes it
-renketsu removal --yes  # takes it back, byte for byte
+setsuzoku setup          # shows the change of your settings, writes nothing
+setsuzoku setup --yes    # makes it
+setsuzoku removal --yes  # takes it back, byte for byte
 ```
 
 Your command always runs first, unchanged, under your own rules. If a tool is proven for it, Claude then reads the shorter text of the tool. So no new question about permission comes up. Commands with a pipe, a variable or a star are left alone. A running session keeps its choices; a change counts from the next one.
@@ -175,13 +175,13 @@ Your command always runs first, unchanged, under your own rules. If a tool is pr
 
 | Command | What it shows |
 | --- | --- |
-| `renketsu list` | every function, on or off, with the reason from the benchmark |
-| `renketsu explain -- cat data.json` | what would happen with this command |
-| `renketsu waiting` | the ways that wait for your yes: the saving, the loss, the proof |
-| `renketsu tested` | the results about tools that are not installed here |
-| `renketsu sentences` | sentences for your own instructions that are proven to help; today there is none. You put them there yourself, never the program |
+| `setsuzoku list` | every function, on or off, with the reason from the benchmark |
+| `setsuzoku explain -- cat data.json` | what would happen with this command |
+| `setsuzoku waiting` | the ways that wait for your yes: the saving, the loss, the proof |
+| `setsuzoku tested` | the results about tools that are not installed here |
+| `setsuzoku sentences` | sentences for your own instructions that are proven to help; today there is none. You put them there yourself, never the program |
 
-**When there are new results:** `renketsu update PATH/ai-tool-bench/results --look` shows what would change, and why. Without `--look` it changes it, from the next session on. A tool that is proven goes on. A tool that lost its proof goes off.
+**When there are new results:** `setsuzoku update PATH/ai-tool-bench/results --look` shows what would change, and why. Without `--look` it changes it, from the next session on. A tool that is proven goes on. A tool that lost its proof goes off.
 
 <a id="you-have-the-last-word"></a>
 
@@ -192,12 +192,12 @@ Your command always runs first, unchanged, under your own rules. If a tool is pr
 
 | Command | What it does |
 | --- | --- |
-| `renketsu accept 'FUNCTION: LOSS'` | turns on a way that leaves something out. You repeat what it loses, word for word. When new results change the loss, your old yes ends and the program asks again |
-| `renketsu policy commands` | turns on every way that is proven shorter on its command and loses nothing. Of two ways for one command, the shorter one runs if its program is there |
-| `renketsu policy proven` | the normal state: only a way that was also tested in whole jobs, without harm, is on |
-| `renketsu switch FUNCTION on\|off\|auto` | overrules the table for one function |
-| `renketsu back` | undoes the last change |
-| `renketsu off` | stops everything at once |
+| `setsuzoku accept 'FUNCTION: LOSS'` | turns on a way that leaves something out. You repeat what it loses, word for word. When new results change the loss, your old yes ends and the program asks again |
+| `setsuzoku policy commands` | turns on every way that is proven shorter on its command and loses nothing. Of two ways for one command, the shorter one runs if its program is there |
+| `setsuzoku policy proven` | the normal state: only a way that was also tested in whole jobs, without harm, is on |
+| `setsuzoku switch FUNCTION on\|off\|auto` | overrules the table for one function |
+| `setsuzoku back` | undoes the last change |
+| `setsuzoku off` | stops everything at once |
 
 **A saving holds for the jobs that were recorded:** questions about one text that a person pasted. A name with `pasted` in it is a way for `paste`, and only there. When Claude itself reads the file with `cat`, nobody has measured the price yet.
 
@@ -235,7 +235,7 @@ Nobody writes a table by hand. New results make the table, the tables of these p
 | Command | What it does |
 | --- | --- |
 | `mise run check` | lint, all tests and Semgrep, before every push |
-| `./build.sh` | builds `dist/renketsu` and the archive for the installer, in a container |
+| `./build.sh` | builds `dist/setsuzoku` and the archive for the installer, in a container |
 | `./demo/run.sh` | shows two **invented** tables and two invented tools in an empty folder: one goes off, another goes on, without a new build |
 | `bench/claude.sh CLAUDE FAKEMODEL` | the real Claude Code in a container without network, with a scripted model |
 | `bench/weight.sh STORE INPUTS` | time and memory of the wrapper and of each tool; refuses while the computer is busy |
@@ -266,7 +266,7 @@ Linux on x86-64 is the only system that we tried.
   <img src="docs/assets/section-contributing-light.svg" alt="Contributing" width="100%">
 </picture>
 
-A command that came back different, or a tool that is missing: [open an issue](https://github.com/versatile-sh/renketsu/issues/new/choose). [CONTRIBUTING.md](CONTRIBUTING.md) says how a change gets in, and the [code of conduct](CODE_OF_CONDUCT.md) counts for everybody.
+A command that came back different, or a tool that is missing: [open an issue](https://github.com/versatile-sh/setsuzoku/issues/new/choose). [CONTRIBUTING.md](CONTRIBUTING.md) says how a change gets in, and the [code of conduct](CODE_OF_CONDUCT.md) counts for everybody.
 
 <a id="license"></a>
 

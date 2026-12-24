@@ -1,6 +1,6 @@
 # Contributing
 
-A command that came back different, a tool that is missing, or a text that got shorter than it should: [open an issue](https://github.com/versatile-sh/renketsu/issues/new/choose), and the form asks for what we need. Everybody here follows the [code of conduct](CODE_OF_CONDUCT.md).
+A command that came back different, a tool that is missing, or a text that got shorter than it should: [open an issue](https://github.com/versatile-sh/setsuzoku/issues/new/choose), and the form asks for what we need. Everybody here follows the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## What belongs here, and what does not
 
