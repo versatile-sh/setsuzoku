@@ -1,0 +1,21 @@
+unit = "toon"
+version = "4.4.0"
+licence = "MIT"
+home = "https://github.com/toon-format/toon"
+files = ["package/bin/toon.mjs", "package/dist/index.mjs"]
+needs = [{ program = "node", starts = "v24." }]
+
+[source]
+kind = "archive"
+url = "https://registry.npmjs.org/@toon-format/cli/-/cli-4.4.0.tgz"
+hash = "d1840d9c07b108b97311498052ebb68b68e0414a3a84e6d04f4ea2588fb98064"
+
+[[function]]
+name = "json"
+what = "a JSON file in the TOON notation"
+way = "filter"
+command = ["cat"]
+endings = [".json"]
+output = { kind = "json", least = 1500, most = 30000 }
+call = ["{node}", "{unit}/package/bin/toon.mjs", "{file}"]
+measured = { test = "toon-json", side = "toon", input = "toon" }

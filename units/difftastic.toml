@@ -1,0 +1,34 @@
+unit = "difftastic"
+version = "0.72.0"
+licence = "MIT"
+home = "https://github.com/Wilfred/difftastic"
+files = ["difft"]
+
+[source]
+kind = "archive"
+url = "https://github.com/Wilfred/difftastic/releases/download/0.72.0/difft-0.72.0-x86_64-unknown-linux-musl.tar.gz"
+hash = "27b9c1fe038a95682eed241265a3cacb781227730f106104b617e10067d38ff4"
+
+[[function]]
+name = "git-diff-inline"
+what = "git diff that follows the grammar of the code, one column"
+way = "instead"
+command = ["git", "diff"]
+flags = ["--"]
+only_reads = true
+exits = [0]
+env = { GIT_EXTERNAL_DIFF = "{unit}/difft --display=inline --color=never" }
+call = ["{command}"]
+measured = { test = "difftastic-diff", side = "difft-inline", input = "difft" }
+
+[[function]]
+name = "git-diff"
+what = "git diff that follows the grammar of the code, two columns"
+way = "instead"
+command = ["git", "diff"]
+flags = ["--"]
+only_reads = true
+exits = [0]
+env = { GIT_EXTERNAL_DIFF = "{unit}/difft --color=never" }
+call = ["{command}"]
+measured = { test = "difftastic-diff", side = "difft-default", input = "difft" }

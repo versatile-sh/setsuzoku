@@ -102,7 +102,7 @@ fn prove(unit: &Unit, measured: &Measured, results: &Results) -> std::result::Re
         |role: &str| arms.iter().filter(|a| a["role"] == role).filter_map(|a| a["name"].as_str()).collect::<Vec<_>>();
     let baseline = *with_role("baseline").first().ok_or("the test has no side without a tool")?;
     let saving = saves(result, &measured.side, baseline)?;
-    for control in with_role("control") {
+    for control in with_role("control").into_iter().filter(|c| *c != measured.side) {
         if control != "does-nothing" && saves(result, control, baseline).is_err() {
             continue;
         }
