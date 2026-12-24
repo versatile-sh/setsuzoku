@@ -138,6 +138,9 @@ pub struct Entry {
     /// When it is not empty, a start has only these built-in tools.
     #[serde(default)]
     pub keeps: Vec<String>,
+    /// Built-in skills that a start lists by name only. Each can still be called.
+    #[serde(default)]
+    pub skills_by_name: Vec<String>,
     /// What a person gives up. With it a way asks first, also after a win.
     #[serde(default)]
     pub loss: String,
@@ -431,6 +434,7 @@ impl Unit {
             phrases: plain(&entry.phrases),
             without: plain(&entry.without),
             keeps: plain(&entry.keeps),
+            skills_by_name: plain(&entry.skills_by_name),
             output: entry.kind()?,
             exits: entry.exits.clone(),
             stamps,
@@ -535,8 +539,8 @@ impl Entry {
         }
         let is_start = self.command.is_empty() && kind.is_none() && self.env.is_empty() && self.exits.is_empty();
         if self.without.is_empty() == starts
-            || !self.without.iter().chain(&self.keeps).all(|t| is_name(t))
-            || !starts && !self.keeps.is_empty()
+            || !self.without.iter().chain(&self.keeps).chain(&self.skills_by_name).all(|t| is_name(t))
+            || !starts && !(self.keeps.is_empty() && self.skills_by_name.is_empty())
             || starts && !is_start
         {
             return Err("a function for the start names the built-in tools that it leaves out, and nothing else".into());

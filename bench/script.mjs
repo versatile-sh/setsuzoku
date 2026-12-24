@@ -18,6 +18,9 @@ if (what === "script") {
     console.log(text.replace(/cch=[0-9a-f]+/g, "").replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, "SESSION"));
   } else if (what === "tools") {
     console.log(seen[0].body.tools.map((tool) => tool.name).join("\n"));
+  } else if (what === "skill") {
+    const text = JSON.stringify(seen[0].body.messages);
+    console.log(!text.includes(`\\n- ${rest[1]}`) ? "gone" : text.includes(`\\n- ${rest[1]}: `) ? "described" : "named");
   } else if (what === "size") {
     const { system, tools, messages } = seen[0].body;
     console.log(JSON.stringify({ system, tools, messages }).length);

@@ -4,11 +4,15 @@ licence = "none: it only starts your own claude"
 home = "https://code.claude.com/docs/en/cli-reference"
 
 [[function]]
-name = "unused-tools"
-title = 'Claude Code without four tools that our tests never needed'
-what = "Claude Code without Workflow, ScheduleWakeup, ReportFindings and ListAgents"
+name = "gentle"
+title = 'Claude Code without four unused tools, and its own skills listed by name'
+what = "Claude Code without Workflow, ScheduleWakeup, ReportFindings and ListAgents, and with only the names of its built-in skills"
 way = "start"
 without = ["Workflow", "ScheduleWakeup", "ReportFindings", "ListAgents"]
+skills_by_name = [
+    "dataviz", "update-config", "keybindings-help", "code-review", "simplify", "fewer-permission-prompts", "loop", "schedule",
+    "claude-api", "workflow-authoring", "run", "plugin-authoring", "init", "security-review",
+]
 
 [[function]]
 name = "four-tools"

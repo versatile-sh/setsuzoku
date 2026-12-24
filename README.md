@@ -101,7 +101,7 @@ Many tools promise to save tokens for AI coding agents; some do it only for one 
 |  | no saving is proven | the skill caveman (whole jobs cost 3% more); difftastic for `git diff` in two columns (56% more to read); difftastic for `git diff` in one column (34% more to read); Graphify for "who calls this?"; the skill ponytail (3% off whole jobs can be luck); rtk for `diff` (the output is as long); rtk for `grep` (15% less to read can be luck); rtk for `cat` (the output is as long); codemod 2.2.1 to make the same change in many places (whole jobs cost 4% more); comby 1.9.0 to make the same change in many places (whole jobs cost 18% more); yq 4.55.1 to read a JSON file (42% more to read) |
 |  | a simpler way is as good | rtk for `git status`; TOON for a JSON file; TOON for pasted JSON |
 |  | its win could be luck | a short `git diff` |
-|  | not tested | the skill megacave; the skill ultracave; Claude Code with only Bash, Edit, Read and Write; Claude Code without four tools that our tests never needed; rtk for `git branch` |
+|  | not tested | the skill megacave; the skill ultracave; Claude Code with only Bash, Edit, Read and Write; Claude Code without four unused tools, and its own skills listed by name; rtk for `git branch` |
 |  | another way is on for the same command | a short `wc -l` |
 <!-- /made -->
 
@@ -268,7 +268,7 @@ setsuzoku removal --yes  # takes it back, byte for byte
 
 Your command always runs first, unchanged, under your own rules. If a tool is proven for it, Claude then reads the shorter text of the tool. So no new question about permission comes up. Commands with a pipe, a variable or a star are left alone. A running session keeps its choices; a change counts from the next one.
 
-**Start Claude Code without tools that you do not need:** Claude Code sends the description of each built-in tool with every session. `setsuzoku claude` starts it with your words as they are, and can leave some of these tools out: four that our tests never needed, or all but four. Both are off until a recording proves them, and until then the command is plain `claude`. A tool that you name on the command line always stays. If you like it: `alias claude='setsuzoku claude'`.
+**Start Claude Code without tools that you do not need:** Claude Code sends the description of each built-in tool with every session. `setsuzoku claude` starts it with your words as they are, and can shorten this: four tools go that our tests never needed, and the built-in skills are listed by name, or all but four tools go. A skill or a setting of your own stays as it is. Both are off until a recording proves them, and until then the command is plain `claude`. A tool that you name on the command line always stays. If you like it: `alias claude='setsuzoku claude'`.
 
 **See what it does:**
 

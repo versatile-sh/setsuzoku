@@ -118,9 +118,11 @@ The first form of this program changed the command before it ran. It lost for a 
 
 `bench/claude.sh` checks all of this with the real program (2.1.355, in a container without network, with a scripted model, so no model was asked). It also shows:
 
-- **Built-in tools can only be left out at the start.** A hook cannot do it (tried with Claude Code 2.1.355). So there is a command of its own, `setsuzoku claude`, and nobody has to use it. It puts one word before the words of the person, `--disallowedTools=...` or `--tools=...`. We tried this with Claude Code 2.1.355 and a model that is only played:
+- **Built-in tools can only be left out at the start.** A hook cannot do it (tried with Claude Code 2.1.355). So there is a command of its own, `setsuzoku claude`, and nobody has to use it. It puts one or two words before the words of the person: `--disallowedTools=...` or `--tools=...`, and `--settings=...` to list built-in skills by name. We tried this with Claude Code 2.1.355 and a model that is only played:
   - As one word with `=` it never swallows the request that comes next. It adds up with `--disallowedTools` and with the settings of the person.
   - A second `--tools` adds up too, so the person would get more tools than asked for. So nothing is added when the person gives `--tools`. The same with `--settings`, `--agent` and `--agents`, because the file behind them may ask for a tool.
+  - A skill that is listed by name can still be called, by the person and by Claude. Only its description is gone.
+  - What the person says about a skill wins. The setting adds up with the settings files, skill by skill. So a skill that a settings file names is left out of ours, and also one with the same name as a skill or a command of the person. When one of these files cannot be read, no skill is touched.
   - `claude mcp list`, `claude --version` and five other commands answer the same with it.
   - A name that Claude Code does not know changes nothing, so a new version cannot break the start.
   - **Fewer tools can make the start longer.** Without `Skill` alone, `Workflow` brings its whole guide. When `ToolSearch` goes, every tool that waited for it is described at once, so naming seven tools to leave out saved almost nothing. Naming the four that stay does it. So `bench/claude.sh` counts the first request for both ways and fails when it is not shorter.

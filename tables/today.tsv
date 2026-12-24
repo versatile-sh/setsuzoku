@@ -13,8 +13,8 @@ switch	caveman.ultracave	5.1.0	35c0b3066f039a5e49f07faec2585270da15e37f	off	-	0	
 title	caveman.ultracave	the skill ultracave
 switch	claude-short.four-tools	1	-	off	-	0	no-test	no test has measured this call
 title	claude-short.four-tools	Claude Code with only Bash, Edit, Read and Write
-switch	claude-short.unused-tools	1	-	off	-	0	no-test	no test has measured this call
-title	claude-short.unused-tools	Claude Code without four tools that our tests never needed
+switch	claude-short.gentle	1	-	off	-	0	no-test	no test has measured this call
+title	claude-short.gentle	Claude Code without four unused tools, and its own skills listed by name
 switch	difftastic.git-diff	0.72.0	27b9c1fe038a95682eed241265a3cacb781227730f106104b617e10067d38ff4	off	difftastic-diff	40	no-saving	No saving is proven: 56% more to read.
 title	difftastic.git-diff	difftastic for `git diff` in two columns
 switch	difftastic.git-diff-inline	0.72.0	27b9c1fe038a95682eed241265a3cacb781227730f106104b617e10067d38ff4	off	difftastic-diff	40	no-saving	No saving is proven: 34% more to read.
