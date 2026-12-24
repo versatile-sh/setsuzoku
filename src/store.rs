@@ -1,0 +1,359 @@
+//! The folder of this program: installed units, tables, plans, and the choices of the user.
+//! Tables, states and plans are named by their hash and never change, so a running session keeps its own.
+
+use crate::plan::{self, Function, Plan, Way};
+use crate::table::Table;
+use crate::text::{Doing, Result, hash, is_field, is_hash, write_whole};
+use crate::unit::{self, Entry, Unit};
+use std::collections::BTreeMap;
+use std::fmt::Write;
+use std::path::{Path, PathBuf};
+
+const FIRST_LINE: &str = "ai-tool-select-plan\t1";
+
+pub struct Store {
+    pub root: PathBuf,
+}
+
+/// Which table counts, and which switches the user set by hand.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct State {
+    pub table: Option<String>,
+    pub by_hand: BTreeMap<String, bool>,
+}
+
+/// One function of an installed unit, with the reason for its state.
+pub struct Status {
+    pub id: String,
+    pub what: String,
+    pub on: bool,
+    pub why: String,
+    pub function: Option<Function>,
+}
+
+impl Store {
+    pub fn open() -> Result<Store> {
+        let own = std::env::var_os("AI_TOOL_SELECT_HOME").map(PathBuf::from);
+        let data = || std::env::var_os("XDG_DATA_HOME").map(|d| PathBuf::from(d).join("ai-tool-select"));
+        let home = || std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share/ai-tool-select"));
+        let root = own.or_else(data).or_else(home).filter(|p| p.is_absolute());
+        root.map(|root| Store { root }).ok_or("this program needs a HOME".into())
+    }
+
+    /// The plan with this hash. Off, missing, changed and broken all give nothing.
+    pub fn plan(&self, name: &str) -> Option<Plan> {
+        if !is_hash(name) || self.is_off() {
+            return None;
+        }
+        let bytes = std::fs::read(self.root.join("plans").join(name)).ok()?;
+        (hash(&bytes) == name).then(|| plan::parse(&bytes)).flatten()
+    }
+
+    pub fn current_plan(&self) -> Option<String> {
+        let name = std::fs::read_to_string(self.root.join("plan")).ok()?;
+        Some(name.trim_end().to_string()).filter(|n| is_hash(n))
+    }
+
+    pub fn is_off(&self) -> bool {
+        self.root.join("off").exists()
+    }
+
+    pub fn set_off(&self, off: bool) -> Result<()> {
+        let mark = self.root.join("off");
+        if off {
+            write_whole(&mark, b"")
+        } else if mark.exists() {
+            std::fs::remove_file(&mark).doing("cannot remove the mark")
+        } else {
+            Ok(())
+        }
+    }
+
+    /// Keeps the plan that a session started with. A session that is already known keeps its own.
+    pub fn pin(&self, session: &str) -> Option<String> {
+        let place = self.session(session)?;
+        if let Ok(kept) = std::fs::read_to_string(&place) {
+            return Some(kept);
+        }
+        let plan = self.current_plan().unwrap_or_default();
+        write_whole(&place, plan.as_bytes()).ok()?;
+        self.forget_old_sessions();
+        Some(plan)
+    }
+
+    /// The plan of a session. One that this program did not see start has none.
+    pub fn pinned(&self, session: &str) -> Option<String> {
+        std::fs::read_to_string(self.session(session)?).ok()
+    }
+
+    fn session(&self, name: &str) -> Option<PathBuf> {
+        let plain = |b: u8| b.is_ascii_alphanumeric() || b == b'-';
+        let usable = !name.is_empty() && name.len() < 100 && name.bytes().all(plain);
+        usable.then(|| self.root.join("sessions").join(name))
+    }
+
+    fn forget_old_sessions(&self) {
+        let month = std::time::Duration::from_secs(30 * 24 * 60 * 60);
+        for entry in std::fs::read_dir(self.root.join("sessions")).into_iter().flatten().flatten() {
+            let age = entry.metadata().and_then(|m| m.modified()).ok().and_then(|m| m.elapsed().ok());
+            if age.is_some_and(|a| a > month) {
+                let _ = std::fs::remove_file(entry.path());
+            }
+        }
+    }
+
+    /// The states so far with the reason for each, the newest last.
+    pub fn log(&self) -> Vec<(String, String)> {
+        let text = std::fs::read_to_string(self.root.join("log")).unwrap_or_default();
+        let entries = text.lines().filter_map(|l| l.split_once('\t'));
+        entries.map(|(name, why)| (name.to_string(), why.to_string())).collect()
+    }
+
+    pub fn state(&self) -> Result<State> {
+        let Some((name, _)) = self.log().pop() else { return Ok(State::default()) };
+        let bytes = self.kept("states", &name)?;
+        let mut state = State::default();
+        for line in String::from_utf8_lossy(&bytes).lines() {
+            match line.split('\t').collect::<Vec<_>>().as_slice() {
+                ["table", table] => state.table = Some((*table).to_string()),
+                ["switch", id, on @ ("on" | "off")] => {
+                    state.by_hand.insert((*id).to_string(), *on == "on");
+                }
+                _ => return Err("the kept state is broken".into()),
+            }
+        }
+        Ok(state)
+    }
+
+    fn kept(&self, folder: &str, name: &str) -> Result<Vec<u8>> {
+        let bytes = std::fs::read(self.root.join(folder).join(name)).doing(format!("{folder}/{name} is missing"))?;
+        if hash(&bytes) == name { Ok(bytes) } else { Err(format!("{folder}/{name} was changed")) }
+    }
+
+    fn keep(&self, folder: &str, bytes: &[u8]) -> Result<String> {
+        let name = hash(bytes);
+        write_whole(&self.root.join(folder).join(&name), bytes)?;
+        Ok(name)
+    }
+
+    pub fn table(&self, state: &State) -> Result<Option<Table>> {
+        let Some(name) = &state.table else { return Ok(None) };
+        let bytes = self.kept("tables", name)?;
+        Table::parse(&String::from_utf8_lossy(&bytes)).map(Some)
+    }
+
+    pub fn keep_table(&self, table: &Table) -> Result<String> {
+        self.keep("tables", table.print()?.as_bytes())
+    }
+
+    /// Makes a state count from the next session on.
+    pub fn enter(&self, state: &State, why: &str) -> Result<()> {
+        let mut text = String::new();
+        if let Some(table) = &state.table {
+            let _ = writeln!(text, "table\t{table}");
+        }
+        for (id, on) in &state.by_hand {
+            let _ = writeln!(text, "switch\t{id}\t{}", if *on { "on" } else { "off" });
+        }
+        let name = self.keep("states", text.as_bytes())?;
+        let mut log = self.log();
+        log.push((name, why.replace(['\t', '\n'], " ")));
+        self.write_log(&log)?;
+        self.refresh()
+    }
+
+    fn write_log(&self, log: &[(String, String)]) -> Result<()> {
+        let text: String = log.iter().map(|(name, why)| format!("{name}\t{why}\n")).collect();
+        write_whole(&self.root.join("log"), text.as_bytes())
+    }
+
+    /// Goes back to the state before the last change and says what was undone.
+    pub fn back(&self) -> Result<String> {
+        let mut log = self.log();
+        let Some((_, undone)) = log.pop() else { return Err("there is nothing to go back to".into()) };
+        self.write_log(&log)?;
+        self.refresh()?;
+        Ok(undone)
+    }
+
+    /// Every installed unit, or the reason why it cannot be used.
+    pub fn units(&self) -> Vec<(String, Result<Unit>)> {
+        let folders = std::fs::read_dir(self.root.join("units")).into_iter().flatten().flatten();
+        let mut all: Vec<_> = folders
+            .map(|e| (e.file_name().to_string_lossy().into_owned(), e.path()))
+            .filter(|(name, _)| !name.starts_with('.'))
+            .map(|(name, path)| (name, unit::installed(&path)))
+            .collect();
+        all.sort_by(|a, b| a.0.cmp(&b.0));
+        all
+    }
+
+    /// Installs a unit. An older version of the same unit goes away only when the new one is complete.
+    pub fn add(&self, manifest: &Path, from: Option<&Path>) -> Result<Unit> {
+        let unit = Unit::read(manifest)?;
+        let units = self.root.join("units");
+        let draft = units.join(format!(".draft-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&draft);
+        let build = || {
+            unit.fetch(from, &draft.join("files"))?;
+            unit::seal(manifest, &unit, &draft)?;
+            for (name, _) in self.units() {
+                if name.split('@').next() == Some(&unit.unit) {
+                    std::fs::remove_dir_all(units.join(&name)).doing("cannot remove the older version")?;
+                }
+            }
+            std::fs::rename(&draft, units.join(unit.folder())).doing("cannot place the unit")
+        };
+        build().inspect_err(|_| drop(std::fs::remove_dir_all(&draft)))?;
+        self.refresh()?;
+        Ok(unit)
+    }
+
+    pub fn remove(&self, name: &str) -> Result<()> {
+        let found = self.units().into_iter().find(|(folder, _)| folder.split('@').next() == Some(name));
+        let (folder, _) = found.ok_or(format!("{name} is not installed"))?;
+        std::fs::remove_dir_all(self.root.join("units").join(folder)).doing("cannot remove the unit")?;
+        self.refresh()
+    }
+
+    /// What is on, what is off, and why, for a state that may not count yet.
+    pub fn status(&self, state: &State) -> Result<Vec<Status>> {
+        let table = self.table(state)?;
+        self.status_with(table.as_ref(), &state.by_hand)
+    }
+
+    pub fn status_with(&self, table: Option<&Table>, by_hand: &BTreeMap<String, bool>) -> Result<Vec<Status>> {
+        let mut all = Vec::new();
+        for (name, unit) in self.units() {
+            let unit = match unit {
+                Ok(unit) => unit,
+                Err(why) => {
+                    all.push(Status { id: name, what: String::new(), on: false, why, function: None });
+                    continue;
+                }
+            };
+            let folder = self.root.join("units").join(&name).join("files");
+            let needed = unit.needed();
+            for entry in &unit.functions {
+                let id = unit.id(entry);
+                let function = needed.clone().and_then(|n| unit.function(entry, &folder, &n));
+                let (mut on, mut why) = choose(&unit, entry, table, by_hand.get(&id).copied());
+                if let (true, Err(problem)) = (on, &function) {
+                    (on, why) = (false, format!("cannot run: {problem}"));
+                }
+                all.push(Status { id, what: entry.what.clone(), on, why, function: function.ok() });
+            }
+        }
+        settle_conflicts(&mut all);
+        Ok(all)
+    }
+
+    /// Makes the plan again from the state and the installed units.
+    pub fn refresh(&self) -> Result<()> {
+        let state = self.state()?;
+        let version = self.table(&state)?.map_or("none".to_string(), |t| t.version);
+        let on: Vec<Function> = self.status(&state)?.into_iter().filter(|s| s.on).filter_map(|s| s.function).collect();
+        let text = print(&version, &on);
+        if plan::parse(&text).is_none_or(|p| p.functions != on) {
+            return Err("the plan that was made cannot be read back, so the old one stays".into());
+        }
+        let name = self.keep("plans", &text)?;
+        write_whole(&self.root.join("plan"), name.as_bytes())
+    }
+}
+
+fn choose(unit: &Unit, entry: &Entry, table: Option<&Table>, by_hand: Option<bool>) -> (bool, String) {
+    let id = unit.id(entry);
+    let (on, why) = match table.map(|t| (t, t.switch(&id))) {
+        None => (false, "there is no table yet".to_string()),
+        Some((table, None)) => (false, format!("table {} does not know it", table.version)),
+        Some((_, Some(s))) if s.source != unit.source.hash || s.unit_version != unit.version => {
+            (false, format!("the table is about {} {}, and {} is installed", unit.unit, s.unit_version, unit.version))
+        }
+        Some((_, Some(s))) => (s.on, s.why.clone()),
+    };
+    match by_hand {
+        Some(wish) if wish != on => {
+            (wish, format!("switched {} by you; the table says: {why}", if wish { "on" } else { "off" }))
+        }
+        _ => (on, why),
+    }
+}
+
+/// Two functions that could answer the same command disturb each other, so neither of them is used.
+fn settle_conflicts(all: &mut [Status]) {
+    let on: Vec<usize> = (0..all.len()).filter(|i| all[*i].on).collect();
+    for (place, a) in on.iter().enumerate() {
+        for b in &on[place + 1..] {
+            let (Some(first), Some(second)) = (&all[*a].function, &all[*b].function) else { continue };
+            if !overlap(first, second) {
+                continue;
+            }
+            let (one, two) = (all[*a].id.clone(), all[*b].id.clone());
+            for (place, other) in [(*a, two), (*b, one)] {
+                all[place].on = false;
+                all[place].why = format!("{other} is on for the same situation too, and two tools never share one");
+            }
+        }
+    }
+}
+
+fn overlap(a: &Function, b: &Function) -> bool {
+    if a.way == Way::Session || b.way == Way::Session {
+        return a.way == b.way;
+    }
+    let shared = a.command.len().min(b.command.len());
+    let ends = |x: &Vec<u8>, y: &Vec<u8>| x.ends_with(y) || y.ends_with(x);
+    let same_files =
+        a.endings.is_empty() || b.endings.is_empty() || a.endings.iter().any(|x| b.endings.iter().any(|y| ends(x, y)));
+    a.command[..shared] == b.command[..shared] && same_files
+}
+
+/// Writes a plan in the form that `plan::parse` reads.
+pub fn print(table: &str, functions: &[Function]) -> Vec<u8> {
+    let mut text = Vec::new();
+    let mut line = |name: &str, fields: &[&[u8]]| {
+        text.extend(name.bytes());
+        for field in fields {
+            text.push(b'\t');
+            text.extend(*field);
+        }
+        text.push(b'\n');
+    };
+    line(FIRST_LINE, &[]);
+    line("table", &[if is_field(table) { table.as_bytes() } else { b"unknown" }]);
+    for f in functions {
+        let way: &[u8] = match f.way {
+            Way::Instead => b"instead",
+            Way::Filter => b"filter",
+            Way::Session => b"session",
+        };
+        line("function", &[&f.id, way, f.wait_ms.to_string().as_bytes()]);
+        for (name, words) in [("command", &f.command), ("flags", &f.flags), ("endings", &f.endings), ("call", &f.call)]
+        {
+            if !words.is_empty() {
+                line(name, &words.iter().map(Vec::as_slice).collect::<Vec<_>>());
+            }
+        }
+        if let Some((kind, least, most)) = f.output {
+            let kind: &[u8] = match kind {
+                plan::Kind::Json => b"json",
+                plan::Kind::Html => b"html",
+                plan::Kind::Text => b"text",
+            };
+            line("output", &[kind, least.to_string().as_bytes(), most.to_string().as_bytes()]);
+        }
+        if !f.exits.is_empty() {
+            line("exits", &[f.exits.iter().map(u8::to_string).collect::<Vec<_>>().join("\t").as_bytes()]);
+        }
+        for s in &f.stamps {
+            let numbers = [s.size, s.modified, s.changed, s.inode].map(|n| n.to_string()).join("\t");
+            line("file", &[&s.path, numbers.as_bytes()]);
+        }
+        for (key, value) in &f.env {
+            line("env", &[key, value]);
+        }
+    }
+    line("end", &[functions.len().to_string().as_bytes()]);
+    text
+}
