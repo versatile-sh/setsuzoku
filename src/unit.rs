@@ -165,6 +165,21 @@ impl Unit {
         format!("{}.{}", self.unit, entry.name)
     }
 
+    /// The call of a function as a person would type it, with the words of a way without a tool taken from the benchmark.
+    pub fn shown(&self, entry: &Entry) -> String {
+        if let Some(plain) = entry.measured.as_ref().map(|m| &m.plain).filter(|p| !p.is_empty()) {
+            return plain.clone();
+        }
+        let command = entry.command.join(" ");
+        let words = entry.call.iter().map(|word| match word.as_str() {
+            "{command}" => command.clone(),
+            "{rest}" => String::new(),
+            "{file}" => "FILE".into(),
+            other => other.rsplit('/').next().unwrap_or(other).into(),
+        });
+        words.filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" ")
+    }
+
     pub fn folder(&self) -> String {
         format!("{}@{}", self.unit, self.version)
     }
@@ -303,6 +318,12 @@ impl Unit {
 }
 
 impl Entry {
+    /// The command that a function takes over, for people.
+    pub fn taken(&self) -> String {
+        let ending = self.endings.first().map(|e| format!(" FILE{e}"));
+        self.command.join(" ") + &ending.unwrap_or_default()
+    }
+
     fn way(&self) -> Result<Way> {
         match self.way.as_str() {
             "instead" => Ok(Way::Instead),

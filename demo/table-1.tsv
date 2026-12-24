@@ -2,6 +2,7 @@ ai-tool-select-table	1
 version	invented-1
 kind	invented
 from	nothing; these results are invented for the demonstration
-switch	count-lines.files	1.0	ce2a17df447b847e10040955481dc3189208946d9be60025e6f6cb1505f63eca	off	invented-test	9	invented: no saving is proven
-switch	first-lines.text	1.0	77389404759cc80b29c9ff34476f3c7bf15961f7c688f63b495829f5bcc60bab	on	invented-test	9	invented: 40% less to read with quality held
+whole	-
+switch	count-lines.files	1.0	ce2a17df447b847e10040955481dc3189208946d9be60025e6f6cb1505f63eca	off	invented-test	9	unsaid	invented: no saving is proven
+switch	first-lines.text	1.0	77389404759cc80b29c9ff34476f3c7bf15961f7c688f63b495829f5bcc60bab	on	invented-test	9	unsaid	invented: 40% less to read with quality held
 end	2

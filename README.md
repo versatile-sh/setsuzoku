@@ -1,27 +1,43 @@
 # ai-tool-select
 
-*Working name.* One wrapper around the tools that promise to save tokens for AI coding agents. For each command it asks a table: is a tool **proven** to help here? If yes, it calls that tool, unchanged. If not, your command runs as if nothing were installed.
+*Working name.* One wrapper around the tools that promise to save tokens for AI coding agents. For each command it asks a table: is a tool **proven** to help here? If yes, it calls that tool, unchanged. If not, your command runs as if nothing were installed. "Proven" means that whole jobs with an AI got cheaper and stayed as good, not only that one text got shorter.
 
-## What it takes over today
+## Which commands have a winner today
 
-**None of 29 by itself.** The wrapper knows 23 calls of nine tools, and 6 shorter ways without any tool. The table is made from the results of [ai-tool-bench](https://github.com/versatile-sh/ai-tool-bench), and none of the calls has passed every question there. So every command passes through untouched. Two ways to read a web page [wait for your yes](#ways-that-wait-for-your-yes).
+| Command | Runs in its place | Shorter by | If that program is missing |
+| --- | --- | ---: | --- |
+| `wc -l` | `rtk wc -l` | **68.3%** | `wc -l < file`, 65.9% |
+| `find` | `find -printf %P` | **53.2%** | nothing changes |
+| `grep -rn` | `git grep -n --heading` | **34.7%** | nothing changes |
+| `git status` | `git status -sb` | **29.7%** | nothing changes |
+| `git show` | `git show -U0 --format` | **22.4%** | nothing changes |
+| `cat FILE.json` | `jq -c . FILE` | **19.3%** | nothing changes |
+| `git log` | `git log --format` | **17.6%** | nothing changes |
+| `ls -R` | `ls -R in the folder` | **9.0%** | nothing changes |
 
-| Calls | Where they stand |
+- **All of them wait, and all are off.** Each is proven shorter on its command and loses nothing. Nobody has proven yet that a whole job with Claude gets cheaper or stays as good. All such ways together take at most 2.0% off a usual job.
+- **You want them now?** One line turns them on, and `ai-tool-select back` takes it back:
+
+```sh
+ai-tool-select policy commands
+```
+
+**Who gains from this:** people, and agents that write the plain commands. Claude Code mostly does not. In [845 recorded sessions](https://github.com/versatile-sh/ai-tool-bench/blob/main/docs/FUNCTIONS.md#how-often-a-wrapper-would-act) it wrote a short form of `git status` by itself, 198 of 198 times. It also joins commands in one line, and there the wrapper does not touch anything. It would have acted in one of the 845 sessions.
+
+## What stays untouched, and why
+
+| What stays untouched | Why |
 | --- | --- |
-| **2 are close:** `jq -c` for a JSON file, `rtk wc -l` | shorter, and no fact is lost. No whole job with Claude has used them yet |
-| **4 ways without a tool are close, too:** `git status -sb`, `git show -U0`, `git log --format`, `wc -l < file` | the same. They need no download |
-| 1 way without a tool could be luck | `git diff -U0` |
-| **2 made whole jobs cheaper and leave something out** | a web page through html-to-markdown, or without its tags |
-| 8 lose information | rtk for `find`, `ls`, `git log`, `git diff` and `git show`, the outline of ast-grep, both forms of esbuild |
-| 2 only do what a plain way does as well | rtk for `git status` prints the same as `git status -sb`; toon is not proven to beat `jq -c` |
-| 5 save nothing that is proven | rtk for `grep`, `cat` and `diff`, both forms of difftastic |
-| 5 have no test yet | rtk for `git branch -a`, the three texts of caveman, ponytail |
+| `ast-grep.outline`, `esbuild.js-minify`, `esbuild.js-whitespace`, `rtk.find`, `rtk.git-diff`, `rtk.git-log`, `rtk.git-show`, `rtk.ls` | it loses information |
+| `difftastic.git-diff`, `difftastic.git-diff-inline`, `rtk.diff`, `rtk.grep`, `rtk.read` | it saves nothing that is proven |
+| `rtk.git-status`, `toon.json` | a plain way does as well |
+| `git-short.diff` | its win could be luck |
+| `html-text.page`, `html-to-markdown.page` | it leaves something out, and whole jobs were still cheaper and as good: it waits for your yes |
+| `caveman.caveman`, `caveman.megacave`, `caveman.ultracave`, `ponytail.rules`, `rtk.git-branch` | no test has measured it |
 
-You can switch one on yourself, for example `ai-tool-select switch jq.json-compact on`. The list then says that it was you.
+**Every other call stays as it is, too.** The wrapper becomes your command, with the same output, errors and exit code. Two ways to read a web page [wait for your yes](#ways-that-wait-for-your-yes).
 
-**One sentence is measured, too, and it is off.** The benchmark also asks whether a sentence in your own instructions makes whole jobs cheaper. Only a first part of that test is recorded, and it does not show yet that the work stays as good.
-
-**What happens to every other call:** nothing. The wrapper becomes your command, with the same output, errors and exit code.
+The names are those of `ai-tool-select list`. Both tables are made by the program from the results of [ai-tool-bench](https://github.com/versatile-sh/ai-tool-bench), and a test compares them with this page.
 
 ## Try it
 
@@ -45,7 +61,15 @@ ai-tool-select explain -- cat data.json          # what would happen with this c
 
 `list` shows every function, on or off, with the reason from the benchmark.
 
-You have the last word. `switch FUNCTION on|off|auto` overrules the table, `back` undoes the last change, and `off` stops everything at once.
+You have the last word:
+
+| Command | What it does |
+| --- | --- |
+| `ai-tool-select policy commands` | turns on every way that is proven shorter on its command and loses nothing. Of two ways for one command, the shorter one runs if its program is there |
+| `ai-tool-select policy proven` | the normal state: only a way that won in whole jobs is on |
+| `ai-tool-select switch FUNCTION on\|off\|auto` | overrules the table for one function |
+| `ai-tool-select back` | undoes the last change |
+| `ai-tool-select off` | stops everything at once |
 
 ### Ways that wait for your yes
 
@@ -76,7 +100,7 @@ ai-tool-select update PATH/ai-tool-bench/results --look   # what would change, a
 ai-tool-select update PATH/ai-tool-bench/results          # use it from the next session on
 ```
 
-The table is made again from `best.json`, the file in which the benchmark says what is best for what. A tool that won goes on. A tool that lost its proof goes off. Nobody writes a table by hand.
+The table is made again from `best.json`, the file in which the benchmark says what is best for what. A tool that won in whole jobs goes on. A tool that lost its proof goes off. Nobody writes a table by hand.
 
 ### Claude Code
 
@@ -102,6 +126,8 @@ Write one file in `units/`. It says where the tool comes from, its SHA-256, its 
 ```sh
 ai-tool-select table make PATH/ai-tool-bench/results --units units > tables/2026-12-24.tsv
 ```
+
+The two tables at the top of this page come from there, too: `ai-tool-select table page tables/2026-12-24.tsv`.
 
 ## Check it yourself
 

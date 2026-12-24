@@ -772,25 +772,298 @@ fn a_file_that_is_wrong_changes_nothing() {
     assert_eq!(answers(&home, &["show"]), "original\n");
 }
 
+fn unit_of(name: &str) -> std::path::PathBuf {
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("units").join(name)
+}
+
+fn winning(side: &str, hash: &str, plain: &str, change: f64) -> Value {
+    let mut one = json!({"test": "first", "side": side, "function": "f", "tool_hash": hash, "examples": 13, "state": "off",
+        "reason": "candidate", "change_pct": change, "why": "Missing: whole jobs."});
+    if !plain.is_empty() {
+        one["plain"] = plain.into();
+        one["tool_hash"] = "".into();
+    }
+    one
+}
+
+/// A tool, another tool and a way without a download, all for the command `show`.
+fn three_ways() -> (Home, [String; 2]) {
+    let (home, hashes) = two_ways();
+    home.command("helper", "[ \"$1\" = --version ] && echo v1 || echo plain");
+    let unit = "unit = \"own\"\nversion = \"1\"\nlicence = \"none\"\nhome = \"https://example.invalid\"\n\
+        needs = [{ program = \"helper\", starts = \"v1\" }]\n[[function]]\nname = \"f\"\nwhat = \"a plain way\"\nway = \"instead\"\n\
+        command = [\"show\"]\nonly_reads = true\nexits = [0]\ncall = [\"{helper}\"]\n\
+        measured = { test = \"first\", side = \"own\", plain = \"show it\" }\n";
+    let place = home.write("units/own.toml", unit);
+    home.say(&["unit", "add", text(&place)]);
+    (home, hashes)
+}
+
+#[test]
+fn a_win_on_a_command_waits_until_a_person_asks_for_it() {
+    let (home, [alpha, beta]) = three_ways();
+    let all = json!([winning("alpha", &alpha, "", -40.0), losing("beta", &beta, LINKS, -43.4)]);
+    let news = release(&home, "one", all);
+    assert!(news.contains("ask beta.f") && !news.contains("alpha.f"), "{news}");
+    assert_eq!(answers(&home, &["show"]), "original\n", "the normal state asks for whole jobs");
+    let list = home.say(&["list"]);
+    for words in [
+        "Policy proven: only a way that won in whole jobs is on.",
+        "1 of the others win on their command and wait for that proof. `ai-tool-select policy commands`",
+        "off alpha.f",
+        "It wins on this command: 40.0% shorter in 13 independent examples, and nothing is lost. Nobody has proven an effect on a whole job.\n",
+    ] {
+        assert!(list.contains(words), "{words} is not in {list}");
+    }
+
+    start(&home, "before");
+    let news = home.say(&["policy", "commands"]);
+    assert!(news.contains("The policy is commands now.\non  alpha.f\n") && news.contains("next session"), "{news}");
+    assert!(!news.contains("beta.f"), "a named loss still needs its own yes: {news}");
+    assert_eq!(answers(&home, &["show"]), "alpha\n");
+    start(&home, "after");
+    assert_eq!(["before", "after"].map(|s| reads(&home, s, "show")), ["original", "alpha"]);
+    assert!(home.say(&["list"]).contains("Policy commands: "));
+    assert!(home.say(&["policy", "commands"]).contains("Nothing changed."));
+
+    home.say(&["switch", "alpha.f", "off"]);
+    assert_eq!(answers(&home, &["show"]), "original\n", "the person has the last word");
+    home.say(&["back"]);
+    assert_eq!(answers(&home, &["show"]), "alpha\n");
+    home.say(&["back"]);
+    assert_eq!(answers(&home, &["show"]), "original\n", "back undoes the policy");
+    home.say(&["policy", "commands"]);
+    assert!(home.say(&["policy", "proven"]).contains("off alpha.f\n"));
+    assert_eq!(answers(&home, &["show"]), "original\n");
+    assert!(home.refused(&["policy", "all"]).contains("this is not known"));
+}
+
+#[test]
+fn the_policy_for_commands_turns_on_nothing_but_a_proven_win() {
+    let (home, [alpha, beta]) = three_ways();
+    home.say(&["policy", "commands"]);
+    for reason in ["luck", "no-quality", "no-saving", "simpler-way", "loses-in-whole-jobs", "first-part", "unsaid"] {
+        let mut one = winning("alpha", &alpha, "", -40.0);
+        one["reason"] = reason.into();
+        release(&home, reason, json!([one]));
+        assert_eq!(answers(&home, &["show"]), "original\n", "{reason}");
+    }
+    let mut some_kinds = winning("alpha", &alpha, "", -40.0);
+    some_kinds["kinds"] = json!([{"name": "paths", "state": "on"}, {"name": "callers", "state": "off"}]);
+    release(&home, "kinds", json!([some_kinds]));
+    assert_eq!(answers(&home, &["show"]), "original\n", "a win for some kinds of question");
+    release(&home, "hash", json!([winning("alpha", &beta, "", -40.0)]));
+    assert_eq!(answers(&home, &["show"]), "original\n", "a win of another version");
+    release(&home, "right", json!([winning("alpha", &alpha, "", -40.0)]));
+    assert_eq!(answers(&home, &["show"]), "alpha\n");
+}
+
+#[test]
+fn a_command_keeps_the_shorter_of_its_ways() {
+    let (home, [alpha, beta]) = three_ways();
+    home.say(&["policy", "commands"]);
+    let ways = |a: f64, b: f64, own: f64| {
+        json!([winning("alpha", &alpha, "", a), winning("beta", &beta, "", b), winning("own", "", "show it", own)])
+    };
+    for (version, all, wins) in [
+        ("one", ways(-40.0, -30.0, -20.0), "alpha\n"),
+        ("two", ways(-9.0, -30.0, -20.0), "beta\n"),
+        ("three", ways(-9.0, -30.0, -30.5), "plain\n"),
+        ("four", ways(-9.0, -30.0, -30.0), "plain\n"),
+    ] {
+        release(&home, version, all);
+        assert_eq!(answers(&home, &["show"]), wins, "{version}: the same saving needs no download");
+    }
+    release(&home, "five", ways(-68.3, -10.0, -65.9));
+    let list = home.say(&["list"]);
+    assert!(
+        list.contains("alpha.f is shorter for this command, so it is used. It wins on this command: 65.9% shorter"),
+        "{list}"
+    );
+    home.say(&["unit", "remove", "alpha"]);
+    assert_eq!(answers(&home, &["show"]), "plain\n", "without the program the plain way runs");
+    std::fs::remove_file(home.path("bin/helper")).unwrap();
+    home.say(&["renew"]);
+    assert_eq!(answers(&home, &["show"]), "beta\n");
+}
+
+#[test]
+fn a_way_with_a_better_reason_goes_before_a_win_on_the_command() {
+    let (home, [alpha, beta]) = three_ways();
+    home.say(&["policy", "commands"]);
+    let mut proven = winning("alpha", &alpha, "", -5.0);
+    (proven["state"], proven["reason"]) = ("on".into(), "proven".into());
+    release(&home, "one", json!([proven, winning("own", "", "show it", -60.0)]));
+    assert_eq!(answers(&home, &["show"]), "alpha\n", "whole jobs count more than one command");
+    assert!(home.say(&["list"]).contains("alpha.f is on for this command, so it is used."));
+    release(&home, "two", json!([losing("beta", &beta, LINKS, -43.4), winning("own", "", "show it", -60.0)]));
+    assert_eq!(answers(&home, &["show"]), "plain\n");
+    home.say(&["accept", &format!("beta.f: {LINKS}")]);
+    assert_eq!(answers(&home, &["show"]), "beta\n", "a yes of the person counts more");
+    home.say(&["accept", "--not", "beta.f"]);
+    home.say(&["switch", "alpha.f", "on"]);
+    assert_eq!(answers(&home, &["show"]), "alpha\n", "so does a switch");
+}
+
+#[test]
+fn the_reason_names_the_most_that_a_whole_job_can_save() {
+    let (home, [alpha, _]) = three_ways();
+    let jobs = |most: &str| {
+        home.write(
+            "docs/whole-jobs.json",
+            format!("[{{\"test\": \"a\", \"most_pct\": 9}}, {{\"usual\": true, \"most_pct\": {most}}}]"),
+        );
+        let file = json!({"schema": "ai-tool-bench-best/1", "version": most, "kind": "invented", "from": "a test",
+            "choices": [winning("alpha", &alpha, "", -40.0)]});
+        home.write("results/best.json", file.to_string());
+    };
+    let results = home.path("results");
+    jobs("2");
+    home.say(&["update", text(&results), "--invented"]);
+    assert!(home.say(&["list"]).contains("All such ways together take at most 2.0% off a usual one."));
+    jobs("3.45");
+    home.say(&["update", text(&results.join("best.json")), "--invented"]);
+    assert!(home.say(&["list"]).contains("at most 3.5% off a usual one."));
+    jobs("\"many\"");
+    assert!(home.refused(&["update", text(&results), "--invented"]).contains("whole-jobs.json"));
+}
+
+#[test]
+fn a_win_that_is_none_is_refused() {
+    let (home, [alpha, _]) = three_ways();
+    for (name, value) in
+        [("change_pct", Value::Null), ("change_pct", json!(0.0)), ("change_pct", json!(3.0)), ("state", json!("on"))]
+    {
+        let mut one = winning("alpha", &alpha, "", -40.0);
+        one[name] = value;
+        let file = json!({"schema": "ai-tool-bench-best/1", "version": "x", "kind": "invented", "from": "a test", "choices": [one]});
+        let place = home.write("best.json", file.to_string());
+        assert!(home.refused(&["update", text(&place), "--invented"]).contains("wins nothing"), "{name}");
+    }
+    let good = std::fs::read_to_string(unit_of("../tables/2026-12-24.tsv")).unwrap();
+    let win = good.lines().find(|l| l.starts_with("win\tgit-short.status")).unwrap();
+    for bad in [
+        good.replace(win, &win.replace("\t-29.7", "\tmuch")),
+        good.replace(win, &win.replace("\t-29.7", "\t29.7")),
+        good.replace(win, &win.replace("git-short.status", "git-short.show")),
+        good.replace("\nwhole\t2.0\n", "\nwhole\tlittle\n"),
+        good.replace("\nwhole\t2.0\n", "\n"),
+    ] {
+        assert_ne!(bad, good);
+        let place = home.write("bad.tsv", bad);
+        assert!(home.refused(&["table", "use", text(&place)]).contains("this table is broken"));
+    }
+}
+
+#[test]
+fn the_ways_for_a_folder_lose_nothing_or_step_aside() {
+    let home = Home::new();
+    let shown = |words: &[&str]| assert!(home.start("git").args(words).output().unwrap().status.success(), "{words:?}");
+    for (name, words) in
+        [("src/one.txt", "word a\nnone\nword b\n"), ("src/deep/two.txt", "a word\n"), ("known.txt", "word\n")]
+    {
+        home.write(&format!("work/repo/{name}"), words.repeat(8));
+    }
+    shown(&["init", "-q", "repo"]);
+    shown(&["-C", "repo", "add", "."]);
+    home.write("work/repo/.gitignore", "ignored\n");
+    home.write("work/repo/src/ignored/three.txt", "word in a file that git leaves out\n".repeat(5));
+    home.write("work/repo/src/new.txt", "word in a new file\n".repeat(5));
+    for unit in ["grep-short", "find-short", "ls-short"] {
+        home.say(&["unit", "add", text(&unit_of(&format!("{unit}.toml")))]);
+    }
+    for id in ["grep-short.tree", "find-short.names", "ls-short.tree"] {
+        home.say(&["switch", id, "on"]);
+    }
+    let sh = |script: &str| home.direct(&["sh", "-c", script]);
+    let folder = "cd repo/src && git grep --untracked --no-exclude-standard -n --heading word";
+    common::same(&home.run(&["grep", "-rn", "word", "repo/src"]), &sh(folder), "grep");
+    let found = String::from_utf8(home.run(&["grep", "-rn", "word", "repo/src"]).stdout).unwrap();
+    for name in ["one.txt\n1:word a\n3:word b\n", "deep/two.txt\n", "ignored/three.txt\n", "new.txt\n"] {
+        assert!(found.contains(name), "{name} is not in {found}");
+    }
+    common::same(
+        &home.run(&["find", "repo/src", "-name", "*.txt", "-type", "f"]),
+        &sh("find repo/src -name '*.txt' -type f -printf '%P\\n'"),
+        "find",
+    );
+    common::same(&home.run(&["ls", "-R", "repo/src"]), &sh("cd repo/src && ls -R"), "ls");
+    home.write("work/repo/src/inner/four.txt", "word in a repository inside\n");
+    shown(&["init", "-q", "repo/src/inner"]);
+    for command in [
+        &["grep", "-rn", "word", "repo/src"][..],
+        &["grep", "-rn", "word", "repo/src/one.txt"],
+        &["grep", "-rn", "word", "repo/src/deep", "repo/known.txt"],
+        &["grep", "-rn", "word", "/nowhere"],
+        &["grep", "-rn", "missing", "repo/src/deep"],
+        &["grep", "-rni", "word", "repo/src/deep"],
+        &["grep", "-n", "word", "repo/src/one.txt", "repo/known.txt"],
+        &["find", "repo/src", "repo/src/deep", "-name", "*.txt"],
+        &["find", "-name", "*.txt"],
+        &["find", "repo/src", "-name", "one.txt", ",", "-name", "two.txt"],
+        &["find", "repo/src", "-name", "one.txt", "-o", "-name", "two.txt"],
+        &["find", "repo/missing", "-name", "one.txt"],
+        &["find", "repo/src", "-delete", "-name", "nothing"],
+        &["ls", "-R", "repo/src/one.txt"],
+        &["ls", "-R", "repo/src", "repo/src/deep"],
+        &["ls", "repo/src"],
+        &["ls", "-R"],
+    ] {
+        if command.contains(&"-delete") {
+            assert!(home.say(&[&["explain", "--"], command].concat()).contains("Passes through unchanged."));
+            continue;
+        }
+        common::same(&home.run(command), &home.direct(command), &format!("{command:?}"));
+    }
+}
+
 #[test]
 fn rtk_says_nothing_beside_its_answer() {
-    let unit =
-        std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("units/rtk.toml")).unwrap();
+    let unit = std::fs::read_to_string(unit_of("rtk.toml")).unwrap();
     let calls = unit.matches("call = [\"{unit}/rtk\"").count();
     assert!(calls > 5);
     assert_eq!(unit.matches("RTK_SUPPRESS_HOOK_WARNING = \"1\"").count(), calls, "its warning would hide every answer");
 }
 
 #[test]
-fn the_table_of_today_switches_nothing_on() {
+fn the_table_of_today_waits_for_whole_jobs() {
     let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     let table = std::fs::read_to_string(folder.join("tables/2026-12-24.tsv")).unwrap();
     assert!(table.contains("\nkind\tmeasured\n"));
-    let switches: Vec<Vec<&str>> =
-        table.lines().filter(|l| l.starts_with("switch")).map(|l| l.split('\t').collect()).collect();
+    let of = |kind: &str| -> Vec<Vec<&str>> {
+        table.lines().map(|l| l.split('\t').collect::<Vec<_>>()).filter(|l| l[0] == kind).collect()
+    };
+    let switches = of("switch");
     assert!(switches.len() > 20 && switches.iter().all(|s| s[4] == "off"));
+    let won: Vec<&str> = of("win").iter().map(|w| w[1]).collect();
+    let want = [
+        "find-short.names",
+        "git-short.log",
+        "git-short.show",
+        "git-short.status",
+        "grep-short.tree",
+        "jq.json-compact",
+        "ls-short.tree",
+        "rtk.wc",
+        "wc-short.lines",
+    ];
+    assert_eq!(won, want);
     let described =
         std::fs::read_dir(folder.join("units")).unwrap().flatten().map(|f| std::fs::read_to_string(f.path()).unwrap());
     assert_eq!(described.map(|t| t.matches("[[function]]").count()).sum::<usize>(), switches.len());
     assert!(Command::new(PROGRAM).arg("--version").output().unwrap().status.success());
+}
+
+#[test]
+fn the_tables_of_the_readme_come_from_the_table_of_choices() {
+    let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let home = Home::new();
+    let page = home.say(&["table", "page", text(&folder.join("tables/2026-12-24.tsv"))]);
+    let readme = std::fs::read_to_string(folder.join("README.md")).unwrap();
+    let table = std::fs::read_to_string(folder.join("tables/2026-12-24.tsv")).unwrap();
+    let most = table.lines().find_map(|l| l.strip_prefix("whole\t")).unwrap();
+    assert!(readme.contains(&format!("take at most {most}% off a usual job")));
+    for part in page.trim_end().split("\n\n") {
+        assert!(readme.contains(part), "the README has to hold this table:\n{part}");
+    }
 }

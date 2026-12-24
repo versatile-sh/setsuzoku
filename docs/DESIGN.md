@@ -7,7 +7,7 @@ State: 24 December 2026. The name `ai-tool-select` is a working name.
 - The program is a wrapper. It looks at one command, asks a local table whether a tool is proven for it, and then calls that tool unchanged. In every other case nothing changes.
 - The table is made by a program from one file of the benchmark, `best.json`. The rule for on and off is in the benchmark and nowhere else.
 - A tool is a text file plus the unchanged original program. The table is a text file that only says on or off. Neither needs a new build.
-- **Today the table switches on none of 29 functions.** 23 belong to tools and 6 are shorter ways without a tool. [Two ways to read a web page](#won-with-a-named-loss) made whole jobs cheaper and leave something out, so they wait for a yes. Of the other tools, two are close, `jq -c` and `rtk wc -l`: they pass every question about their output, and no whole job with Claude has used them yet.
+- **Today the table switches on none of 32 functions.** 23 belong to tools and 9 are shorter ways without a tool. For eight commands there is a winner on the command alone. Nobody has proven that whole jobs gain from it, so they are off until a person writes [`policy commands`](#two-policies). [Two ways to read a web page](#won-with-a-named-loss) made whole jobs cheaper and leave something out, so they wait for a yes.
 - "Best in every case" is a claim that nobody can promise in advance. Our own checks show ways in which it fails. This page says what has to be measured before we may say it.
 
 ## Parts
@@ -127,23 +127,26 @@ This program adds only what the benchmark cannot know:
 
 - The hash of the installed tool must be the hash that was measured.
 - A function counts only if its description names the test and the side.
-- Two functions that fit one command are as good as none.
+- One command has one way. [Two policies](#two-policies) says which one.
 
-The table of 24 December 2026, made by `table make` from the results of that day:
-
-| Reason | Functions | Which |
-| --- | ---: | --- |
-| on | 0 | |
-| shorter, nothing lost, but no whole job with Claude | 2 | `jq.json-compact`, `rtk.wc` |
-| the same, for a way without a tool | 4 | `git-short.status`, `git-short.show`, `git-short.log`, `wc-short.lines` |
-| could be luck, with all questions corrected together | 1 | `git-short.diff` |
-| won with a named loss, waits for a yes | 2 | `html-text.page`, `html-to-markdown.page` |
-| something is lost | 8 | `rtk.find`, `rtk.ls`, `rtk.git-log`, `rtk.git-diff`, `rtk.git-show`, `ast-grep.outline`, `esbuild.js-minify`, `esbuild.js-whitespace` |
-| a simple way is as good | 2 | `rtk.git-status`, `toon.json` |
-| no saving is proven | 5 | `rtk.grep`, `rtk.read`, `rtk.diff`, `difftastic.git-diff`, `difftastic.git-diff-inline` |
-| no test | 5 | `rtk.git-branch`, `caveman.caveman`, `caveman.ultracave`, `caveman.megacave`, `ponytail.rules` |
+What this means today stands in the two tables at the top of the [README](../README.md). The program writes them: `ai-tool-select table page tables/2026-12-24.tsv`.
 
 The added time is not measured yet, so no row says anything about it.
+
+### Two policies
+
+The benchmark says what is proven. How much proof is enough for a function to run is the choice of a person, so it is in this program.
+
+| Policy | What is on |
+| --- | --- |
+| `proven`, the normal state | only what won in whole jobs |
+| `commands`, on request | also what the benchmark calls a `candidate`: proven shorter at the limit for all questions, no fact lost, no recorded loss in a whole job |
+
+- **The benchmark keeps its words.** A candidate stays off in `best.json`, because that is what is proven. The table has a line `win` below it: the command, what runs in its place, and the change of the output.
+- **The reason says both halves:** what the way wins on the command, and that nobody has proven an effect on a whole job. The most that a usual job can gain comes from `docs/whole-jobs.json` of the benchmark. When that file is missing, the sentence is left out.
+- **One command has one way.** Under `commands` the shorter way runs if its program is there, and otherwise the next one. With the same saving, a way without a download goes first. The two savings come from one test, so they can be compared.
+- **A better reason goes first.** A way that won in whole jobs, a loss that you accepted and a switch by hand all count more than a win on the command. If two functions are on for such a reason and fit one command, neither runs.
+- `policy` is a change like every other: it counts from the next session on, and `back` undoes it.
 
 ### Won with a named loss
 
@@ -166,15 +169,13 @@ A yes is one line in the kept state: `accept`, the function, and the words of th
 
 Often a flag of the plain command saves as much as a tool. `git status -sb` prints what rtk prints. So the benchmark judges these ways too, by the same rule, in the list `plain` of `best.json`. Here they are units like any other, but without a download: `units/git-short.toml`, `units/wc-short.toml` and `units/html-text.toml` call the programs that are already there.
 
-The benchmark measured nine such ways. Three have no unit, because a wrapper cannot write them safely:
+Three of them need care, because the plain change can lose something. Their call looks first, and in doubt your output stays:
 
-| Way | Why not here |
-| --- | --- |
-| `git grep -n --heading` for `grep -rn` | `git grep` does not see files that git does not know, so matches can be missing |
-| `find ... -printf "%P\n"` | with two starting folders the output no longer says which one a file is in, and the description cannot ask for exactly one |
-| `ls -R` inside the folder | the tool runs in the folder of the command and not in another one |
-
-An agent can still write these three by itself.
+| Way | What could get lost | What the call does |
+| --- | --- | --- |
+| `git grep -n --heading` for `grep -rn` | git leaves out files that it does not know, and repositories inside the folder | it searches these files too, and compares its lines with those of `grep`. It answers only when all of them are the same |
+| `find FOLDER ... -printf "%P\n"` | with two starting folders nobody sees which one a file is in | it answers only for one starting folder |
+| `ls -R` inside the folder | nothing | it goes into the folder first |
 
 ### Sentences for the instructions
 
@@ -192,7 +193,9 @@ The second way becomes possible when a test has a side that does exactly this, a
 
 ### The whole-job test that is missing
 
-A shorter `git diff` saves tokens in one output. If the agent then opens the file to see the lines around the change, the job costs more. No test of an output can show that. The plan stands in [the list of functions](https://github.com/versatile-sh/ai-tool-bench/blob/main/docs/FUNCTIONS.md#whole-jobs-with-the-plain-ways-not-started) of the benchmark: four sides, 5 jobs in 13 projects, 2 wordings, 520 sessions. At $0.14 for a session, the average list price of our sessions so far, that is about $73, and half of it for the first part. The count that costs nothing is done, and it speaks against this test as it stands. In usual jobs, all ways without a loss [together can save 2.0% of the price at most](https://github.com/versatile-sh/ai-tool-bench/blob/main/docs/FUNCTIONS.md#what-a-whole-job-can-save-at-most), and a recording of this size cannot see so little. So either the jobs must be full of these commands, or the rule needs another proof for them. That is not decided.
+A shorter `git diff` saves tokens in one output. If the agent then opens the file to see the lines around the change, the job costs more. No test of an output can show that. The plan stands in [the list of functions](https://github.com/versatile-sh/ai-tool-bench/blob/main/docs/FUNCTIONS.md#whole-jobs-with-the-plain-ways-not-started) of the benchmark: four sides, 5 jobs in 13 projects, 2 wordings, 520 sessions. At $0.14 for a session, the average list price of our sessions so far, that is about $73, and half of it for the first part. The count that costs nothing is done, and it speaks against this test as it stands. In usual jobs, all ways without a loss [together can save 2.0% of the price at most](https://github.com/versatile-sh/ai-tool-bench/blob/main/docs/FUNCTIONS.md#what-a-whole-job-can-save-at-most), and a recording of this size cannot see so little. So the jobs must be full of these commands, and the wrapper must act in them.
+
+**It does not, so nobody records this test.** In [845 published sessions](https://github.com/versatile-sh/ai-tool-bench/blob/main/docs/FUNCTIONS.md#how-often-a-wrapper-would-act) the wrapper would have acted in one. Claude Code joins commands in one line and writes the short forms of git by itself. The number that we had written down before the count was one of four sessions.
 
 A test can have kinds of question, such as "who calls this function". The benchmark then says on or off for each kind. A command does not show which kind it belongs to. So this program calls a tool only if it is on for all kinds. A narrower rule, such as "only in a large project", needs a test that has the size of the project as a kind.
 
@@ -271,7 +274,12 @@ Not built. Sizes are a guess: small is under 200 lines, medium under 800.
 | The benchmark of the wrapper | in ai-tool-bench, as sides of its test with whole jobs | medium, plus the cost above |
 | Other agents than Claude Code | a file beside `src/claude.rs` | small for each |
 
+**An idea that waits: one step of a joined line.** Most lines of Claude Code hold several commands. After they ran, nobody can say which part of the output belongs to which command. So the wrapper would have to change the command before it runs, for example `git status` into `git status -sb`. We do not do that. The permission rules of the person would then see another command than the one that Claude wrote, and [we measured what that breaks](#claude-code). Our promise is that nothing changes. It comes back only with a way that keeps both.
+
 ## Decided
+
+- The normal policy is `proven`: a way that needs the proof in whole jobs waits for it. `commands` is there for a person who asks.
+- The wrapper changes the output after a command, and never the command.
 
 - One rule, in the benchmark. "Off" counts at once, also in the middle of a session. Every other change waits for the next session.
 - A user may switch on a function that is not proven. The list says "switched on by you".

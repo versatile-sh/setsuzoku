@@ -2,7 +2,7 @@
 //! Tables, states and plans are named by their hash and never change, so a running session keeps its own.
 
 use crate::plan::{self, Function, Plan, Way};
-use crate::table::{Offer, Table};
+use crate::table::{Offer, Table, Win};
 use crate::text::{Doing, Result, hash, is_field, is_hash, write_whole};
 use crate::unit::{self, Entry, Unit};
 use std::collections::BTreeMap;
@@ -16,9 +16,11 @@ pub struct Store {
 }
 
 /// Which table counts, which switches the user set by hand, and which losses the user accepted, word for word.
+/// Without `commands` only what won in whole jobs is on.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct State {
     pub table: Option<String>,
+    pub commands: bool,
     pub by_hand: BTreeMap<String, bool>,
     pub accepted: BTreeMap<String, String>,
 }
@@ -29,6 +31,8 @@ pub struct Status {
     pub what: String,
     pub on: bool,
     pub why: String,
+    /// What it wins on its command, when whole jobs have not proven it.
+    pub win: Option<Win>,
     /// What the user can accept. It stays here after the yes.
     pub offer: Option<Offer>,
     pub function: Option<Function>,
@@ -134,6 +138,7 @@ impl Store {
         for line in String::from_utf8_lossy(&bytes).lines() {
             match line.split('\t').collect::<Vec<_>>().as_slice() {
                 ["table", table] => state.table = Some((*table).to_string()),
+                ["policy", "commands"] => state.commands = true,
                 ["switch", id, on @ ("on" | "off")] => {
                     state.by_hand.insert((*id).to_string(), *on == "on");
                 }
@@ -172,6 +177,9 @@ impl Store {
         let mut text = String::new();
         if let Some(table) = &state.table {
             let _ = writeln!(text, "table\t{table}");
+        }
+        if state.commands {
+            text += "policy\tcommands\n";
         }
         for (id, on) in &state.by_hand {
             let _ = writeln!(text, "switch\t{id}\t{}", if *on { "on" } else { "off" });
@@ -248,11 +256,20 @@ impl Store {
 
     pub fn status_with(&self, table: Option<&Table>, state: &State) -> Result<Vec<Status>> {
         let mut all = Vec::new();
+        let mut of_policy = Vec::new();
         for (name, unit) in self.units() {
             let unit = match unit {
                 Ok(unit) => unit,
                 Err(why) => {
-                    all.push(Status { id: name, what: String::new(), on: false, why, offer: None, function: None });
+                    all.push(Status {
+                        id: name,
+                        what: String::new(),
+                        on: false,
+                        why,
+                        win: None,
+                        offer: None,
+                        function: None,
+                    });
                     continue;
                 }
             };
@@ -261,13 +278,18 @@ impl Store {
             for entry in &unit.functions {
                 let id = unit.id(entry);
                 let function = needed.clone().and_then(|n| unit.function(entry, &folder, &n));
-                let (mut on, mut why, offer) = choose(&unit, entry, table, state);
-                if let (true, Err(problem)) = (on, &function) {
-                    (on, why) = (false, format!("cannot run: {problem}"));
+                let mut choice = choose(&unit, entry, table, state);
+                if let (true, Err(problem)) = (choice.on, &function) {
+                    (choice.on, choice.why) = (false, format!("cannot run: {problem}"));
                 }
-                all.push(Status { id, what: entry.what.clone(), on, why, offer, function: function.ok() });
+                let Choice { on, by_policy, why, win, offer } = choice;
+                if on && by_policy {
+                    of_policy.push((all.len(), unit.source.kind == "none"));
+                }
+                all.push(Status { id, what: entry.what.clone(), on, why, win, offer, function: function.ok() });
             }
         }
+        keep_the_shorter(&mut all, of_policy);
         settle_conflicts(&mut all);
         Ok(all)
     }
@@ -295,9 +317,17 @@ impl Store {
     }
 }
 
-fn choose(unit: &Unit, entry: &Entry, table: Option<&Table>, state: &State) -> (bool, String, Option<Offer>) {
+struct Choice {
+    on: bool,
+    by_policy: bool,
+    why: String,
+    win: Option<Win>,
+    offer: Option<Offer>,
+}
+
+fn choose(unit: &Unit, entry: &Entry, table: Option<&Table>, state: &State) -> Choice {
     let id = unit.id(entry);
-    let mut offer = None;
+    let (mut win, mut offer, mut by_policy) = (None, None, false);
     let (on, why) = match table.map(|t| (t, t.switch(&id))) {
         None => (false, "there is no table yet".to_string()),
         Some((table, None)) => (false, format!("table {} does not know it", table.version)),
@@ -306,20 +336,46 @@ fn choose(unit: &Unit, entry: &Entry, table: Option<&Table>, state: &State) -> (
         }
         Some((_, Some(s))) => {
             offer.clone_from(&s.offer);
+            win.clone_from(&s.win);
+            by_policy = state.commands && !s.on && s.win.is_some();
             match (&s.offer, state.accepted.get(&id)) {
                 (Some(o), Some(said)) if *said == o.loss => (true, format!("you accepted that {said}. {}", s.why)),
                 (Some(_), Some(said)) => {
                     (false, format!("you accepted another loss ({said}), so it asks again. {}", s.why))
                 }
-                _ => (s.on, s.why.clone()),
+                _ => (s.on || by_policy, s.why.clone()),
             }
         }
     };
     match state.by_hand.get(&id) {
         Some(&wish) if wish != on => {
-            (wish, format!("switched {} by you; the table says: {why}", if wish { "on" } else { "off" }), offer)
+            let why = format!("switched {} by you; the table says: {why}", if wish { "on" } else { "off" });
+            Choice { on: wish, by_policy: false, why, win, offer }
         }
-        _ => (on, why, offer),
+        _ => Choice { on, by_policy, why, win, offer },
+    }
+}
+
+/// Of the ways that only the policy turned on, a command keeps the shortest one, and any other reason to be on goes first.
+fn keep_the_shorter(all: &mut [Status], mut of_policy: Vec<(usize, bool)>) {
+    let size = |place: usize| all[place].win.as_ref().map_or(0.0, Win::percent);
+    of_policy.sort_by(|a, b| size(a.0).total_cmp(&size(b.0)).then(b.1.cmp(&a.1)));
+    let mut kept: Vec<usize> =
+        (0..all.len()).filter(|i| all[*i].on && !of_policy.iter().any(|(place, _)| place == i)).collect();
+    for (place, _) in of_policy {
+        let same = |other: &&usize| match (&all[place].function, &all[**other].function) {
+            (Some(a), Some(b)) => overlap(a, b),
+            _ => false,
+        };
+        match kept.iter().find(same) {
+            None => kept.push(place),
+            Some(&other) => {
+                let first = &all[other];
+                let how = if first.win.is_some() { "is shorter" } else { "is on" };
+                all[place].why = format!("{} {how} for this command, so it is used. {}", first.id, all[place].why);
+                all[place].on = false;
+            }
+        }
     }
 }
 

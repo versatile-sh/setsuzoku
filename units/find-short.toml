@@ -1,0 +1,23 @@
+unit = "find-short"
+version = "1"
+licence = "none: it only calls your own find"
+home = "https://www.gnu.org/software/findutils/"
+
+[[needs]]
+program = "find"
+starts = "find (GNU findutils)"
+
+[[needs]]
+program = "bash"
+starts = "GNU bash"
+
+[[function]]
+name = "names"
+what = "found files without the folder that the command names already; only with one starting folder"
+way = "instead"
+command = ["find"]
+flags = ["-name", "-iname", "-type", "-not", "-path", "-maxdepth", "-mindepth"]
+only_reads = true
+exits = [0]
+call = ["{bash}", "-c", 'case "${1:--}" in -*) exit 9;; esac; case "${2--}" in -*) ;; *) exit 9;; esac; for word; do [ "$word" != , ] || exit 9; done; exec {find} "$@" -printf "%P\n"', "bash", "{rest}"]
+measured = { test = "rtk-find", side = "expert-flags", plain = "find -printf %P" }

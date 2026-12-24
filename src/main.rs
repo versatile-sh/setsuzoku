@@ -4,6 +4,7 @@
 
 mod claude;
 mod evidence;
+mod page;
 mod plan;
 mod run;
 mod shell;
@@ -41,6 +42,8 @@ Choices
   table use FILE [--invented] use this table from the next session on
   table compare FILE          what this table would change
   switch FUNCTION on|off|auto overrule the table for one function
+  policy proven|commands      how much proof a way needs before it is on. proven: it won in whole jobs, and this is the
+                              normal state. commands: it is proven shorter on its command and loses nothing
   accept 'FUNCTION: LOSS'     turn on a way that is waiting; you repeat its loss, and `waiting` prints the whole line
   accept --not FUNCTION       take that yes back
   back                        undo the last change
@@ -55,6 +58,7 @@ For programs
   run [--plan HASH] -- COMMAND
   hook after|start
   table make SOURCE --units DIR
+  table page FILE             the two tables of the README, from a table of choices
   decide PLAN -- COMMAND      the decision alone
   copy                        the copying alone
 ";
@@ -139,6 +143,8 @@ fn person(words: &[&str]) -> Result<String> {
         ["back"] => Ok(format!("Undone: {}.\n{NEXT}", store.back()?)),
         ["off"] => store.set_off(true).map(|()| "Everything is off, also in sessions that run now.\n".into()),
         ["on"] => store.set_off(false).map(|()| "The switches count again.\n".into()),
+        ["table", "page", place] => Ok(page::print(&Table::load(Path::new(place))?)),
+        ["policy", name @ ("commands" | "proven")] => policy(&store, name),
         ["setup", options @ ..] => setup(&store, options),
         ["removal", options @ ..] => removal(&store, options),
         _ => Err(format!("this is not known: {}\nTry: ai-tool-select help", words.join(" "))),
@@ -156,6 +162,11 @@ fn heading(store: &Store, state: &State) -> Result<String> {
             if t.invented { " (INVENTED, for a demonstration)" } else { "" },
             t.from
         ),
+    };
+    text += if state.commands {
+        "Policy commands: a way is on that is proven shorter on its command and loses nothing, by your wish.\n"
+    } else {
+        "Policy proven: only a way that won in whole jobs is on.\n"
     };
     if store.is_off() {
         text += "Everything is switched off at the moment. `ai-tool-select on` allows the switches again.\n";
@@ -176,6 +187,12 @@ fn list(store: &Store) -> Result<String> {
         (n, 0) => format!("0 of {n} functions are on. Every command passes through unchanged.\n"),
         (n, on) => format!("{on} of {n} functions are on. Everything else passes through unchanged.\n"),
     };
+    let wins = all.iter().filter(|s| !s.on && s.win.is_some() && s.function.is_some()).count();
+    if wins > 0 && !state.commands {
+        text += &format!(
+            "{wins} of the others win on their command and wait for that proof. `ai-tool-select policy commands` turns them on now.\n"
+        );
+    }
     for s in all {
         text += &format!("\n{:<4}{}  {}\n    {}\n", s.word(), s.id, s.what, s.why);
     }
@@ -246,10 +263,7 @@ fn add(store: &Store, manifest: &str, from: Option<&Path>) -> Result<String> {
 fn difference(store: &Store, state: &State, table: &Table) -> Result<String> {
     let old = store.status(state)?;
     let new = store.status_with(Some(table), state)?;
-    let mut text = String::new();
-    for (a, b) in old.iter().zip(&new).filter(|(a, b)| a.word() != b.word()) {
-        text += &format!("{:<4}{}\n    before: {}\n    now:    {}\n", b.word(), b.id, a.why, b.why);
-    }
+    let mut text = changes(&old, &new);
     let used = store.table(state)?;
     let was =
         |id: &str, words: &str| used.iter().flat_map(|t| &t.sentences).any(|s| s.on && s.id == id && s.text == words);
@@ -315,6 +329,26 @@ fn switch(store: &Store, id: &str, wish: &str) -> Result<String> {
     };
     store.enter(&state, &format!("switch {id} {wish}"))?;
     stands(store, &state, id)
+}
+
+/// Says how much proof a way needs before it is on. Losses that a person accepted and switches by hand stay.
+fn policy(store: &Store, name: &str) -> Result<String> {
+    let old = store.state()?;
+    let new = State { commands: name == "commands", ..old.clone() };
+    if new == old {
+        return Ok(format!("The policy is {name} already. Nothing changed.\n"));
+    }
+    let text = changes(&store.status(&old)?, &store.status(&new)?);
+    store.enter(&new, &format!("policy {name}"))?;
+    Ok(format!(
+        "The policy is {name} now.\n{}{NEXT}",
+        if text.is_empty() { "No switch changes.\n".into() } else { text }
+    ))
+}
+
+fn changes(old: &[Status], new: &[Status]) -> String {
+    let differ = old.iter().zip(new).filter(|(a, b)| a.word() != b.word());
+    differ.map(|(a, b)| format!("{:<4}{}\n    before: {}\n    now:    {}\n", b.word(), b.id, a.why, b.why)).collect()
 }
 
 fn unknown(id: &str) -> String {

@@ -1,0 +1,26 @@
+unit = "grep-short"
+version = "1"
+licence = "none: it only calls your own git and grep"
+home = "https://git-scm.com"
+
+[[needs]]
+program = "git"
+starts = "git version 2."
+
+[[needs]]
+program = "grep"
+starts = "grep (GNU grep)"
+
+[[needs]]
+program = "bash"
+starts = "GNU bash"
+
+[[function]]
+name = "tree"
+what = "matches in a folder, with each file name once; only when git finds exactly the same lines"
+way = "instead"
+command = ["grep", "-rn"]
+only_reads = true
+exits = [0]
+call = ["{bash}", "-c", '[ $# -le 2 ] && cd -- "${2:-.}" || exit 9; same() { LC_ALL=C sort | cksum; }; find() { {git} grep --untracked --no-exclude-standard --no-color --no-column -G -n "$@"; }; [ "$({grep} -rn -e "$1" | same)" = "$(find -e "$1" | same)" ] || exit 9; find --heading -e "$1"', "bash", "{rest}"]
+measured = { test = "rtk-grep", side = "expert-flags", plain = "git grep -n --heading" }

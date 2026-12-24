@@ -1,7 +1,7 @@
 //! Makes a table from `best.json`, the file in which ai-tool-bench says what is best for what, and why.
 //! The rule for on and off is there and not here. This program only looks whether the row is about the installed version.
 
-use crate::table::{Offer, Sentence, Switch, Table};
+use crate::table::{Offer, Sentence, Switch, Table, Win};
 use crate::text::{Doing, Result};
 use crate::unit::Unit;
 use serde::Deserialize;
@@ -10,6 +10,7 @@ use std::path::Path;
 
 const FORM: &str = "ai-tool-bench-best/1";
 const NAMED_LOSS: &str = "named_loss";
+const CANDIDATE: &str = "candidate";
 
 /// It holds names and states, never a command. Fields that are not listed here are for people.
 #[derive(Deserialize)]
@@ -41,6 +42,10 @@ struct Choice {
     tool_hash: String,
     examples: u64,
     state: String,
+    #[serde(default = "unsaid")]
+    reason: String,
+    #[serde(default)]
+    change_pct: Option<f64>,
     why: String,
     #[serde(default)]
     kinds: Vec<Kind>,
@@ -48,6 +53,18 @@ struct Choice {
     loss: Option<Loss>,
     #[serde(default)]
     saving: Option<Saving>,
+}
+
+fn unsaid() -> String {
+    "unsaid".into()
+}
+
+/// One recording of whole jobs, and the most that all shorter commands together can take off its price.
+#[derive(Deserialize)]
+struct WholeJobs {
+    #[serde(default)]
+    usual: bool,
+    most_pct: f64,
 }
 
 #[derive(Deserialize)]
@@ -86,8 +103,27 @@ impl Choice {
         })
     }
 
+    /// Proven on its command: the benchmark asked for a shorter output, no lost fact and no recorded loss in whole jobs.
+    fn win(&self, command: String, runs: String) -> Option<Win> {
+        let change = self.change_pct.filter(|_| self.reason == CANDIDATE && self.kinds.is_empty())?;
+        Some(Win { command, runs, change: format!("{change:.1}") })
+    }
+
     /// A command does not say which kind of question it answers, so a proof for some kinds only is not enough here.
-    fn answer(&self) -> (bool, String) {
+    fn answer(&self, win: Option<&Win>, whole: Option<&str>) -> (bool, String) {
+        if let Some(win) = win {
+            let shorter = win.change.trim_start_matches('-');
+            let most = whole
+                .map_or(String::new(), |most| format!(" All such ways together take at most {most}% off a usual one."));
+            let examples = self.examples;
+            return (
+                false,
+                format!(
+                    "It wins on this command: {shorter}% shorter in {examples} independent examples, and nothing is lost. \
+                     Nobody has proven an effect on a whole job.{most}"
+                ),
+            );
+        }
         let on = self.state == "on" && !self.function.is_empty();
         if !on || self.kinds.iter().all(|kind| kind.state == "on") {
             return (on, self.why.clone());
@@ -103,10 +139,20 @@ impl Choice {
 pub fn make_table(source: &Path, units: &[Unit]) -> Result<Table> {
     let place = if source.is_dir() { source.join("best.json") } else { source.to_path_buf() };
     let bytes = std::fs::read(&place).doing(format!("cannot read {}", place.display()))?;
-    follow(&bytes, units).doing(place.display())
+    follow(&bytes, most(&place)?, units).doing(place.display())
 }
 
-fn follow(bytes: &[u8], units: &[Unit]) -> Result<Table> {
+/// Reads how much all shorter commands together can take off a usual job. The benchmark keeps it beside its results.
+fn most(best: &Path) -> Result<Option<String>> {
+    let Some(place) = best.parent().and_then(Path::parent).map(|root| root.join("docs/whole-jobs.json")) else {
+        return Ok(None);
+    };
+    let Ok(bytes) = std::fs::read(&place) else { return Ok(None) };
+    let all: Vec<WholeJobs> = serde_json::from_slice(&bytes).doing(place.display())?;
+    Ok(all.iter().find(|one| one.usual).map(|one| format!("{:.1}", one.most_pct)))
+}
+
+fn follow(bytes: &[u8], whole: Option<String>, units: &[Unit]) -> Result<Table> {
     let best: Best = serde_json::from_slice(bytes).doing("this file is broken")?;
     if best.schema != FORM {
         return Err(format!("this file has the form {}, and {FORM} is needed", best.schema));
@@ -121,6 +167,9 @@ fn follow(bytes: &[u8], units: &[Unit]) -> Result<Table> {
         if !["on", "off", NAMED_LOSS].contains(&choice.state.as_str()) {
             return Err(format!("this file is broken: a state is {}", choice.state));
         }
+        if choice.reason == CANDIDATE && (choice.state != "off" || choice.change_pct.is_none_or(|c| c >= 0.0)) {
+            return Err(format!("this file is broken: {} in {} wins nothing", choice.side, choice.test));
+        }
         if choice.state == NAMED_LOSS && choice.offer().is_none() {
             return Err(format!("this file is broken: {} in {} has a loss without a name", choice.side, choice.test));
         }
@@ -133,7 +182,7 @@ fn follow(bytes: &[u8], units: &[Unit]) -> Result<Table> {
         for entry in &unit.functions {
             let measured = entry.measured.as_ref();
             let found = measured.and_then(|m| choices.get(&(m.test.as_str(), m.side.as_str())).copied());
-            let mut offer = None;
+            let (mut win, mut offer, mut reason) = (None, None, "no-test");
             let (on, why) = match (measured, found) {
                 (None, _) => (false, "no test has measured this call".to_string()),
                 (Some(m), None) => (false, format!("there is no result yet of the test {}", m.test)),
@@ -144,8 +193,10 @@ fn follow(bytes: &[u8], units: &[Unit]) -> Result<Table> {
                     (false, format!("the test measured another version than {}", unit.version))
                 }
                 (_, Some(choice)) => {
+                    reason = &choice.reason;
                     offer = choice.offer();
-                    choice.answer()
+                    win = choice.win(entry.taken(), unit.shown(entry));
+                    choice.answer(win.as_ref(), whole.as_deref())
                 }
             };
             switches.push(Switch {
@@ -155,7 +206,9 @@ fn follow(bytes: &[u8], units: &[Unit]) -> Result<Table> {
                 on,
                 test: measured.map_or("-", |m| m.test.as_str()).into(),
                 examples: found.map_or(0, |choice| choice.examples).to_string(),
+                reason: reason.into(),
                 why,
+                win,
                 offer,
             });
         }
@@ -173,6 +226,6 @@ fn follow(bytes: &[u8], units: &[Unit]) -> Result<Table> {
             text: choice.sentence.clone(),
         })
         .collect();
-    let table = Table { version: best.version, invented, from: best.from, switches, sentences };
+    let table = Table { version: best.version, invented, from: best.from, whole, switches, sentences };
     Table::parse(&table.print()?)
 }

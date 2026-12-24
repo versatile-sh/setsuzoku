@@ -13,6 +13,8 @@ pub struct Table {
     pub invented: bool,
     /// What the table was made from.
     pub from: String,
+    /// The most that all shorter commands together can take off a usual whole job, in percent; nothing when unknown.
+    pub whole: Option<String>,
     pub switches: Vec<Switch>,
     pub sentences: Vec<Sentence>,
 }
@@ -37,9 +39,29 @@ pub struct Switch {
     pub on: bool,
     pub test: String,
     pub examples: String,
+    /// The first question of the benchmark that it did not pass, as one word.
+    pub reason: String,
     pub why: String,
+    /// Only for a function that is off, proven on its command and not in whole jobs.
+    pub win: Option<Win>,
     /// Only for a function that is off and waits for the yes of the person.
     pub offer: Option<Offer>,
+}
+
+/// A win on the command alone. It counts only for a person who chose the policy for commands.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Win {
+    /// The command and what runs in its place, for people.
+    pub command: String,
+    pub runs: String,
+    /// The change of the output in percent, such as -29.7.
+    pub change: String,
+}
+
+impl Win {
+    pub fn percent(&self) -> f64 {
+        self.change.parse().unwrap_or_default()
+    }
 }
 
 /// What whole jobs cost less with a function, and what it leaves out. Nothing turns it on but a person who repeats the loss.
@@ -89,11 +111,15 @@ impl Table {
             other => return Err(broken(&format!("its kind is {other}"))),
         };
         let from = one("from")?;
+        let whole = Some(one("whole")?).filter(|w| w != "-");
+        if whole.as_ref().is_some_and(|w| w.parse::<f64>().is_err()) {
+            return Err(broken("the most of a whole job is no number"));
+        }
         let mut switches: Vec<Switch> = Vec::new();
         let mut sentences: Vec<Sentence> = Vec::new();
         while let Some(line) = lines.next() {
             match line.as_slice() {
-                ["switch", id, unit_version, source, state @ ("on" | "off"), test, examples, why] => {
+                ["switch", id, unit_version, source, state @ ("on" | "off"), test, examples, reason, why] => {
                     if switches.iter().any(|s| s.id == *id) {
                         return Err(broken(&format!("{id} stands there twice")));
                     }
@@ -104,14 +130,24 @@ impl Table {
                         on: *state == "on",
                         test: (*test).into(),
                         examples: (*examples).into(),
+                        reason: (*reason).into(),
                         why: (*why).into(),
+                        win: None,
                         offer: None,
                     });
                 }
+                ["win", id, command, runs, change] => {
+                    let last = switches.last_mut().filter(|s| s.id == *id && !s.on && s.win.is_none());
+                    let Some(last) = last.filter(|_| [command, runs].iter().all(|w| !w.is_empty()) && is_less(change))
+                    else {
+                        return Err(broken(&format!("the win of {id} fits no function that is off")));
+                    };
+                    let [command, runs, change] = [command, runs, change].map(|w| (*w).to_string());
+                    last.win = Some(Win { command, runs, change });
+                }
                 ["loss", id, function, loss, change, examples, jobs, recording, proof] => {
                     let last = switches.last_mut().filter(|s| s.id == *id && !s.on && s.offer.is_none());
-                    let known = line.iter().all(|field| !field.is_empty())
-                        && change.parse::<f64>().is_ok_and(|percent| percent.is_finite() && percent < 0.0);
+                    let known = line.iter().all(|field| !field.is_empty()) && is_less(change);
                     let Some(last) = last.filter(|_| known) else {
                         return Err(broken(&format!("the loss of {id} fits no function that is off")));
                     };
@@ -139,7 +175,7 @@ impl Table {
                     });
                 }
                 ["end", count] if *count == lines_of(&switches, &sentences).to_string() && lines.next().is_none() => {
-                    return Ok(Table { version, invented, from, switches, sentences });
+                    return Ok(Table { version, invented, from, whole, switches, sentences });
                 }
                 _ => return Err(broken("a line is not known")),
             }
@@ -149,14 +185,23 @@ impl Table {
 
     pub fn print(&self) -> Result<String> {
         let kind = if self.invented { "invented" } else { "measured" };
-        let mut text = format!("{FIRST_LINE}\nversion\t{}\nkind\t{kind}\nfrom\t{}\n", self.version, self.from);
+        let whole = self.whole.as_deref().unwrap_or("-");
+        let mut text =
+            format!("{FIRST_LINE}\nversion\t{}\nkind\t{kind}\nfrom\t{}\nwhole\t{whole}\n", self.version, self.from);
         for s in &self.switches {
             let state = if s.on { "on" } else { "off" };
-            let fields = [&s.id, &s.unit_version, &s.source, state, &s.test, &s.examples, &s.why];
+            let fields = [&s.id, &s.unit_version, &s.source, state, &s.test, &s.examples, &s.reason, &s.why];
             if fields.iter().any(|f| !is_field(f)) {
                 return Err(format!("{}: a field holds a tab or a new line", s.id));
             }
             text += &format!("switch\t{}\n", fields.join("\t"));
+            if let Some(w) = &s.win {
+                let fields = [&s.id, &w.command, &w.runs, &w.change].map(String::as_str);
+                if fields.iter().any(|f| !is_field(f)) {
+                    return Err(format!("{}: a field holds a tab or a new line", s.id));
+                }
+                text += &format!("win\t{}\n", fields.join("\t"));
+            }
             let Some(o) = &s.offer else { continue };
             let fields = [&s.id, &o.function, &o.loss, &o.change, &o.examples, &o.jobs, &o.recording, &o.proof]
                 .map(String::as_str);
@@ -181,6 +226,11 @@ impl Table {
     }
 }
 
+fn is_less(change: &str) -> bool {
+    change.parse::<f64>().is_ok_and(|percent| percent.is_finite() && percent < 0.0)
+}
+
 fn lines_of(switches: &[Switch], sentences: &[Sentence]) -> usize {
-    switches.len() + switches.iter().filter(|s| s.offer.is_some()).count() + sentences.len()
+    let more = |s: &Switch| 1 + usize::from(s.win.is_some()) + usize::from(s.offer.is_some());
+    switches.iter().map(more).sum::<usize>() + sentences.len()
 }
