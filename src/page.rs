@@ -1,20 +1,9 @@
 //! Writes the tables of the README and the numbers of the design from a table of choices, so that no number is typed by hand.
 
+use crate::short;
 use crate::table::{Offer, Switch, Table, Win};
 use crate::text::NAME;
 use std::fmt::Write;
-
-const UNTOUCHED: [(&str, &str); 9] = [
-    ("no-quality", "it loses information"),
-    ("no-saving", "it saves nothing that is proven"),
-    ("simpler-way", "a plain way does as well"),
-    ("luck", "its win could be luck"),
-    ("mixed", "only a test of several things at once has measured it"),
-    ("first-part", "its test with whole jobs is not complete yet"),
-    ("named-loss", "it leaves something out, and whole jobs were still cheaper and as good: it waits for your yes"),
-    ("own-way", "it won in whole jobs, and our way of calling it is not tested yet"),
-    ("no-test", "no test has measured it"),
-];
 
 const PASTED: &str = ", pasted";
 
@@ -79,7 +68,7 @@ pub fn print(table: &Table) -> String {
         format!("| {} | {why} |\n", names.join(", "))
     };
     let off: Vec<&Switch> = table.switches.iter().filter(|s| !s.on).collect();
-    for (reason, why) in UNTOUCHED {
+    for (reason, _, why) in short::REASONS {
         let all: Vec<&Switch> = off.iter().copied().filter(|s| s.win.is_none() && s.reason == reason).collect();
         if !all.is_empty() {
             text += &row(&all, why);
@@ -88,9 +77,9 @@ pub fn print(table: &Table) -> String {
     let behind: Vec<&Switch> =
         off.iter().copied().filter(|s| s.win.as_ref().is_some_and(|win| taken(&win.command))).collect();
     if !behind.is_empty() {
-        text += &row(&behind, "another way is on for the same command");
+        text += &row(&behind, short::TAKEN);
     }
-    let known = |s: &&&Switch| s.win.is_some() || UNTOUCHED.iter().any(|(reason, _)| s.reason == *reason);
+    let known = |s: &&&Switch| s.win.is_some() || short::REASONS.iter().any(|(reason, ..)| s.reason == *reason);
     let rest: Vec<&Switch> = off.iter().filter(|s| !known(s)).copied().collect();
     if !rest.is_empty() {
         text += &row(&rest, &format!("`{NAME} list` says why"));
@@ -98,7 +87,8 @@ pub fn print(table: &Table) -> String {
     if !table.tested.is_empty() {
         text += "\n| Tested, but this program cannot call it | For what | Result |\n| --- | --- | --- |\n";
         for one in &table.tested {
-            let why = UNTOUCHED.iter().find(|(reason, _)| one.reason == *reason).map_or(one.verdict(), |(_, why)| why);
+            let why =
+                short::REASONS.iter().find(|(reason, ..)| one.reason == *reason).map_or(one.verdict(), |(.., why)| why);
             let _ = writeln!(text, "| {} | {} | {why} |", one.tool, one.function);
         }
     }

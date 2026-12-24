@@ -83,7 +83,24 @@ Many tools promise to save tokens for AI coding agents; some do it only for one 
 
 </details>
 
-[All results, also the bad ones](docs/TABLES.md).
+**Every way that we tested, and why it is on or off:**
+
+<!-- made: short -->
+| Today | Why | Which |
+| --- | --- | --- |
+| **On** | proven | `jq.pasted-json`, `rtk.wc` |
+| **Asks you first** | it leaves something out, and whole jobs were still cheaper and as good | `esbuild.pasted-js`, `html-text.page`, `html-text.pasted-page`, `html-to-markdown.page`, `html-to-markdown.pasted-page` |
+| **Waits for a last proof** | proven on the command, and not in whole jobs | `find-short.names`, `git-short.log`, `git-short.show`, `git-short.status`, `grep-short.tree`, `jq.json-compact`, `ls-short.tree` |
+|  | it won in whole jobs, and our way of calling it is not tested yet | `graphify.how-reaches`, `graphify.what-breaks` |
+| **Left alone** | it loses something | `ast-grep.outline`, `esbuild.js-minify`, `esbuild.js-whitespace`, `rtk.find`, `rtk.git-diff`, `rtk.git-log`, `rtk.git-show`, `rtk.ls`, `agent-sessions.one-sentence`, yek 0.26.0 |
+|  | no saving is proven | `caveman.caveman` (whole jobs cost 3% more), `difftastic.git-diff` (56% more to read), `difftastic.git-diff-inline` (34% more to read), `graphify.who-calls`, `ponytail.rules` (3% off whole jobs can be luck), `rtk.diff` (the output is as long), `rtk.grep` (15% less to read can be luck), `rtk.read` (the output is as long), codemod 2.2.1 (whole jobs cost 4% more), comby 1.9.0 (whole jobs cost 18% more), yq 4.55.1 (42% more to read) |
+|  | a simpler way is as good | `rtk.git-status`, `toon.json`, `toon.pasted-json` |
+|  | its win could be luck | `git-short.diff` |
+|  | not tested | `caveman.megacave`, `caveman.ultracave`, `rtk.git-branch` |
+|  | another way is on for the same command | `wc-short.lines` |
+<!-- /made -->
+
+In brackets stands what the test measured. `setsuzoku list` says the same for the tools that you have. [All results, also the bad ones](docs/TABLES.md).
 
 <details>
 <summary><b>What “proven” means, and what these numbers hold for</b></summary>

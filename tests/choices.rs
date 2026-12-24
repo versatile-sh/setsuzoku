@@ -1067,6 +1067,34 @@ fn the_numbers_of_the_design_come_from_the_table() {
 }
 
 #[test]
+fn every_way_that_was_tested_has_one_state_and_one_reason() {
+    let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let place = folder.join("tables/today.tsv");
+    let table = std::fs::read_to_string(&place).unwrap();
+    let home = Home::new();
+    let list = home.say(&["table", "short", text(&place), "--json"]);
+    assert_eq!(list, std::fs::read_to_string(folder.join("tables/today.json")).unwrap());
+    let list: serde_json::Value = serde_json::from_str(&list).unwrap();
+    let states: Vec<(&str, usize)> = list["states"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|s| (s["state"].as_str().unwrap(), s["entries"].as_array().unwrap().len()))
+        .collect();
+    let names: Vec<&str> = states.iter().map(|s| s.0).collect();
+    assert_eq!(names, ["On", "Asks you first", "Waits for a last proof", "Left alone"]);
+    let rows = |kind: &str| table.lines().filter(|l| l.starts_with(&format!("{kind}\t"))).count();
+    assert_eq!(states.iter().map(|s| s.1).sum::<usize>(), rows("switch") + rows("sentence") + rows("tested"));
+    assert_eq!(states[0].1, table.lines().filter(|l| l.starts_with("switch\t") && l.contains("\ton\t")).count());
+    let short = home.say(&["table", "short", text(&place)]);
+    assert!(std::fs::read_to_string(folder.join("README.md")).unwrap().contains(&short));
+    assert!(!short.contains("says why"), "a reason without words:\n{short}");
+    for (id, why) in [("caveman.caveman", "no saving is proven"), ("ast-grep.outline", "it loses something")] {
+        assert!(short.lines().any(|l| l.contains(id) && l.contains(why)), "{id}\n{short}");
+    }
+}
+
+#[test]
 fn the_tables_of_the_readme_come_from_the_table_of_choices() {
     let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     let home = Home::new();

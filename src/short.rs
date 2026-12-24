@@ -1,0 +1,141 @@
+//! Sorts everything that was tested into four states, with one short reason each, for the README and for other programs.
+
+use crate::table::{Switch, Table};
+use serde::Serialize;
+use std::fmt::Write;
+
+const ON: &str = "On";
+const ASKS: &str = "Asks you first";
+const WAITS: &str = "Waits for a last proof";
+const ALONE: &str = "Left alone";
+const STATES: [&str; 4] = [ON, ASKS, WAITS, ALONE];
+
+pub const TAKEN: &str = "another way is on for the same command";
+
+/// Each reason of the benchmark with its state and its words, in the order of the list.
+pub const REASONS: [(&str, &str, &str); 15] = [
+    ("proven", ON, "proven"),
+    ("named-loss", ASKS, "it leaves something out, and whole jobs were still cheaper and as good"),
+    ("candidate", WAITS, "proven on the command, and not in whole jobs"),
+    ("own-way", WAITS, "it won in whole jobs, and our way of calling it is not tested yet"),
+    ("first-part", WAITS, "its test with whole jobs is not complete"),
+    ("no-quality", ALONE, "it loses something"),
+    ("no-saving", ALONE, "no saving is proven"),
+    ("loses-in-whole-jobs", ALONE, "it makes whole jobs worse"),
+    ("simpler-way", ALONE, "a simpler way is as good"),
+    ("better-side", ALONE, "another way of the same tool is better"),
+    ("luck", ALONE, "its win could be luck"),
+    ("fragile", ALONE, "its win hangs on one example"),
+    ("mixed", ALONE, "only tested together with other things"),
+    ("too-few", ALONE, "too few examples"),
+    ("no-test", ALONE, "not tested"),
+];
+
+#[derive(Serialize)]
+pub struct Short {
+    /// The results that the list was made from.
+    from: String,
+    states: Vec<State>,
+}
+
+#[derive(Serialize)]
+struct State {
+    state: &'static str,
+    entries: Vec<Entry>,
+}
+
+#[derive(Serialize)]
+struct Entry {
+    id: String,
+    /// The command, the kind of text or the kind of work.
+    #[serde(rename = "for", skip_serializing_if = "Option::is_none")]
+    about: Option<String>,
+    why: &'static str,
+    /// What the test measured, in a few words.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    measured: Option<String>,
+}
+
+pub fn of(table: &Table) -> Short {
+    let taken = |s: &Switch| {
+        s.win.as_ref().is_some_and(|win| {
+            table.switches.iter().any(|other| other.on && other.win.as_ref().is_some_and(|w| w.command == win.command))
+        })
+    };
+    let mut entries: Vec<(&str, Entry)> = Vec::new();
+    for s in &table.switches {
+        let (state, why) = if s.on {
+            words("proven")
+        } else if taken(s) {
+            (ALONE, TAKEN)
+        } else {
+            words(&s.reason)
+        };
+        let gain = s.win.as_ref().map(|win| win.in_words()).or_else(|| {
+            s.offer.as_ref().map(|offer| {
+                let [total, typical] = offer.change.in_words();
+                format!("Whole jobs cost {total}, a typical one {typical}")
+            })
+        });
+        let about = s.win.as_ref().map(|win| win.command.clone()).or(s.offer.as_ref().map(|o| o.function.clone()));
+        entries.push((state, Entry { id: s.id.clone(), about, why, measured: gain.or_else(|| measured(&s.why)) }));
+    }
+    for s in &table.sentences {
+        let (state, why) = words(if s.on { "proven" } else { "no-quality" });
+        entries.push((state, Entry { id: s.id.clone(), about: None, why, measured: measured(&s.why) }));
+    }
+    for t in &table.tested {
+        let (_, why) = words(&t.reason);
+        let about = Some(t.function.clone());
+        entries.push((ALONE, Entry { id: t.tool.clone(), about, why, measured: measured(&t.why) }));
+    }
+    let mut states: Vec<State> = STATES.iter().map(|state| State { state, entries: Vec::new() }).collect();
+    for (state, entry) in entries {
+        states.iter_mut().find(|one| one.state == state).expect("one of the four").entries.push(entry);
+    }
+    Short { from: table.from.clone(), states }
+}
+
+fn words(reason: &str) -> (&'static str, &'static str) {
+    let known = REASONS.iter().find(|(name, ..)| *name == reason);
+    known.map_or((ALONE, "`list` says why"), |(_, state, why)| (*state, *why))
+}
+
+/// What stands after the colon in a reason such as `No saving is proven: whole jobs cost 3% more.`
+fn measured(why: &str) -> Option<String> {
+    why.strip_prefix(crate::evidence::NO_SAVING).map(|rest| rest.trim_end_matches('.').into())
+}
+
+impl Short {
+    pub fn markdown(&self) -> String {
+        let mut text = String::from("| Today | Why | Which |\n| --- | --- | --- |\n");
+        for state in &self.states {
+            let mut reasons: Vec<&str> = REASONS.iter().map(|(.., why)| *why).chain([TAKEN]).collect();
+            reasons.extend(state.entries.iter().map(|e| e.why).filter(|why| !REASONS.iter().any(|r| r.2 == *why)));
+            reasons.dedup();
+            let mut name = format!("**{}**", state.state);
+            for why in reasons {
+                let which: Vec<String> =
+                    state.entries.iter().filter(|e| e.why == why).map(|e| e.markdown(state.state == ALONE)).collect();
+                if !which.is_empty() {
+                    let _ = writeln!(text, "| {} | {why} | {} |", std::mem::take(&mut name), which.join(", "));
+                }
+            }
+        }
+        text
+    }
+
+    pub fn json(&self) -> String {
+        serde_json::to_string_pretty(self).expect("only names and words") + "\n"
+    }
+}
+
+impl Entry {
+    fn markdown(&self, with_number: bool) -> String {
+        let id = if self.id.contains(' ') { self.id.clone() } else { format!("`{}`", self.id) };
+        match &self.measured {
+            Some(measured) if with_number && self.why != TAKEN => format!("{id} ({measured})"),
+            _ => id,
+        }
+    }
+}

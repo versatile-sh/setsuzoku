@@ -1,11 +1,11 @@
-// Writes the numbers of tables/today.tsv into the README, docs/TABLES.md, docs/DESIGN.md and the description of the pictures.
+// Writes tables/today.json, and the numbers of tables/today.tsv into the README, docs/TABLES.md, docs/DESIGN.md and the description of the pictures.
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 
 const root = new URL("../../../", import.meta.url).pathname;
 const read = (file) => readFileSync(root + file, "utf8");
 const table = "tables/today.tsv";
-const say = (what) => execFileSync("cargo", ["run", "--quiet", "--locked", "--", "table", what, table], { cwd: root, encoding: "utf8" }).trimEnd();
+const say = (what, ...more) => execFileSync("cargo", ["run", "--quiet", "--locked", "--", "table", what, table, ...more], { cwd: root, encoding: "utf8" }).trimEnd();
 const lines = read(table).split("\n").map((line) => line.split("\t"));
 
 const NAMES = { "On today": "on", "Text that you paste": "waiting", Command: "commands", "What stays untouched": "untouched", "Tested, but this program cannot call it": "tested" };
@@ -15,6 +15,8 @@ for (const part of say("page").split("\n\n")) {
   if (!name) throw new Error(`no page has a place for this table:\n${part}`);
   made[name] = part;
 }
+made.short = say("short");
+writeFileSync(`${root}tables/today.json`, `${say("short", "--json")}\n`);
 const most = Number(lines.find(([kind]) => kind === "whole")[1]);
 if (!(most > 0)) throw new Error("the share of a whole job is missing: give the folder results inside a copy of ai-tool-bench");
 const inline = { today: say("today"), most: `${most}%` };

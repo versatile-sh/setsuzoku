@@ -12,6 +12,7 @@ mod plan;
 mod question;
 mod run;
 mod shell;
+mod short;
 mod store;
 mod table;
 mod text;
@@ -70,6 +71,7 @@ For programs
   map make MANIFEST PROJECT   makes the map of a project, in the background
   map ask NAME WORDS          a question to the map, from the shell of Claude
   table make SOURCE --units DIR
+  table short FILE [--json]   everything that was tested, in four states with one short reason each
   table page FILE             the tables of the README, from a table of choices
   table today FILE            the numbers of docs/DESIGN.md, from a table of choices
   decide PLAN -- COMMAND      the decision alone
@@ -173,6 +175,8 @@ fn person(words: &[&str]) -> Result<String> {
         ["off"] => store.set_off(true).map(|()| "Everything is off, also in sessions that run now.\n".into()),
         ["on"] => store.set_off(false).map(|()| "The switches count again.\n".into()),
         ["map", "make", manifest, project] => map::make(&store, manifest, project).map(|()| String::new()),
+        ["table", "short", place] => Ok(short::of(&Table::load(Path::new(place))?).markdown()),
+        ["table", "short", place, "--json"] => Ok(short::of(&Table::load(Path::new(place))?).json()),
         ["table", "page", place] => Ok(page::print(&Table::load(Path::new(place))?)),
         ["table", "today", place] => Ok(page::today(&Table::load(Path::new(place))?)),
         ["policy", name @ ("commands" | "proven")] => policy(&store, name),
