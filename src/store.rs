@@ -363,7 +363,7 @@ fn choose(unit: &Unit, entry: &Entry, table: Option<&Table>, state: &State) -> C
 
 /// Of the ways that only the policy turned on, a command keeps the shortest one, and any other reason to be on goes first.
 fn keep_the_shorter(all: &mut [Status], mut of_policy: Vec<(usize, bool)>) {
-    let size = |place: usize| all[place].win.as_ref().map_or(0.0, Win::percent);
+    let size = |place: usize| all[place].win.as_ref().map_or(0.0, |win| win.change.typical());
     of_policy.sort_by(|a, b| size(a.0).total_cmp(&size(b.0)).then(b.1.cmp(&a.1)));
     let first: Vec<usize> =
         (0..all.len()).filter(|i| all[*i].on && !of_policy.iter().any(|(place, _)| place == i)).collect();

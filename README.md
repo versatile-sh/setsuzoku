@@ -3,15 +3,15 @@
     <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/assets/banner-hero-phone-dark.svg">
     <source media="(max-width: 600px)" srcset="docs/assets/banner-hero-phone-light.svg">
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-hero-dark.svg">
-    <img src="docs/assets/banner-hero-light.svg" alt="Renketsu: A tool runs only where it is proven. One program around the tools that promise to save tokens for AI coding agents. The picture shows 5 commands as lines. Only wc -l gets a tool, rtk, and its line comes out 68.3% shorter. The others run straight through." width="100%">
+    <img src="docs/assets/banner-hero-light.svg" alt="The mark of Setsuzoku: two leaves, one black or white and one pink, that hold each other. Setsuzoku: A tool runs only where it is proven. One program around the tools that promise to save tokens for AI coding agents." width="100%">
   </picture>
 </p>
 
 <p align="center">
-  <a href="#the-first-minute">The first minute</a> ·
+  <a href="#install">Install</a> ·
   <a href="#what-is-on-today">What is on today</a> ·
   <a href="docs/DESIGN.md">Design</a> ·
-  <a href="https://github.com/versatile-sh/ai-tool-bench">The tests behind it</a>
+  <a href="https://github.com/versatile-sh/ai-tool-bench">Every result behind each switch</a>
 </p>
 
 <a id="what-it-is"></a>
@@ -21,57 +21,7 @@
   <img src="docs/assets/section-what-it-is-light.svg" alt="What it is" width="100%">
 </picture>
 
-Many tools promise to save tokens for AI coding agents. Some do, some do it only for one command, and some lose what the agent needed. Renketsu is one program that sits around all of them. For each command it asks a table: is a tool **proven** to help here? If yes, it calls that tool, unchanged. If not, your command runs as if nothing were installed.
-
-"Proven" takes two things. A text got shorter without a loss, or a whole job with an AI got cheaper. And in tests with whole jobs nothing got worse: not the answers, not the price, not the time. We measure that ourselves, in [ai-tool-bench](https://github.com/versatile-sh/ai-tool-bench), and the table is made from those results by a program.
-
-<a id="what-is-on-today"></a>
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/section-what-is-on-today-dark.svg">
-  <img src="docs/assets/section-what-is-on-today-light.svg" alt="What is on today" width="100%">
-</picture>
-
-<!-- made: on -->
-| On today | Runs in its place | Gain |
-| --- | --- | ---: |
-| JSON that you paste | `jq -c .` | whole job cheaper by **6.7%** |
-| `wc -l` | `rtk wc -l` | output shorter by **68.3%** |
-<!-- /made -->
-
-These need your yes first, because they leave something out. `renketsu waiting` shows the line for it.
-
-<!-- made: waiting -->
-| Text that you paste | Way | Whole job cheaper by | What it leaves out |
-| --- | --- | ---: | --- |
-| a web page | `html-text.pasted-page` | **45.7%** | 567 of 568 link addresses, 4 of 48 titles and 37 of 1,002 paragraph starts |
-| a web page | `html-to-markdown.pasted-page` | **42.0%** | 12 of 568 link addresses and 8 of 1,002 paragraph starts |
-| a JavaScript file | `esbuild.pasted-js` | **24.6%** | 500 of 533 comment starts, 31 of 115 function names, 44 of 1,543 text starts and 6 of 225 member names |
-<!-- /made -->
-
-- The prices come from complete recordings of whole jobs with Claude: one question about one pasted text. A longer talk was not measured, and neither was a job in which Claude changes the text.
-- JavaScript was measured with everything that esbuild shortens: no comments, and short names for local variables. TypeScript was not measured, so it stays as it is.
-
-For these commands a way is proven shorter and loses nothing:
-
-<!-- made: commands -->
-| Command | Runs in its place | Shorter by | If that program is missing |
-| --- | --- | ---: | --- |
-| `find` | `find -printf %P` | **53.2%** | nothing changes |
-| `grep -rn` | `git grep -n --heading` | **34.7%** | nothing changes |
-| `git status` | `git status -sb` | **29.7%** | nothing changes |
-| `git show` | `git show -U0 --format` | **22.4%** | nothing changes |
-| `cat FILE.json` | `jq -c . FILE` | **19.3%** | nothing changes |
-| `git log` | `git log --format` | **17.6%** | nothing changes |
-| `ls -R` | `ls -R in the folder` | **9.0%** | nothing changes |
-<!-- /made -->
-
-- **They wait, and are off.** Nobody has proven yet that a whole job with Claude gets cheaper or stays as good. All such ways together take at most <!-- made: most -->2.2%<!-- /made --> off a usual job.
-- **You want them now?** `renketsu policy commands` turns them on, and `renketsu back` takes it back.
-
-**Who gains from this:** people, and agents that write the plain commands. Claude Code mostly does not. In [1,266 recorded sessions](https://github.com/versatile-sh/ai-tool-bench/blob/main/docs/FUNCTIONS.md#how-often-a-wrapper-would-act) it wrote a short form of `git status` by itself, 349 of 349 times. It also joins commands in one line, and there the wrapper does not touch anything. It would have acted in one of these sessions.
-
-Everything else stays untouched. [All results, also the bad ones](docs/TABLES.md), are on a page of their own.
+Many tools promise to save tokens for AI coding agents; some do it only for one command, and some lose what the agent needed. Setsuzoku calls one only where it is **proven** to help, and everything else runs as if nothing were installed.
 
 <a id="how-it-works"></a>
 
@@ -85,43 +35,133 @@ Everything else stays untouched. [All results, also the bad ones](docs/TABLES.md
     <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/assets/diagram-how-phone-dark.svg">
     <source media="(max-width: 600px)" srcset="docs/assets/diagram-how-phone-light.svg">
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/diagram-how-dark.svg">
-    <img src="docs/assets/diagram-how-light.svg" alt="How a command travels. Your agent runs two commands, wc -l and npm test. The program looks both up in its table, which is made from tests of whole jobs with Claude, with and without each tool. For wc -l the tool rtk is proven, so rtk answers, and your agent reads 68.3% less. For npm test nothing is proven, so your own command answers, and your agent reads the same text as always." width="100%">
+    <img src="docs/assets/diagram-how-light.svg" alt="How Setsuzoku works, drawn with the two leaves of its mark. Joined: a tool wins. Your agent runs wc -l, the tool rtk answers, and there is 36% less to read; a typical output is 68% shorter. Apart: no tool wins. Your agent runs npm test, your own command runs, and your agent reads the same text as always." width="100%">
   </picture>
 </p>
 
-1. **You install the tools that you want.** Each comes from its own makers, unchanged, and its hash has to match.
-2. **The table says on or off,** for each thing that a tool can do. It cannot bring in a program.
-3. **A command that matches gets its tool.** Every other command runs as it always did, with the same output, errors and exit code.
-4. **In every doubt the original stays:** the tool fails, takes too long, or gives a text that is not shorter.
-5. **New results make a new table.** `renketsu update` tells you what changes, and why.
+<details>
+<summary><b>The same in five steps</b></summary>
 
-<a id="the-first-minute"></a>
+1. **You install the tools that you want,** unchanged from their makers, checked by hash.
+2. **The table says on or off.** It cannot bring in a program.
+3. **A tool wins:** the two join, and the tool runs for your command.
+4. **No tool wins,** or the tool fails, is too slow or saves no text: your command runs as it always did.
+5. **New results make a new table.** `setsuzoku update` tells you what changes, and why.
+
+</details>
+
+<a id="what-is-on-today"></a>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/section-what-is-on-today-dark.svg">
+  <img src="docs/assets/section-what-is-on-today-light.svg" alt="What is on today" width="100%">
+</picture>
+
+<!-- made: on -->
+| On today | Runs in its place | Gain |
+| --- | --- | --- |
+| JSON that you paste | `jq -c .` | whole jobs cost **8% less**; a typical job 7% less |
+| `wc -l` | `rtk wc -l` | **36% less** to read; a typical output 68% less |
+<!-- /made -->
+
+**The bold number** adds up all examples of the test, as the benchmark does. The typical one counts each example the same.
+
+**Pasted web pages and JavaScript wait for your yes,** because the tool leaves something out.
+
+<details>
+<summary><b>What each way saves, and what it leaves out</b></summary>
+
+`setsuzoku waiting` shows the line that turns one on.
+
+<!-- made: waiting -->
+| Text that you paste | Way | Whole jobs cost | A typical job | What it leaves out |
+| --- | --- | ---: | ---: | --- |
+| a web page | `html-text.pasted-page` | **49% less** | 46% less | 567 of 568 link addresses, 4 of 48 titles and 37 of 1,002 paragraph starts |
+| a web page | `html-to-markdown.pasted-page` | **45% less** | 42% less | 12 of 568 link addresses and 8 of 1,002 paragraph starts |
+| a JavaScript file | `esbuild.pasted-js` | **25% less** | 25% less | 500 of 533 comment starts, 31 of 115 function names, 44 of 1,543 text starts and 6 of 225 member names |
+<!-- /made -->
+
+</details>
+
+[All results, also the bad ones](docs/TABLES.md).
+
+<details>
+<summary><b>What “proven” means, and what these numbers hold for</b></summary>
+
+**Proven:** a text got shorter without a loss, or a whole job with an AI got cheaper, and in tests with whole jobs neither the answers, the price nor the time got worse. We measure that in [ai-tool-bench](https://github.com/versatile-sh/ai-tool-bench), and a program makes the table from the results.
+
+- The prices come from complete recordings of whole jobs with Claude: one question about one pasted text. A longer talk was not measured, and neither was a job in which Claude changes the text.
+- JavaScript was measured with everything that esbuild shortens: no comments, and short names for local variables. TypeScript was not measured, so it stays as it is.
+
+</details>
+
+<details>
+<summary><b>More commands, which wait for proof in whole jobs</b></summary>
+
+For these commands a way is proven shorter and loses nothing:
+
+<!-- made: commands -->
+| Command | Runs in its place | To read | A typical output | If that program is missing |
+| --- | --- | ---: | ---: | --- |
+| `find` | `find -printf %P` | **53% less** | 53% less | nothing changes |
+| `grep -rn` | `git grep -n --heading` | **34% less** | 35% less | nothing changes |
+| `git status` | `git status -sb` | **23% less** | 30% less | nothing changes |
+| `git log` | `git log --format` | **16% less** | 18% less | nothing changes |
+| `cat FILE.json` | `jq -c . FILE` | **16% less** | 19% less | nothing changes |
+| `git show` | `git show -U0 --format` | **15% less** | 22% less | nothing changes |
+| `ls -R` | `ls -R in the folder` | **2% less** | 9% less | nothing changes |
+<!-- /made -->
+
+- **They wait, and are off.** Nobody has proven yet that a whole job with Claude gets cheaper or stays as good. All such ways together take at most <!-- made: most -->2.2%<!-- /made --> off a usual job.
+- **You want them now?** `setsuzoku policy commands` turns them on, and `setsuzoku back` takes it back.
+
+**Who gains from this:** people, and agents that write the plain commands. Claude Code mostly does not. In [1,266 recorded sessions](https://github.com/versatile-sh/ai-tool-bench/blob/main/docs/FUNCTIONS.md#how-often-a-wrapper-would-act) it wrote a short form of `git status` by itself, 349 of 349 times. It also joins commands in one line, and there the wrapper does not touch anything. It would have acted in one of these sessions.
+
+Everything else stays untouched. [All results, also the bad ones](docs/TABLES.md), are on a page of their own.
+
+</details>
+
+<a id="install"></a>
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/section-the-first-minute-dark.svg">
-  <img src="docs/assets/section-the-first-minute-light.svg" alt="The first minute" width="100%">
+  <img src="docs/assets/section-the-first-minute-light.svg" alt="Install" width="100%">
 </picture>
 
-Long data, code or web pages that you hand to an AI cost money each time it reads them. `paste` makes them shorter first. The lines below come from a real run on 24 December 2026; `data.json` and `page.html` are a list of browser versions and a page of documentation.
-
-**Install.** It runs on Linux with an x86-64 processor. One command fetches the program and checks its hash:
+On Linux with an x86-64 processor, one command fetches the program and checks its hash:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/versatile-sh/renketsu/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/versatile-sh/setsuzoku/main/install.sh | sh
 ```
 
-This works from the first release on. Until then, build it: you need Docker, and `./build.sh` makes the file `dist/renketsu`. Put it into a folder of your `PATH`. It is not on crates.io, npm or Homebrew.
+This works from the first release on. Until then, build it: you need Docker, and `./build.sh` makes the file `dist/setsuzoku`. Put it into a folder of your `PATH`. It is not on crates.io, npm or Homebrew.
+
+**One real run,** on 24 December 2026: a tool, the table, then a pasted JSON file gets shorter.
+
+```console
+$ setsuzoku unit add units/jq.toml
+jq 1.8.1 is installed, and its hash is right. Licence MIT, https://github.com/jqlang/jq
+Functions: jq.json-compact, jq.pasted-json
+$ setsuzoku table use tables/today.tsv
+$ setsuzoku paste data.json > short.json
+setsuzoku: JSON, by jq.pasted-json: 37% shorter, 13863 to 8739 bytes. In our tests this way leaves nothing out.
+```
+
+<details>
+<summary><b>The whole first minute: a web page, your yes, the clipboard</b></summary>
+
+Long data, code or web pages that you hand to an AI cost money each time it reads them. `paste` makes them shorter first. The lines below come from a real run on 24 December 2026; `data.json` and `page.html` are a list of browser versions and a page of documentation.
 
 **Take the first tools and the table,** from this folder:
 
 ```console
-$ renketsu unit add units/jq.toml
+$ setsuzoku unit add units/jq.toml
 jq 1.8.1 is installed, and its hash is right. Licence MIT, https://github.com/jqlang/jq
 Functions: jq.json-compact, jq.pasted-json
-$ renketsu unit add units/html-to-markdown.toml
+$ setsuzoku unit add units/html-to-markdown.toml
 html-to-markdown 2.5.3 is installed, and its hash is right. Licence MIT, https://github.com/JohannesKaufmann/html-to-markdown
 Functions: html-to-markdown.page, html-to-markdown.pasted-page
-$ renketsu table use tables/today.tsv
+$ setsuzoku table use tables/today.tsv
 ```
 
 The last line also prints what this table turns on, and why.
@@ -129,30 +169,61 @@ The last line also prints what this table turns on, and why.
 **JSON** gets shorter without another question, because our tests found nothing missing:
 
 ```console
-$ renketsu paste data.json > short.json
-renketsu: JSON, by jq.pasted-json: 37% shorter, 13863 to 8739 bytes. In our tests this way leaves nothing out.
+$ setsuzoku paste data.json > short.json
+setsuzoku: JSON, by jq.pasted-json: 37% shorter, 13863 to 8739 bytes. In our tests this way leaves nothing out.
 ```
 
 **A web page** waits for your yes, because something is missing afterwards. Until then you get it back as it was:
 
 ```console
-$ renketsu paste page.html > page.md
-renketsu: unchanged: this is HTML, and html-to-markdown.pasted-page waits for your yes. Whole jobs cost 42.0% less with it, and in our tests 12 of 568 link addresses and 8 of 1,002 paragraph starts are missing. If you want it: renketsu accept 'html-to-markdown.pasted-page: 12 of 568 link addresses and 8 of 1,002 paragraph starts are missing'
+$ setsuzoku paste page.html > page.md
+setsuzoku: unchanged: this is HTML, and html-to-markdown.pasted-page waits for your yes. Whole jobs cost 45% less with it, a typical one 42% less, and in our tests 12 of 568 link addresses and 8 of 1,002 paragraph starts are missing. If you want it: setsuzoku accept 'html-to-markdown.pasted-page: 12 of 568 link addresses and 8 of 1,002 paragraph starts are missing'
 ```
 
 **To say yes,** copy the end of that line:
 
 ```console
-$ renketsu accept 'html-to-markdown.pasted-page: 12 of 568 link addresses and 8 of 1,002 paragraph starts are missing'
+$ setsuzoku accept 'html-to-markdown.pasted-page: 12 of 568 link addresses and 8 of 1,002 paragraph starts are missing'
 html-to-markdown.pasted-page is on: you accepted that 12 of 568 link addresses and 8 of 1,002 paragraph starts are missing.
 It counts from the next `paste` on.
-$ renketsu paste page.html > page.md
-renketsu: HTML, by html-to-markdown.pasted-page: 69% shorter, 63245 to 19447 bytes. In our tests of this way 12 of 568 link addresses and 8 of 1,002 paragraph starts are missing.
+$ setsuzoku paste page.html > page.md
+setsuzoku: HTML, by html-to-markdown.pasted-page: 69% shorter, 63245 to 19447 bytes. In our tests of this way 12 of 568 link addresses and 8 of 1,002 paragraph starts are missing.
 ```
 
-The percent in these lines is the length of your text. A whole job costs less by another number, which stands in the tables above. `renketsu accept --not html-to-markdown.pasted-page` takes the yes back.
+The percent in these lines is the length of your text. A whole job costs less by another number, which stands in the tables above. `setsuzoku accept --not html-to-markdown.pasted-page` takes the yes back.
 
-**From the clipboard:** copy, run `renketsu paste --clipboard`, paste. This was tested only with stand-ins for the clipboard, and never with a real one.
+**From the clipboard:** copy, run `setsuzoku paste --clipboard`, paste. This was tested only with stand-ins for the clipboard, and never with a real one.
+
+</details>
+
+<a id="what-you-can-rely-on"></a>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/section-what-you-can-rely-on-dark.svg">
+  <img src="docs/assets/section-what-you-can-rely-on-light.svg" alt="What you can rely on" width="100%">
+</picture>
+
+- **Nothing chosen, nothing changed:** your command runs as it is.
+- **A tool that fails was never there:** you get the original output.
+- **A table cannot bring in a program.**
+- **The tools stay the originals:** we change nothing in them.
+- **It is no sandbox:** tools run with your rights. [More](SECURITY.md).
+
+<details>
+<summary><b>The same five, with every condition</b></summary>
+
+- **Nothing chosen, nothing changed.** The program becomes your command: same output, same errors, same order, same exit code, same signals.
+- **A tool that fails was never there.** If it crashes, takes too long, gives a wrong exit code or a text that is not shorter, the original output stays.
+- **A table cannot bring in a program.** It can only say on or off for tools that you installed, in the version that was measured.
+- **Tools stay the originals.** We copy no code and change nothing in them. Each has its own licence; the list is in the [design](docs/DESIGN.md#licences).
+- **It is no sandbox.** Tools run with your rights, and we do not check their code. [SECURITY.md](SECURITY.md) says more, and where to report a hole.
+
+Linux on x86-64 is the only system that we tried.
+
+</details>
+
+<details>
+<summary><b>Use it with Claude Code, and see what it does</b></summary>
 
 <a id="use-it"></a>
 
@@ -164,9 +235,9 @@ The percent in these lines is the length of your text. A whole job costs less by
 **With Claude Code:**
 
 ```sh
-renketsu setup          # shows the change of your settings, writes nothing
-renketsu setup --yes    # makes it
-renketsu removal --yes  # takes it back, byte for byte
+setsuzoku setup          # shows the change of your settings, writes nothing
+setsuzoku setup --yes    # makes it
+setsuzoku removal --yes  # takes it back, byte for byte
 ```
 
 Your command always runs first, unchanged, under your own rules. If a tool is proven for it, Claude then reads the shorter text of the tool. So no new question about permission comes up. Commands with a pipe, a variable or a star are left alone. A running session keeps its choices; a change counts from the next one.
@@ -175,13 +246,18 @@ Your command always runs first, unchanged, under your own rules. If a tool is pr
 
 | Command | What it shows |
 | --- | --- |
-| `renketsu list` | every function, on or off, with the reason from the benchmark |
-| `renketsu explain -- cat data.json` | what would happen with this command |
-| `renketsu waiting` | the ways that wait for your yes: the saving, the loss, the proof |
-| `renketsu tested` | the results about tools that are not installed here |
-| `renketsu sentences` | sentences for your own instructions that are proven to help; today there is none. You put them there yourself, never the program |
+| `setsuzoku list` | every function, on or off, with the reason from the benchmark |
+| `setsuzoku explain -- cat data.json` | what would happen with this command |
+| `setsuzoku waiting` | the ways that wait for your yes: the saving, the loss, the proof |
+| `setsuzoku tested` | the results about tools that are not installed here |
+| `setsuzoku sentences` | sentences for your own instructions that are proven to help; today there is none. You put them there yourself, never the program |
 
-**When there are new results:** `renketsu update PATH/ai-tool-bench/results --look` shows what would change, and why. Without `--look` it changes it, from the next session on. A tool that is proven goes on. A tool that lost its proof goes off.
+**When there are new results:** `setsuzoku update PATH/ai-tool-bench/results --look` shows what would change, and why. Without `--look` it changes it, from the next session on. A tool that is proven goes on. A tool that lost its proof goes off.
+
+</details>
+
+<details>
+<summary><b>You have the last word: accept, switch, undo</b></summary>
 
 <a id="you-have-the-last-word"></a>
 
@@ -192,14 +268,19 @@ Your command always runs first, unchanged, under your own rules. If a tool is pr
 
 | Command | What it does |
 | --- | --- |
-| `renketsu accept 'FUNCTION: LOSS'` | turns on a way that leaves something out. You repeat what it loses, word for word. When new results change the loss, your old yes ends and the program asks again |
-| `renketsu policy commands` | turns on every way that is proven shorter on its command and loses nothing. Of two ways for one command, the shorter one runs if its program is there |
-| `renketsu policy proven` | the normal state: only a way that was also tested in whole jobs, without harm, is on |
-| `renketsu switch FUNCTION on\|off\|auto` | overrules the table for one function |
-| `renketsu back` | undoes the last change |
-| `renketsu off` | stops everything at once |
+| `setsuzoku accept 'FUNCTION: LOSS'` | turns on a way that leaves something out. You repeat what it loses, word for word. When new results change the loss, your old yes ends and the program asks again |
+| `setsuzoku policy commands` | turns on every way that is proven shorter on its command and loses nothing. Of two ways for one command, the shorter one runs if its program is there |
+| `setsuzoku policy proven` | the normal state: only a way that was also tested in whole jobs, without harm, is on |
+| `setsuzoku switch FUNCTION on\|off\|auto` | overrules the table for one function |
+| `setsuzoku back` | undoes the last change |
+| `setsuzoku off` | stops everything at once |
 
 **A saving holds for the jobs that were recorded:** questions about one text that a person pasted. A name with `pasted` in it is a way for `paste`, and only there. When Claude itself reads the file with `cat`, nobody has measured the price yet.
+
+</details>
+
+<details>
+<summary><b>Add a tool, in one text file</b></summary>
 
 <a id="add-a-tool"></a>
 
@@ -225,6 +306,11 @@ Nobody writes a table by hand. New results make the table, the tables of these p
 ./tables/renew.sh PATH/ai-tool-bench/results
 ```
 
+</details>
+
+<details>
+<summary><b>Development and tests</b></summary>
+
 <a id="development-and-tests"></a>
 
 <picture>
@@ -235,7 +321,7 @@ Nobody writes a table by hand. New results make the table, the tables of these p
 | Command | What it does |
 | --- | --- |
 | `mise run check` | lint, all tests and Semgrep, before every push |
-| `./build.sh` | builds `dist/renketsu` and the archive for the installer, in a container |
+| `./build.sh` | builds `dist/setsuzoku` and the archive for the installer, in a container |
 | `./demo/run.sh` | shows two **invented** tables and two invented tools in an empty folder: one goes off, another goes on, without a new build |
 | `bench/claude.sh CLAUDE FAKEMODEL` | the real Claude Code in a container without network, with a scripted model |
 | `bench/weight.sh STORE INPUTS` | time and memory of the wrapper and of each tool; refuses while the computer is busy |
@@ -244,20 +330,10 @@ Nobody writes a table by hand. New results make the table, the tables of these p
 
 Why it is built this way, what is not proven, and what comes later: [docs/DESIGN.md](docs/DESIGN.md).
 
-<a id="what-you-can-rely-on"></a>
+</details>
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/section-what-you-can-rely-on-dark.svg">
-  <img src="docs/assets/section-what-you-can-rely-on-light.svg" alt="What you can rely on" width="100%">
-</picture>
-
-- **Nothing chosen, nothing changed.** The program becomes your command: same output, same errors, same order, same exit code, same signals.
-- **A tool that fails was never there.** If it crashes, takes too long, gives a wrong exit code or a text that is not shorter, the original output stays.
-- **A table cannot bring in a program.** It can only say on or off for tools that you installed, in the version that was measured.
-- **Tools stay the originals.** We copy no code and change nothing in them. Each has its own licence; the list is in the [design](docs/DESIGN.md#licences).
-- **It is no sandbox.** Tools run with your rights, and we do not check their code. [SECURITY.md](SECURITY.md) says more, and where to report a hole.
-
-Linux on x86-64 is the only system that we tried.
+<details>
+<summary><b>Report a problem, or send a change</b></summary>
 
 <a id="contributing"></a>
 
@@ -266,7 +342,9 @@ Linux on x86-64 is the only system that we tried.
   <img src="docs/assets/section-contributing-light.svg" alt="Contributing" width="100%">
 </picture>
 
-A command that came back different, or a tool that is missing: [open an issue](https://github.com/versatile-sh/renketsu/issues/new/choose). [CONTRIBUTING.md](CONTRIBUTING.md) says how a change gets in, and the [code of conduct](CODE_OF_CONDUCT.md) counts for everybody.
+A command that came back different, or a tool that is missing: [open an issue](https://github.com/versatile-sh/setsuzoku/issues/new/choose). [CONTRIBUTING.md](CONTRIBUTING.md) says how a change gets in, and the [code of conduct](CODE_OF_CONDUCT.md) counts for everybody.
+
+</details>
 
 <a id="license"></a>
 
@@ -275,4 +353,4 @@ A command that came back different, or a tool that is missing: [open an issue](h
   <img src="docs/assets/section-license-light.svg" alt="License" width="100%">
 </picture>
 
-[MIT](LICENSE). The icons in the pictures are [Phosphor Icons](https://phosphoricons.com), MIT, too.
+[MIT](LICENSE).

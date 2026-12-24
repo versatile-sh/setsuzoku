@@ -1,8 +1,18 @@
-# The two small parts, exactly
+<a id="the-two-small-parts-exactly"></a>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../docs/assets/section-spec-the-two-small-parts-exactly-dark.svg">
+  <img src="../docs/assets/section-spec-the-two-small-parts-exactly-light.svg" alt="The two small parts, exactly" width="100%">
+</picture>
 
 This page describes the two parts that carry the promise of the project: the **decision** and the **copying of bytes**. Any program that follows this page can be tested with the same files. The tests are in `tests/shared.rs`. Set `OTHER_PROGRAM` to test another program.
 
-## Commands under test
+<a id="commands-under-test"></a>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../docs/assets/section-spec-commands-under-test-dark.svg">
+  <img src="../docs/assets/section-spec-commands-under-test-light.svg" alt="Commands under test" width="100%">
+</picture>
 
 | Command | What it does |
 | --- | --- |
@@ -11,7 +21,12 @@ This page describes the two parts that carry the promise of the project: the **d
 
 Both end with exit code 0.
 
-## The plan
+<a id="the-plan"></a>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../docs/assets/section-spec-the-plan-dark.svg">
+  <img src="../docs/assets/section-spec-the-plan-light.svg" alt="The plan" width="100%">
+</picture>
 
 A plan is a text file. Fields are separated by one tab. Lines end with one new line, the last line too.
 
@@ -41,7 +56,12 @@ The lines from `function` to `call` come once for each function. After the line 
 
 **Any other text is a broken plan, and a broken plan chooses nothing.** There is no error message, no guess and no use of the part that could be read.
 
-## The decision
+<a id="the-decision"></a>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../docs/assets/section-spec-the-decision-dark.svg">
+  <img src="../docs/assets/section-spec-the-decision-light.svg" alt="The decision" width="100%">
+</picture>
 
 The input is a plan and the words of one command. A function fits when all of this holds:
 
@@ -54,6 +74,11 @@ If exactly one function fits, it is chosen. If none or more than one fits, the c
 
 So the answer is always one function of the plan, or pass through. Nothing in the command can name a program that is not in the plan.
 
-## The copying
+<a id="the-copying"></a>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../docs/assets/section-spec-the-copying-dark.svg">
+  <img src="../docs/assets/section-spec-the-copying-light.svg" alt="The copying" width="100%">
+</picture>
 
 Output bytes are equal to the input bytes: same number, same order, same values. An empty input gives an empty output.

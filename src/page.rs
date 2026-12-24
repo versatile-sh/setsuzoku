@@ -22,46 +22,55 @@ pub fn print(table: &Table) -> String {
     let on: Vec<(&Switch, &Win)> =
         table.switches.iter().filter(|s| s.on).filter_map(|s| Some((s, s.win.as_ref()?))).collect();
     if !on.is_empty() {
-        text += "| On today | Runs in its place | Gain |\n| --- | --- | ---: |\n";
+        text += "| On today | Runs in its place | Gain |\n| --- | --- | --- |\n";
         for (_, win) in &on {
-            let gain = if win.is_of_whole_jobs() { "whole job cheaper by" } else { "output shorter by" };
+            let [total, typical] = win.change.in_words();
+            let gain = if win.is_of_whole_jobs() {
+                format!("whole jobs cost **{total}**; a typical job {typical}")
+            } else {
+                format!("**{total}** to read; a typical output {typical}")
+            };
             let place = match win.command.strip_prefix("pasted ") {
                 Some(kind) => format!("{} that you paste", kind.to_uppercase()),
                 None => format!("`{}`", win.command),
             };
-            let _ = writeln!(text, "| {place} | `{}` | {gain} **{}** |", win.runs, less(&win.change));
+            let _ = writeln!(text, "| {place} | `{}` | {gain} |", win.runs);
         }
         text += "\n";
     }
     let mut offers: Vec<(&Switch, &Offer)> =
         table.switches.iter().filter_map(|s| Some((s, s.offer.as_ref()?))).collect();
     offers.retain(|(_, offer)| offer.function.ends_with(PASTED));
-    offers.sort_by(|a, b| a.1.percent().total_cmp(&b.1.percent()));
+    offers.sort_by(|a, b| a.1.change.total().total_cmp(&b.1.change.total()));
     if !offers.is_empty() {
-        text +=
-            "| Text that you paste | Way | Whole job cheaper by | What it leaves out |\n| --- | --- | ---: | --- |\n";
+        text += "| Text that you paste | Way | Whole jobs cost | A typical job | What it leaves out |\n| --- | --- | ---: | ---: | --- |\n";
         for (switch, offer) in offers {
             let what = offer.function.trim_end_matches(PASTED);
             let what = what.strip_prefix("read ").unwrap_or(what);
             let lost = offer.loss.strip_suffix(" are missing").unwrap_or(&offer.loss);
-            let _ = writeln!(text, "| {what} | `{}` | **{}** | {lost} |", switch.id, less(&offer.change));
+            let [total, typical] = offer.change.in_words();
+            let _ = writeln!(text, "| {what} | `{}` | **{total}** | {typical} | {lost} |", switch.id);
         }
         text += "\n";
     }
     let taken = |command: &str| on.iter().any(|(_, win)| win.command == command);
     let mut wins: Vec<(&Switch, &Win)> =
         table.switches.iter().filter(|s| !s.on).filter_map(|s| Some((s, s.win.as_ref()?))).collect();
-    wins.sort_by(|a, b| a.1.percent().total_cmp(&b.1.percent()));
-    text += "| Command | Runs in its place | Shorter by | If that program is missing |\n| --- | --- | ---: | --- |\n";
-    let mut told: Vec<&str> = Vec::new();
+    wins.sort_by(|a, b| a.1.change.typical().total_cmp(&b.1.change.typical()));
+    text += "| Command | Runs in its place | To read | A typical output | If that program is missing |\n| --- | --- | ---: | ---: | --- |\n";
+    let mut first: Vec<&Win> = Vec::new();
     for (_, win) in wins.iter().filter(|(_, win)| !taken(&win.command)) {
-        if told.contains(&win.command.as_str()) {
-            continue;
+        if !first.iter().any(|told| told.command == win.command) {
+            first.push(win);
         }
-        told.push(&win.command);
+    }
+    first.sort_by(|a, b| a.change.total().total_cmp(&b.change.total()));
+    for win in first {
         let next = wins.iter().filter(|(_, w)| w.command == win.command).nth(1);
-        let next = next.map_or("nothing changes".into(), |(_, w)| format!("`{}`, {}", w.runs, less(&w.change)));
-        let _ = writeln!(text, "| `{}` | `{}` | **{}** | {next} |", win.command, win.runs, less(&win.change));
+        let next =
+            next.map_or("nothing changes".into(), |(_, w)| format!("`{}`, {} to read", w.runs, w.change.in_words()[0]));
+        let [total, typical] = win.change.in_words();
+        let _ = writeln!(text, "| `{}` | `{}` | **{total}** | {typical} | {next} |", win.command, win.runs);
     }
     text += "\n| What stays untouched | Why |\n| --- | --- |\n";
     let row = |all: &[&Switch], why: &str| {
@@ -107,8 +116,4 @@ pub fn today(table: &Table) -> String {
         count(&|s| !s.on && s.win.is_some()),
         count(&|s| s.offer.is_some()),
     )
-}
-
-fn less(change: &str) -> String {
-    format!("{}%", change.trim_start_matches('-'))
 }

@@ -412,7 +412,7 @@ fn waiting(store: &Store) -> Result<String> {
     let state = store.state()?;
     let mut text = heading(store, &state)?;
     let mut all: Vec<_> = store.status(&state)?.into_iter().filter(Status::asks).collect();
-    let key = |s: &Status| s.offer.as_ref().map(|o| (o.function.clone(), o.percent()));
+    let key = |s: &Status| s.offer.as_ref().map(|o| (o.function.clone(), o.change.total()));
     all.sort_by(|a, b| key(a).partial_cmp(&key(b)).unwrap_or(std::cmp::Ordering::Equal));
     if all.is_empty() {
         return Ok(text + "Nothing waits for your yes.\n");
@@ -420,6 +420,7 @@ fn waiting(store: &Store) -> Result<String> {
     text += "These ways made whole jobs cheaper, and each leaves something out. None runs before you say yes.\n";
     let mut before = None;
     for (s, o) in all.iter().filter_map(|s| Some((s, s.offer.as_ref()?))) {
+        let [total, typical] = o.change.in_words();
         if before != Some(&o.function) {
             text += &format!("\n{}\n", o.function);
         }
@@ -427,7 +428,10 @@ fn waiting(store: &Store) -> Result<String> {
         text += &format!("\n  {}  {}\n", s.id, s.what);
         for (name, says) in [
             ("leaves out", left_out(&o.loss)),
-            ("price", format!("{}% for a whole job, in {} independent examples", o.change, o.examples)),
+            (
+                "price",
+                format!("whole jobs cost {total}, a typical one {typical}, in {} independent examples", o.examples),
+            ),
             ("only for", o.jobs.clone()),
             ("recorded", o.recording.clone()),
             ("proof", format!("{PROOF}{}.md", o.proof)),
