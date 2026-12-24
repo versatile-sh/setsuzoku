@@ -1,0 +1,3 @@
+#!/bin/sh
+echo "(invented tool first-lines) the first 3 lines:"
+exec head -n 3 "$1"

@@ -1,0 +1,2 @@
+#!/bin/sh
+echo "(invented tool count-lines) $(wc -l < "$2") lines in $2"

@@ -1,0 +1,19 @@
+unit = "first-lines"
+version = "1.0"
+licence = "MIT"
+home = "https://example.invalid"
+files = ["tool"]
+
+[source]
+kind = "file"
+url = "https://example.invalid/first-lines"
+hash = "77389404759cc80b29c9ff34476f3c7bf15961f7c688f63b495829f5bcc60bab"
+
+[[function]]
+name = "text"
+what = "an invented tool that shows the start of a file"
+way = "instead"
+command = ["cat"]
+only_reads = true
+exits = [0]
+call = ["{unit}/tool", "{file}"]
