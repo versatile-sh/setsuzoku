@@ -1,0 +1,313 @@
+//! Calls the AI tool that is proven for a situation, unchanged, and otherwise changes nothing.
+#![no_main]
+
+mod claude;
+mod evidence;
+mod plan;
+mod run;
+mod shell;
+mod store;
+mod table;
+mod text;
+mod unit;
+
+use std::ffi::{CStr, OsStr};
+use std::os::unix::ffi::OsStrExt;
+use std::path::Path;
+use store::{State, Store};
+use table::Table;
+use text::{Doing, Result};
+
+const HELP: &str = "\
+ai-tool-select calls the AI tool that a benchmark has proven for a situation. Otherwise it changes nothing.
+
+See
+  list                        every function: on or off, and why
+  explain -- COMMAND          what would happen with this command, and why
+  log                         the changes so far
+
+Tools
+  unit add FILE [--from PATH] install a tool from its description; its download is checked by its hash
+  unit remove NAME            take a tool away
+
+Choices
+  table use FILE [--invented] use this table from the next session on
+  table compare FILE          what this table would change
+  switch FUNCTION on|off|auto overrule the table for one function
+  back                        undo the last change
+  off | on                    stop everything at once, or allow it again
+
+Claude Code
+  setup [--yes] [--anyway]    show the change of the settings; --yes makes it
+  removal [--yes]             show how to take it back; --yes does it
+
+For programs
+  run [--plan HASH] -- COMMAND
+  hook before|start
+  table make --results DIR --units DIR --version NAME [--from TEXT]
+  decide PLAN -- COMMAND      the decision alone
+  copy                        the copying alone
+";
+
+/// Starts without the usual preparation of Rust, which would change how signals reach the wrapped program.
+#[allow(clippy::missing_safety_doc)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn main(count: i32, words: *const *const libc::c_char) -> i32 {
+    let count = usize::try_from(count).unwrap_or(0);
+    let words: Vec<&[u8]> = (1..count).map(|i| unsafe { CStr::from_ptr(*words.add(i)) }.to_bytes()).collect();
+    match words.as_slice() {
+        [b"run", b"--plan", name, b"--", command @ ..] if !command.is_empty() => {
+            let name = std::str::from_utf8(name).unwrap_or_default();
+            let plan = Store::open().ok().and_then(|s| s.plan(name));
+            run::command(plan.as_ref(), command)
+        }
+        [b"run", b"--", command @ ..] if !command.is_empty() => {
+            let plan = Store::open().ok().and_then(|s| s.plan(&s.current_plan()?));
+            run::command(plan.as_ref(), command)
+        }
+        [b"hook", which] => claude::hook(std::str::from_utf8(which).unwrap_or_default()),
+        [b"decide", place, b"--", command @ ..] => {
+            let plan = std::fs::read(OsStr::from_bytes(place)).ok().and_then(|b| plan::parse(&b));
+            let chosen = plan.as_ref().and_then(|p| Some(p.functions[plan::decide(p, command)?].id.as_slice()));
+            run::write_all(1, &[chosen.unwrap_or(b"pass through"), b"\n"].concat());
+        }
+        [b"copy"] => copy(),
+        _ => {
+            let words: Option<Vec<&str>> = words.iter().map(|w| std::str::from_utf8(w).ok()).collect();
+            let done = words.ok_or("the arguments are not plain text".to_string()).and_then(|w| person(&w));
+            match done {
+                Ok(text) => run::write_all(1, text.as_bytes()),
+                Err(why) => {
+                    run::write_all(2, format!("ai-tool-select: {why}\n").as_bytes());
+                    return 1;
+                }
+            }
+        }
+    }
+    0
+}
+
+fn copy() {
+    let mut buffer = [0; 1 << 16];
+    loop {
+        let got = unsafe { libc::read(0, buffer.as_mut_ptr().cast(), buffer.len()) };
+        if got <= 0 {
+            return;
+        }
+        run::write_all(1, &buffer[..got as usize]);
+    }
+}
+
+fn person(words: &[&str]) -> Result<String> {
+    let store = Store::open()?;
+    match words {
+        [] | ["help" | "--help" | "-h"] => Ok(HELP.into()),
+        ["--version"] => Ok(format!("ai-tool-select {}\n", env!("CARGO_PKG_VERSION"))),
+        ["list"] => list(&store),
+        ["explain", "--", command @ ..] if !command.is_empty() => explain(&store, command),
+        ["log"] => Ok(store.log().iter().map(|(name, why)| format!("{}  {why}\n", &name[..12])).collect()),
+        ["unit", "add", manifest] => add(&store, manifest, None),
+        ["unit", "add", manifest, "--from", place] => add(&store, manifest, Some(Path::new(place))),
+        ["unit", "remove", name] => store.remove(name).map(|()| format!("{name} is gone.\n")),
+        ["table", "use", place] => use_table(&store, place, false),
+        ["table", "use", place, "--invented"] => use_table(&store, place, true),
+        ["table", "compare", place] => {
+            let state = store.state()?;
+            difference(&store, &state, &Table::load(Path::new(place))?)
+        }
+        ["table", "make", rest @ ..] => make_table(rest),
+        ["switch", id, wish @ ("on" | "off" | "auto")] => switch(&store, id, wish),
+        ["back"] => Ok(format!("Undone: {}.\n{NEXT}", store.back()?)),
+        ["off"] => store.set_off(true).map(|()| "Everything is off, also in sessions that run now.\n".into()),
+        ["on"] => store.set_off(false).map(|()| "The switches count again.\n".into()),
+        ["setup", options @ ..] => setup(&store, options),
+        ["removal", options @ ..] => removal(&store, options),
+        _ => Err(format!("this is not known: {}\nTry: ai-tool-select help", words.join(" "))),
+    }
+}
+
+const NEXT: &str = "It counts from the next session on. A session that runs now keeps its choices.\n";
+
+fn heading(store: &Store, state: &State) -> Result<String> {
+    let mut text = match store.table(state)? {
+        None => "No table is in use, so every command passes through unchanged.\n".to_string(),
+        Some(t) => format!(
+            "Table {}{}, from {}\n",
+            t.version,
+            if t.invented { " (INVENTED, for a demonstration)" } else { "" },
+            t.from
+        ),
+    };
+    if store.is_off() {
+        text += "Everything is switched off at the moment. `ai-tool-select on` allows the switches again.\n";
+    }
+    Ok(text)
+}
+
+fn list(store: &Store) -> Result<String> {
+    let state = store.state()?;
+    let all = store.status(&state)?;
+    let on = all.iter().filter(|s| s.on).count();
+    let mut text = heading(store, &state)?;
+    text += &match (all.len(), on) {
+        (0, _) => "No tool is installed.\n".to_string(),
+        (n, 0) => format!("0 of {n} functions are on. Every command passes through unchanged.\n"),
+        (n, on) => format!("{on} of {n} functions are on. Everything else passes through unchanged.\n"),
+    };
+    for s in all {
+        text += &format!("\n{:<4}{}  {}\n    {}\n", if s.on { "on" } else { "off" }, s.id, s.what, s.why);
+    }
+    Ok(text)
+}
+
+fn explain(store: &Store, command: &[&str]) -> Result<String> {
+    let state = store.state()?;
+    let mut text = heading(store, &state)?;
+    let words: Vec<&[u8]> = command.iter().map(|w| w.as_bytes()).collect();
+    let mut answer = None;
+    for s in store.status(&state)? {
+        let Some(function) = s.function.filter(|f| plan::matches(f, &words)) else { continue };
+        text += &format!("{:<4}{}  {}\n    {}\n", if s.on { "on" } else { "off" }, s.id, s.what, s.why);
+        if s.on && !store.is_off() {
+            let call = plan::fill(&function, &words);
+            let call: Vec<_> = call.iter().map(|w| shell::quoted(&String::from_utf8_lossy(w))).collect();
+            let when = match function.output {
+                None => "Runs instead".to_string(),
+                Some((kind, least, most)) => {
+                    format!(
+                        "Reads the output, if it is {} of {least} to {most} bytes",
+                        format!("{kind:?}").to_lowercase()
+                    )
+                }
+            };
+            answer = Some(format!(
+                "{when}: {}\nIf that fails, the command counts as if nothing were installed.\n",
+                call.join(" ")
+            ));
+        }
+    }
+    if answer.is_none() && !text.contains("\n    ") {
+        text += "No installed function was made for this command.\n";
+    }
+    Ok(text + &answer.unwrap_or("Passes through unchanged.\n".into()))
+}
+
+fn add(store: &Store, manifest: &str, from: Option<&Path>) -> Result<String> {
+    let unit = store.add(Path::new(manifest), from)?;
+    let names: Vec<_> = unit.functions.iter().map(|e| unit.id(e)).collect();
+    Ok(format!(
+        "{} {} is installed, and its hash is right. Licence {}, {}\nFunctions: {}\n",
+        unit.unit,
+        unit.version,
+        unit.licence,
+        unit.home,
+        names.join(", ")
+    ))
+}
+
+fn difference(store: &Store, state: &State, table: &Table) -> Result<String> {
+    let old = store.status(state)?;
+    let new = store.status_with(Some(table), &state.by_hand)?;
+    let mut text = String::new();
+    for (a, b) in old.iter().zip(&new).filter(|(a, b)| a.on != b.on) {
+        text +=
+            &format!("{:<4}{}\n    before: {}\n    now:    {}\n", if b.on { "on" } else { "off" }, b.id, a.why, b.why);
+    }
+    if text.is_empty() {
+        text = "No switch changes.\n".into();
+    }
+    Ok(text)
+}
+
+fn use_table(store: &Store, place: &str, invented: bool) -> Result<String> {
+    let table = Table::load(Path::new(place))?;
+    if table.invented && !invented {
+        return Err("this table is invented and proves nothing. For a demonstration, add --invented".into());
+    }
+    let mut state = store.state()?;
+    let text = difference(store, &state, &table)?;
+    state.table = Some(store.keep_table(&table)?);
+    store.enter(&state, &format!("table {}", table.version))?;
+    Ok(format!("Table {} is in use.\n{text}{NEXT}", table.version))
+}
+
+fn switch(store: &Store, id: &str, wish: &str) -> Result<String> {
+    let mut state = store.state()?;
+    if !store.status(&state)?.iter().any(|s| s.id == id) {
+        return Err(format!("{id} is not a function of an installed tool. See: ai-tool-select list"));
+    }
+    match wish {
+        "auto" => state.by_hand.remove(id),
+        other => state.by_hand.insert(id.into(), other == "on"),
+    };
+    store.enter(&state, &format!("switch {id} {wish}"))?;
+    let now = store.status(&state)?.into_iter().find(|s| s.id == id);
+    let now = now.map_or(String::new(), |s| format!("{} is {}: {}\n", s.id, if s.on { "on" } else { "off" }, s.why));
+    Ok(format!("{now}{NEXT}"))
+}
+
+fn make_table(words: &[&str]) -> Result<String> {
+    let mut given = std::collections::BTreeMap::new();
+    for pair in words.chunks(2) {
+        let [name @ ("--results" | "--units" | "--version" | "--from"), value] = pair else {
+            return Err("table make needs --results DIR --units DIR --version NAME, and may have --from TEXT".into());
+        };
+        given.insert(*name, *value);
+    }
+    let one = |name: &str| given.get(name).copied().ok_or(format!("{name} is missing"));
+    let folder = std::fs::read_dir(one("--units")?).doing("cannot read the units")?;
+    let mut places: Vec<_> =
+        folder.flatten().map(|f| f.path()).filter(|p| p.extension() == Some("toml".as_ref())).collect();
+    places.sort();
+    let units = places.iter().map(|p| unit::Unit::read(p)).collect::<Result<Vec<_>>>()?;
+    let from = given.get("--from").copied().unwrap_or("ai-tool-bench");
+    evidence::make_table(Path::new(one("--results")?), &units, one("--version")?, from)?.print()
+}
+
+fn setup(store: &Store, options: &[&str]) -> Result<String> {
+    if options.iter().any(|o| !["--yes", "--anyway"].contains(o)) {
+        return Err("setup knows --yes and --anyway".into());
+    }
+    let on = store.status(&store.state()?)?.iter().filter(|s| s.on).count();
+    let change = claude::setup()?;
+    if change.is_nothing() {
+        return Ok("The setup is already there.\n".into());
+    }
+    let mut text = format!("{}\n{}", change.path.display(), change.show());
+    for note in &change.notes {
+        text += &format!("Note: {note}\n");
+    }
+    if on == 0 && !options.contains(&"--anyway") {
+        return Ok(
+            text + "\nNothing is switched on, so this would cost time and change nothing. Nothing was written. Add --anyway to do it.\n"
+        );
+    }
+    if !options.contains(&"--yes") {
+        return Ok(text + "\nThis is a preview. Nothing was written. Add --yes to do it.\n");
+    }
+    change.make(store, true)?;
+    Ok(text + "\nDone. It counts from the next session on. `ai-tool-select removal` takes it back.\n")
+}
+
+fn removal(store: &Store, options: &[&str]) -> Result<String> {
+    if options.iter().any(|o| *o != "--yes") {
+        return Err("removal knows --yes".into());
+    }
+    let change = claude::removal(store)?;
+    if change.is_nothing() {
+        return Ok("The settings hold nothing of this program.\n".into());
+    }
+    let mut text = format!("{}\n{}", change.path.display(), change.show());
+    for note in &change.notes {
+        text += &format!("Note: {note}\n");
+    }
+    if !options.contains(&"--yes") {
+        return Ok(text + "\nThis is a preview. Nothing was written. Add --yes to do it.\n");
+    }
+    change.make(store, false)?;
+    Ok(text
+        + &format!(
+            "\nDone. Units and tables stay in {}; delete that folder to remove them too.\n",
+            store.root.display()
+        ))
+}
