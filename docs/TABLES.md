@@ -25,9 +25,9 @@ Every other call stays as it is, too. The program becomes your command, with the
 <!-- made: tested -->
 | Tested, but this program cannot call it | For what | Result |
 | --- | --- | --- |
-| codemod 2.2.1 | make the same change in many places | its test with whole jobs is not complete yet |
+| codemod 2.2.1 | make the same change in many places | it saves nothing that is proven |
 | comby 1.9.0 | make the same change in many places | it saves nothing that is proven |
-| graphify 0.9.133 | ask how a code base hangs together | its test with whole jobs is not complete yet |
+| graphify 0.9.133 | ask how a code base hangs together | It won. You can install it yourself. |
 | yq 4.55.1 | read a JSON file | it saves nothing that is proven |
 | yek 0.26.0 | read a whole folder | it loses information |
 <!-- /made -->
