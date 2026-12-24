@@ -36,24 +36,31 @@ fn answers(home: &Home, command: &[&str]) -> String {
     String::from_utf8(home.run(command).stdout).unwrap()
 }
 
-fn before(home: &Home, session: &str, command: &str) -> Option<Value> {
-    let input = json!({"session_id": session, "cwd": text(&home.path("work")), "tool_name": "Bash", "permission_mode": "bypassPermissions",
-        "tool_input": {"command": command, "description": "d", "timeout": 5000}});
-    let answer = home.hook("before", &input.to_string());
+/// What the hook answers after a command that printed `printed`.
+fn after(home: &Home, session: &str, command: &str, more: Value) -> Option<Value> {
+    let mut input = json!({"session_id": session, "cwd": text(&home.path("work")), "tool_name": "Bash",
+        "permission_mode": "default", "tool_input": {"command": command}, "duration_ms": 5,
+        "tool_response": {"stdout": "original", "stderr": "", "interrupted": false, "isImage": false}});
+    for (name, value) in more.as_object().unwrap() {
+        match value.as_object() {
+            Some(inner) => inner.iter().for_each(|(k, v)| input[name][k] = v.clone()),
+            None => input[name] = value.clone(),
+        }
+    }
+    let answer = home.hook("after", &input.to_string());
     (!answer.is_empty()).then(|| serde_json::from_str(&answer).unwrap())
 }
 
-fn rewritten(home: &Home, session: &str, command: &str) -> Option<String> {
-    let answer = before(home, session, command)?;
-    Some(answer["hookSpecificOutput"]["updatedInput"]["command"].as_str().unwrap().to_string())
+/// What Claude reads after this command in this session.
+fn reads(home: &Home, session: &str, command: &str) -> String {
+    let answer = after(home, session, command, json!({}));
+    answer.map_or("original".into(), |a| {
+        a["hookSpecificOutput"]["updatedToolOutput"]["stdout"].as_str().unwrap().to_string()
+    })
 }
 
 fn start(home: &Home, session: &str) -> String {
     home.hook("start", &json!({"session_id": session, "hook_event_name": "SessionStart"}).to_string())
-}
-
-fn shell(home: &Home, line: &str) -> String {
-    String::from_utf8(home.start("sh").args(["-c", line]).output().unwrap().stdout).unwrap()
 }
 
 #[test]
@@ -234,93 +241,89 @@ fn a_running_session_keeps_its_choices() {
     start(&home, "second");
     start(&home, "first");
 
-    let line = rewritten(&home, "first", "show -s x").unwrap();
-    assert!(line.starts_with(PROGRAM) && line.ends_with(" -- show -s x"), "{line}");
-    assert_eq!(shell(&home, &line), "alpha\n");
-    assert_eq!(rewritten(&home, "first", "read-it"), None);
-    assert_eq!(rewritten(&home, "second", "show"), None);
-    assert_eq!(shell(&home, &rewritten(&home, "second", "read-it").unwrap()), "beta\n");
-    assert_eq!(rewritten(&home, "never-started", "read-it"), None);
+    assert_eq!(
+        (reads(&home, "first", "show -s x"), reads(&home, "first", "read-it")),
+        ("alpha".into(), "original".into())
+    );
+    assert_eq!((reads(&home, "second", "show"), reads(&home, "second", "read-it")), ("original".into(), "beta".into()));
+    assert_eq!(reads(&home, "never-started", "read-it"), "original");
 
     home.say(&["off"]);
-    assert_eq!(rewritten(&home, "first", "show"), None);
-    assert_eq!(shell(&home, &line), "original\n", "off counts at once, even for a line that is already on its way");
+    assert_eq!(reads(&home, "first", "show"), "original", "off counts at once");
     home.say(&["on"]);
-    assert!(rewritten(&home, "first", "show").is_some());
+    assert_eq!(reads(&home, "first", "show"), "alpha");
 }
 
 #[test]
-fn the_hook_changes_the_command_and_nothing_else() {
+fn the_hook_changes_the_output_and_nothing_else() {
     let home = ready();
     home.say(&["switch", "alpha.f", "on"]);
     start(&home, "s");
-    let answer = before(&home, "s", "show 'a b'").unwrap();
-    let inside = &answer["hookSpecificOutput"];
-    assert_eq!(inside.as_object().unwrap().len(), 2, "no decision about permission: {answer}");
-    assert_eq!(inside["updatedInput"]["description"], "d");
-    assert_eq!(inside["updatedInput"]["timeout"], 5000);
+    let answer = after(&home, "s", "show 'a b'", json!({})).unwrap();
+    let new = json!({"stdout": "alpha", "stderr": "", "interrupted": false, "isImage": false});
+    assert_eq!(answer, json!({"hookSpecificOutput": {"hookEventName": "PostToolUse", "updatedToolOutput": new}}));
     for command in
         ["show | cat", "show > x", "show; rm x", "A=1 show", "show $X", "show *", "shown", "show -t", "sudo show", ""]
     {
-        assert_eq!(before(&home, "s", command), None, "{command}");
+        assert_eq!(reads(&home, "s", command), "original", "{command}");
     }
     for input in ["", "{", "[]", "{}", r#"{"session_id":"s","tool_name":"Read","tool_input":{"command":"show"}}"#] {
-        assert_eq!(home.hook("before", input), "", "{input}");
+        assert_eq!(home.hook("after", input), "", "{input}");
         assert_eq!(home.hook("start", input), "", "{input}");
     }
 }
 
 #[test]
-fn a_rule_of_the_user_about_a_program_keeps_the_wrapper_away() {
+fn an_output_that_is_not_plain_stays_as_it_is() {
     let home = ready();
     home.say(&["switch", "alpha.f", "on"]);
     start(&home, "s");
-    let with = |file: &str, kind: &str, rule: &str| {
-        home.write(file, json!({"permissions": {kind: [rule]}}).to_string());
-        let found = before(&home, "s", "show").is_some();
-        std::fs::remove_file(home.path(file)).unwrap();
-        found
-    };
-    for file in ["home/.claude/settings.json", "work/.claude/settings.json", "work/.claude/settings.local.json"] {
-        for rule in ["Bash(show:*)", "Bash(show)", "Bash(show -x)", "Bash", "Bash(*)", "Bash(sho*)", "*"] {
-            assert!(!with(file, "deny", rule) && !with(file, "ask", rule), "{file} {rule}");
-        }
-        assert!(
-            with(file, "deny", "Bash(rm:*)") && with(file, "deny", "Read(x)") && with(file, "allow", "Bash(show:*)")
-        );
+    let odd = [
+        json!({"tool_response": {"stderr": "a warning"}}),
+        json!({"tool_response": {"interrupted": true}}),
+        json!({"tool_response": {"isImage": true}}),
+        json!({"tool_response": {"persistedOutputPath": "/x"}}),
+        json!({"tool_response": {"somethingNew": 1}}),
+        json!({"tool_response": {"stdout": 7}}),
+        json!({"tool_response": "original"}),
+        json!({"tool_name": "Read"}),
+        json!({"duration_ms": 1001}),
+        json!({"cwd": "/no/such/folder"}),
+    ];
+    for more in odd {
+        assert_eq!(after(&home, "s", "show", more.clone()), None, "{more}");
     }
-    home.write("home/.claude/settings.json", "{ broken");
-    assert_eq!(before(&home, "s", "show"), None);
+    assert!(after(&home, "s", "show", json!({"tool_response": {"noOutputExpected": true}})).is_some());
+    let as_long = json!({"tool_response": {"stdout": "12345"}});
+    assert_eq!(after(&home, "s", "show", as_long), None, "a text that is not shorter helps nobody");
 }
 
 #[test]
-fn the_hook_never_causes_a_new_question() {
-    let home = ready();
+fn a_tool_that_fails_after_the_command_was_never_there() {
+    for script in ["echo a; exit 3", "echo a; echo b >&2", "exit 0", "kill -9 $$", "printf '\\377'"] {
+        let home = Home::new();
+        home.install(&Tool { name: "alpha", script, entry: SHOW.entry }, "1.0");
+        home.say(&["switch", "alpha.f", "on"]);
+        start(&home, "s");
+        assert_eq!(reads(&home, "s", "show"), "original", "{script}");
+    }
+}
+
+#[test]
+fn a_filter_reads_the_file_that_the_command_printed() {
+    let home = Home::new();
+    let entry = "way = \"filter\"\ncommand = [\"cat\"]\nendings = [\".json\"]\noutput = { kind = \"json\", least = 2, most = 100 }\ncall = [\"{unit}/tool\", \"{file}\"]";
+    home.install(&Tool { name: "alpha", script: "tr -d ' \\n' < \"$1\"", entry }, "1.0");
     home.say(&["switch", "alpha.f", "on"]);
     start(&home, "s");
-    let ask = |mode: &str| {
-        let input = json!({"session_id": "s", "cwd": text(&home.path("work")), "tool_name": "Bash", "permission_mode": mode,
-            "tool_input": {"command": "show"}});
-        !home.hook("before", &input.to_string()).is_empty()
+    home.write("work/a.json", "{\n  \"a\": 1\n}\n");
+    let printed = |stdout: &str| {
+        let answer = after(&home, "s", "cat a.json", json!({"tool_response": {"stdout": stdout}}))?;
+        Some(answer["hookSpecificOutput"]["updatedToolOutput"]["stdout"].as_str().unwrap().to_string())
     };
-    let started = |flag: &str| {
-        let input = json!({"session_id": "s", "tool_name": "Bash", "permission_mode": "bypassPermissions", "tool_input": {"command": "show"}});
-        let line = "printf %s \"$2\" | { \"$1\" hook before; true; }";
-        !home
-            .start("sh")
-            .args(["-c", line, "sh", PROGRAM, &input.to_string(), flag])
-            .output()
-            .unwrap()
-            .stdout
-            .is_empty()
-    };
-    assert!(started("--verbose") && !started("--disallowedTools") && !started("--settings=x"));
-    let modes = ["default", "acceptEdits", "plan", "auto", "dontAsk", ""];
-    assert!(ask("bypassPermissions") && !modes.iter().any(|m| ask(m)));
-    home.write("home/.claude/settings.json", json!({"permissions": {"allow": ["Bash(show:*)", "Read"]}}).to_string());
-    assert!(!modes.iter().any(|m| ask(m)), "the user allowed one program, not the wrapper");
-    home.write("home/.claude/settings.json", json!({"permissions": {"allow": ["Bash"]}}).to_string());
-    assert!(modes.iter().all(|m| ask(m)));
+    assert_eq!(printed("{\n  \"a\": 1\n}").unwrap(), "{\"a\":1}");
+    assert_eq!(printed("{\n  \"a\": 2\n}"), None, "the file is not the one that was printed");
+    assert_eq!(printed("cat: a.json: no such file"), None);
 }
 
 #[test]
@@ -351,7 +354,7 @@ fn setup_shows_first_and_goes_back_to_the_same_bytes() {
     home.say(&["setup", "--yes"]);
     let settings: Value = serde_json::from_str(&now()).unwrap();
     assert_eq!(settings["hooks"]["Stop"][0]["hooks"][0]["command"], "mine");
-    assert_eq!(settings["hooks"]["PreToolUse"][0]["hooks"][0]["args"], json!(["hook", "before"]));
+    assert_eq!(settings["hooks"]["PostToolUse"][0]["hooks"][0]["args"], json!(["hook", "after"]));
     assert_eq!(settings["hooks"]["SessionStart"][0]["hooks"][0]["command"], PROGRAM);
     assert!(home.say(&["setup", "--yes"]).contains("already there"));
 
@@ -369,15 +372,15 @@ fn removal_keeps_what_others_wrote_since() {
     home.say(&["setup", "--yes", "--anyway"]);
     let mut settings: Value = serde_json::from_slice(&std::fs::read(&place).unwrap()).unwrap();
     settings["model"] = "new".into();
-    settings["hooks"]["PreToolUse"]
+    settings["hooks"]["PostToolUse"]
         .as_array_mut()
         .unwrap()
         .push(json!({"matcher": "Bash", "hooks": [{"type": "command", "command": "rtk"}]}));
     std::fs::write(&place, settings.to_string()).unwrap();
-    assert!(home.say(&["setup", "--anyway"]).contains("another hook looks at Bash commands too"));
+    assert!(home.say(&["setup", "--anyway"]).contains("another hook looks at the output of Bash too"));
     home.say(&["removal", "--yes"]);
     let left: Value = serde_json::from_slice(&std::fs::read(&place).unwrap()).unwrap();
-    let want = json!({"hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "rtk"}]}]}, "model": "new"});
+    let want = json!({"hooks": {"PostToolUse": [{"matcher": "Bash", "hooks": [{"type": "command", "command": "rtk"}]}]}, "model": "new"});
     assert_eq!(left, want);
 }
 
@@ -389,7 +392,7 @@ fn a_setup_without_a_settings_file_leaves_none_behind() {
     assert!(place.exists());
     home.say(&["removal", "--yes"]);
     assert!(!place.exists());
-    for odd in ["[]", "{\"hooks\": 1}", "{ broken", "{\"hooks\": {\"PreToolUse\": {}}}"] {
+    for odd in ["[]", "{\"hooks\": 1}", "{ broken", "{\"hooks\": {\"PostToolUse\": {}}}"] {
         std::fs::write(&place, odd).unwrap();
         home.refused(&["setup", "--yes", "--anyway"]);
         assert_eq!(std::fs::read_to_string(&place).unwrap(), odd);
@@ -407,10 +410,6 @@ fn tested() -> (Home, String) {
     let (_, script) = home.manifest(&tool, "1.0");
     let hash = common::sum(&std::fs::read(script).unwrap());
     (home, hash)
-}
-
-fn in_session(home: &Home, session: &str) -> String {
-    rewritten(home, session, "show").map_or_else(|| "original\n".into(), |line| shell(home, &line))
 }
 
 /// Walks through the same three releases for both kinds of source: no proof yet, proof, proof lost.
@@ -442,8 +441,8 @@ fn follows_the_results(home: &Home, source: &str, extra: &[&str], release: impl 
     );
     start(home, "three");
 
-    let seen = ["one", "two", "three"].map(|s| in_session(home, s));
-    assert_eq!(seen, ["original\n", "alpha\n", "original\n"], "each session keeps what it started with");
+    let seen = ["one", "two", "three"].map(|s| reads(home, s, "show"));
+    assert_eq!(seen, ["original", "alpha", "original"], "each session keeps what it started with");
     assert_eq!(home.say(&["log"]).lines().count(), 3, "an update without news leaves no trace");
     home.say(&["back"]);
     assert_eq!(answers(home, &["show"]), "alpha\n");

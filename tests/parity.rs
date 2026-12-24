@@ -173,15 +173,22 @@ fn a_command_that_gets_input_is_left_alone() {
 
 #[test]
 fn a_filter_gives_what_the_tool_makes_of_the_output() {
-    let home = Home::with(&tool("echo filtered; cat", FILTER));
+    let home = Home::with(&tool("echo it: $(cat | tr -dc 0-9)", FILTER));
     home.command("show", "echo '{\"a\": 1}'; echo note >&2");
     let done = home.run(&["show"]);
-    assert_eq!((done.stdout.as_slice(), done.stderr.as_slice()), (&b"filtered\n{\"a\": 1}\n"[..], &b"note\n"[..]));
+    assert_eq!((done.stdout.as_slice(), done.stderr.as_slice()), (&b"it: 1\n"[..], &b"note\n"[..]));
+}
+
+#[test]
+fn a_filter_never_makes_an_output_longer() {
+    let home = Home::with(&tool("echo '{\"a\":  1}'", FILTER));
+    home.command("show", "echo '{\"a\": 1}'");
+    same(&home.run(&["show"]), &home.direct(&["show"]), "longer than the original");
 }
 
 #[test]
 fn a_filter_leaves_everything_else_alone() {
-    let home = Home::with(&tool("echo filtered", FILTER));
+    let home = Home::with(&tool("echo s", FILTER));
     let originals = [
         ("not the kind", "echo no json"),
         ("almost the kind", "echo '{\"a\": 1'"),
@@ -201,9 +208,9 @@ fn a_filter_leaves_everything_else_alone() {
     let mixed =
         |start: &str| home.start("sh").args(["-c", &format!("{start} show 2>&1"), "sh", PROGRAM]).output().unwrap();
     same(&mixed("\"$1\" run --"), &mixed(""), "errors between the output");
-    let text = Home::with(&tool("echo filtered", &FILTER.replace("json", "text")));
+    let text = Home::with(&tool("echo s", &FILTER.replace("json", "text")));
     text.command("show", "echo some output; echo note >&2");
-    assert_eq!(text.run(&["show"]).stdout, b"filtered\n");
+    assert_eq!(text.run(&["show"]).stdout, b"s\n");
     let done = text.start("sh").args(["-c", "\"$1\" run -- show 2>&1", "sh", PROGRAM]).output().unwrap();
     assert_eq!(done.stdout, b"some output\nnote\n", "text and errors in one place cannot be told apart");
 }
@@ -219,7 +226,7 @@ fn a_filter_that_fails_was_never_there() {
 
 #[test]
 fn a_slow_command_is_not_held_back() {
-    let home = Home::with(&tool("echo filtered", FILTER));
+    let home = Home::with(&tool("echo s", FILTER));
     home.command("show", "echo '{\"a\": 1}'; sleep 6");
     let mut child = home.start(PROGRAM).args(["run", "--", "show"]).stdout(Stdio::piped()).spawn().unwrap();
     let begun = Instant::now();

@@ -53,6 +53,28 @@ pub fn at_start(function: &Function, input: &[u8]) -> Option<Vec<u8>> {
     (done.exit == Exit::Code(0) && done.error.is_empty()).then_some(done.output)
 }
 
+/// The shorter text for a command that already ran and printed `output`, or nothing when the original has to stay.
+pub fn afterwards(function: &Function, words: &[&[u8]], output: &[u8]) -> Option<Vec<u8>> {
+    let call = plan::fill(function, words);
+    let done = match function.way {
+        Way::Session => return None,
+        Way::Instead => capture(function, &call, None, false)?,
+        Way::Filter if !plan::fits(function, output) => return None,
+        Way::Filter => {
+            let file = plan::file(function, words);
+            if let Some(file) = file {
+                let bytes = std::fs::read(OsStr::from_bytes(file)).ok()?;
+                (bytes.trim_ascii() == output.trim_ascii()).then_some(())?;
+            }
+            capture(function, &call, file.is_none().then_some(output), false)?
+        }
+    };
+    let Exit::Code(code) = done.exit else { return None };
+    let worked = code == 0 || function.way == Way::Instead && function.exits.contains(&code);
+    let text = done.output.trim_ascii_end();
+    (worked && done.error.is_empty() && !text.is_empty() && text.len() < output.len()).then(|| text.to_vec())
+}
+
 fn instead(function: &Function, words: &[&[u8]]) {
     if !reads_nothing(0) {
         return;
@@ -99,11 +121,12 @@ fn filter(function: &Function, words: &[&[u8]]) {
     let exit = watch.finish();
     drop(watch);
     if exit == Exit::Code(0) && plan::fits(function, &held) {
-        let by_path = function.call.iter().any(|w| w == b"{file}");
+        let by_path = plan::file(function, words).is_some();
         if let Some(done) = capture(function, &plan::fill(function, words), (!by_path).then_some(&held), false)
             && done.exit == Exit::Code(0)
             && done.error.is_empty()
             && !done.output.is_empty()
+            && done.output.len() < held.len()
         {
             write_all(1, &done.output);
             leave(0)

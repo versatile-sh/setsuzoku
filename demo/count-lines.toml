@@ -7,7 +7,7 @@ files = ["tool"]
 [source]
 kind = "file"
 url = "https://example.invalid/count-lines"
-hash = "3e172e237226d46f2b9782001b3d1129e2388907ae4900674840bc5e31740f86"
+hash = "ce2a17df447b847e10040955481dc3189208946d9be60025e6f6cb1505f63eca"
 
 [[function]]
 name = "files"

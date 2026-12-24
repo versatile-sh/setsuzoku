@@ -49,7 +49,7 @@ Claude Code
 
 For programs
   run [--plan HASH] -- COMMAND
-  hook before|start
+  hook after|start
   table make SOURCE --units DIR
   decide PLAN -- COMMAND      the decision alone
   copy                        the copying alone

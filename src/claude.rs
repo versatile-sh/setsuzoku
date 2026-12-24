@@ -7,7 +7,10 @@ use serde_json::{Map, Value, json};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
-const EVENTS: [(&str, &str); 2] = [("PreToolUse", "before"), ("SessionStart", "start")];
+const EVENTS: [(&str, &str); 2] = [("PostToolUse", "after"), ("SessionStart", "start")];
+
+/// A command that took longer than this does not run a second time inside a tool.
+const LONGEST_AGAIN_MS: u64 = 1000;
 
 /// Answers a hook. Every problem ends in silence, and then Claude Code goes on as if there were no hook.
 pub fn hook(which: &str) {
@@ -16,7 +19,7 @@ pub fn hook(which: &str) {
     let Ok(store) = Store::open() else { return };
     let Ok(news) = serde_json::from_slice::<Value>(&input) else { return };
     let answer = match which {
-        "before" => before(&store, &news).map(|a| a.to_string().into_bytes()),
+        "after" => after(&store, &news).map(|a| a.to_string().into_bytes()),
         "start" => start(&store, &news, &input),
         _ => None,
     };
@@ -32,65 +35,33 @@ fn start(store: &Store, news: &Value, input: &[u8]) -> Option<Vec<u8>> {
     run::unchanged(function).then(|| run::at_start(function, input)).flatten()
 }
 
-/// Puts the wrapper in front of a command that a function was made for. It never answers a question of permission.
-fn before(store: &Store, news: &Value) -> Option<Value> {
+/// Gives Claude the shorter text in place of what a command printed. The command itself ran untouched, under the rules
+/// of the user, so there is nothing to ask.
+fn after(store: &Store, news: &Value) -> Option<Value> {
     if news["tool_name"] != "Bash" {
         return None;
     }
-    let name = store.pinned(news["session_id"].as_str()?)?;
-    let plan = store.plan(&name)?;
-    let command = news["tool_input"]["command"].as_str()?;
-    let words = shell::simple(command)?;
+    let plan = store.plan(&store.pinned(news["session_id"].as_str()?)?)?;
+    let words = shell::simple(news["tool_input"]["command"].as_str()?)?;
     let words: Vec<&[u8]> = words.iter().map(Vec::as_slice).collect();
-    plan::decide(&plan, &words)?;
-    if !stays_within_the_rules(words[0], news) {
+    let function = &plan.functions[plan::decide(&plan, &words)?];
+    let response = &news["tool_response"];
+    let output = response["stdout"].as_str().filter(|_| is_plain(response))?;
+    if news["duration_ms"].as_u64().is_some_and(|took| took > LONGEST_AGAIN_MS) || !run::unchanged(function) {
         return None;
     }
-    let own = std::env::current_exe().ok()?;
-    let mut changed = news["tool_input"].clone();
-    changed["command"] = format!("{} run --plan {name} -- {command}", shell::quoted(own.to_str()?)).into();
-    Some(json!({"hookSpecificOutput": {"hookEventName": "PreToolUse", "updatedInput": changed}}))
+    std::env::set_current_dir(news["cwd"].as_str()?).ok()?;
+    let shorter = String::from_utf8(run::afterwards(function, &words, output.as_bytes())?).ok()?;
+    let mut changed = response.clone();
+    changed["stdout"] = shorter.into();
+    Some(json!({"hookSpecificOutput": {"hookEventName": "PostToolUse", "updatedToolOutput": changed}}))
 }
 
-/// Whether the change of the command stays unseen by the rules of the user. Claude Code judges the changed command,
-/// so a rule about the program would no longer count, and a command that needs no question would get one.
-fn stays_within_the_rules(program: &[u8], news: &Value) -> bool {
-    let Ok(program) = std::str::from_utf8(program) else { return false };
-    let mut files =
-        vec![PathBuf::from("/etc/claude-code/managed-settings.json"), settings_folder().join("settings.json")];
-    let project = std::env::var_os("CLAUDE_PROJECT_DIR").map(PathBuf::from);
-    for folder in project.into_iter().chain(news["cwd"].as_str().map(PathBuf::from)) {
-        files.extend(["settings.json", "settings.local.json"].map(|f| folder.join(".claude").join(f)));
-    }
-    if started_with_rules() {
-        return false;
-    }
-    let mut free = news["permission_mode"] == "bypassPermissions";
-    for file in files {
-        let Ok(bytes) = std::fs::read(file) else { continue };
-        let Ok(settings) = serde_json::from_slice::<Value>(&bytes) else { return false };
-        let rules = |kind: &str| settings["permissions"][kind].as_array().cloned().unwrap_or_default();
-        let limits = [rules("deny"), rules("ask")].concat();
-        if limits.iter().filter_map(Value::as_str).any(|rule| names(rule, program)) {
-            return false;
-        }
-        free |= rules("allow").iter().any(|rule| rule == "Bash" || rule == "Bash(*)");
-    }
-    free
-}
-
-/// Whether Claude Code got rules on its command line, which no hook is told about.
-fn started_with_rules() -> bool {
-    let line = std::fs::read(format!("/proc/{}/cmdline", std::os::unix::process::parent_id())).unwrap_or_default();
-    let told = ["--disallowed", "--settings", "--managed-settings"];
-    line.is_empty() || line.split(|b| *b == 0).any(|word| told.iter().any(|t| word.starts_with(t.as_bytes())))
-}
-
-fn names(rule: &str, program: &str) -> bool {
-    let Some(rest) = rule.strip_prefix("Bash") else { return rule.starts_with('*') };
-    let inside = rest.strip_prefix('(').unwrap_or("*");
-    let first = inside.split([' ', ':', ')']).next().unwrap_or("*");
-    first.contains('*') || first == program
+/// Whether the command ended by itself and its whole output is here. A field that says anything else keeps the original.
+fn is_plain(response: &Value) -> bool {
+    let quiet = |value: &Value| matches!(value, Value::Null | Value::Bool(false)) || value == "";
+    let known = ["stdout", "noOutputExpected"];
+    response.as_object().is_some_and(|all| all.iter().all(|(name, v)| known.contains(&name.as_str()) || quiet(v)))
 }
 
 fn settings_folder() -> PathBuf {
@@ -165,18 +136,18 @@ pub fn setup() -> Result<Change> {
     let own = own.to_str().ok_or("the path of this program is not plain text")?;
     without_ours(&mut settings);
     let mut notes = Vec::new();
-    for entry in settings["hooks"]["PreToolUse"].as_array().into_iter().flatten() {
+    for entry in settings["hooks"]["PostToolUse"].as_array().into_iter().flatten() {
         let about = entry["matcher"].as_str().unwrap_or("*");
         if about == "*" || about.is_empty() || about.contains("Bash") {
             let command = entry["hooks"][0]["command"].as_str().unwrap_or("a hook");
             notes.push(format!(
-                "another hook looks at Bash commands too, and two that change one command disturb each other: {command}"
+                "another hook looks at the output of Bash too, and when two change it, only one of them counts: {command}"
             ));
         }
     }
     for (event, which) in EVENTS {
         let mut entry = json!({"hooks": [{"type": "command", "command": own, "args": ["hook", which], "timeout": 20}]});
-        if event == "PreToolUse" {
+        if event == "PostToolUse" {
             entry = json!({"matcher": "Bash", "hooks": entry["hooks"]});
         }
         match &mut settings["hooks"][event] {

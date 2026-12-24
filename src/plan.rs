@@ -242,16 +242,20 @@ fn is_kind(kind: Kind, output: &[u8]) -> bool {
     }
 }
 
+/// The file that the call of the tool names, or nothing when the call names none.
+pub fn file<'a>(function: &Function, command: &[&'a [u8]]) -> Option<&'a [u8]> {
+    let rest = command.iter().skip(function.command.len());
+    let named = function.call.iter().any(|word| word == b"{file}");
+    rest.copied().find(|word| named && word.first() != Some(&b'-'))
+}
+
 /// Puts the words of the command into the call of the tool.
 pub fn fill(function: &Function, command: &[&[u8]]) -> Vec<Vec<u8>> {
     let mut call = Vec::new();
     for word in &function.call {
         match word.as_slice() {
             b"{command}" => call.extend(command.iter().map(|w| w.to_vec())),
-            b"{file}" => {
-                let rest = command.iter().skip(function.command.len());
-                call.extend(rest.filter(|w| w.first() != Some(&b'-')).take(1).map(|w| w.to_vec()));
-            }
+            b"{file}" => call.extend(file(function, command).map(<[u8]>::to_vec)),
             other => call.push(other.to_vec()),
         }
     }

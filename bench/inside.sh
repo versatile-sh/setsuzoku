@@ -15,7 +15,7 @@ show() { printf '\n== %s\n' "$1"; shift; timing "$ROUNDS" "$@"; }
 
 cd /in/flask
 show "the wrapper alone" "true" /bin/true --- "true through the wrapper" $run /bin/true \
-    --- "one hook call, no match" sh -c 'echo "{\"session_id\":\"s\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"make\"}}" | exec ai-tool-select hook before' \
+    --- "one hook call, no match" sh -c 'echo "{\"session_id\":\"s\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"make\"}}" | exec ai-tool-select hook after' \
     --- "the shell of that line alone" sh -c 'echo "{\"session_id\":\"s\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"make\"}}" | exec cat'
 show "git log -n 20" "git" git log -n 20 --- "rtk" "$u/rtk@1.4.0/files/rtk" git log -n 20 --- "rtk through the wrapper" $run git log -n 20
 show "git diff of src over 40 commits" "git" git diff HEAD~40 HEAD -- src \
