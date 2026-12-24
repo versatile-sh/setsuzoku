@@ -45,6 +45,8 @@ jobs:
           persist-credentials: false
       - run: ./build.sh
       - run: ./demo/run.sh
+      - name: Install from the built files into an empty home folder
+        run: ./install.test.sh
 
   ci-ok:
     if: always()

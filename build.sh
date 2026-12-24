@@ -22,4 +22,24 @@ box --env RUSTUP_TOOLCHAIN="$version" "$image" sh -euc "
 box --env RUSTUP_TOOLCHAIN="$version" --network none "$image" cargo build --release --locked --offline --target "$target" --bins --examples
 cp "$kept/target/$target/release/$name" "$kept/target/$target/release/examples/timing" \
     "$kept/target/$target/release/examples/claims" "$here/dist/"
+box --env RUSTUP_TOOLCHAIN="$version" --network none "$image" sh -euc "
+    cargo tree --locked --offline --edges normal --prefix none --target $target --format '{p} {l}' |
+        grep -v '^$name ' | grep -v '(\*)' | sort -u | while read -r crate number licence; do
+        printf '==== %s %s, %s\n\n' \"\$crate\" \"\${number#v}\" \"\$licence\"
+        for file in /kept/cargo/registry/src/*/\"\$crate-\${number#v}\"/*; do
+            case \${file##*/} in LICENSE-APACHE | UNLICENSE) ;; LICENSE* | COPYING*) cat \"\$file\" && echo ;; esac
+        done
+    done
+    printf '==== The Rust standard library %s, Apache-2.0 OR MIT, The Rust Project Developers, https://thanks.rust-lang.org\n\n' $version
+    printf '==== musl, MIT, Copyright 2005-2020 Rich Felker, et al.\n\n'
+    sed 1,4d /src/LICENSE" > "$here/dist/LIBRARIES.txt"
+
+archive=$name-linux-x86_64.tar.gz
+box "$image" sh -euc "
+    cp /src/dist/$name /src/dist/LIBRARIES.txt /src/LICENSE /tmp/
+    cp -r /src/units /tmp/units
+    cp \$(ls /src/tables/*.tsv | tail -n 1) /tmp/table.tsv
+    tar --create --sort=name --owner=0 --group=0 --numeric-owner --mtime=@0 --directory /tmp \
+        $name LIBRARIES.txt LICENSE table.tsv units | gzip -n" > "$here/dist/$archive"
+(cd "$here/dist" && sha256sum "$archive" > checksums.txt)
 ls -l "$here/dist"

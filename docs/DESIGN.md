@@ -272,7 +272,7 @@ We copy no code of a tool. `unit add` fetches the original from its own address 
 
 For the same reason the functions of rtk for test output are not in the unit: a test run is not only reading. The parts of rtk that shorten `head` and `tail` need a rewritten number, which a description cannot say.
 
-Our program uses only libraries with free licences (MIT, Apache-2.0, Zlib and the like). `build.sh` builds it with musl, which is MIT. A static build with glibc would put LGPL code into our file, so do not ship one.
+Our program uses only libraries with free licences (MIT, Apache-2.0, Zlib and the like). `build.sh` builds it with musl, which is MIT. A static build with glibc would put LGPL code into our file, so do not ship one. It also collects the licence texts of these libraries in `dist/LIBRARIES.txt`, and the archive that people download holds that file.
 
 ## Later
 
