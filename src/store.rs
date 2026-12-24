@@ -481,6 +481,7 @@ pub fn print(table: &str, functions: &[Function]) -> Vec<u8> {
             ("phrases", &f.phrases),
             ("call", &f.call),
             ("without", &f.without),
+            ("keeps", &f.keeps),
         ] {
             if !words.is_empty() {
                 line(name, &words.iter().map(Vec::as_slice).collect::<Vec<_>>());

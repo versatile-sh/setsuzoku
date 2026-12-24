@@ -108,24 +108,35 @@ rules=(--permission-mode bypassPermissions)
 prompt=start
 cd /tmp/work
 
-printf '%s\n' 'unit = "lean"' 'version = "1"' 'licence = "MIT"' 'home = "https://example.invalid"' '[[function]]' 'name = "f"' \
-    'what = "invented"' 'way = "start"' 'without = ["Workflow", "ScheduleWakeup", "NoSuchTool"]' > /tmp/lean.toml
-"$NAME" unit add /tmp/lean.toml > /dev/null
-tools() { node /bench/script.mjs tools "/tmp/log/$1.log"; }
+"$NAME" unit add /units/claude-short.toml > /dev/null
+tools() { node /bench/script.mjs tools "/tmp/log/$1.log" | sort | tr '\n' ' '; }
+size() { node /bench/script.mjs size "/tmp/log/$1.log"; }
+less() { if [ "$(size "$1")" -lt "$(size tools-plain)" ]; then echo shorter; else echo "$(size "$1") of $(size tools-plain)"; fi; }
 session tools-plain "echo done"
 start=("$NAME" claude)
 session tools-off "echo done"
 check "the start command alone is plain claude" "$(tools tools-off)" "$(tools tools-plain)"
-"$NAME" switch lean.f on > /dev/null
-session tools-less "echo done"
-check "switched on, only the named tools are missing" "$(tools tools-less)" "$(tools tools-plain | grep -vx "Workflow\|ScheduleWakeup")"
+"$NAME" switch claude-short.unused-tools on > /dev/null
+session tools-unused "echo done"
+gone="Workflow\|ScheduleWakeup\|ReportFindings\|ListAgents"
+check "switched on, only four tools are missing" "$(tools tools-unused)" "$(tools tools-plain | tr ' ' '\n' | grep -vx "$gone" | tr '\n' ' ')"
+check "and the first request is shorter" "$(less tools-unused)" shorter
 rules+=(--allowedTools Workflow)
 session tools-asked "echo done"
-check "a tool that the person names stays" "$(tools tools-asked)" "$(tools tools-plain | grep -vx ScheduleWakeup)"
+check "a tool that the person names stays" "$(tools tools-asked | grep -c Workflow) $(tools tools-asked | grep -c ListAgents)" "1 0"
 rules=(--permission-mode bypassPermissions --settings '{"env":{"OWN":"1"}}')
 session tools-own "echo \$OWN"
 check "with settings of the person nothing is added, and they count" "$(tools tools-own) $(answer tools-own 0)" "$(tools tools-plain) 1"
 rules=(--permission-mode bypassPermissions)
+"$NAME" switch claude-short.four-tools on > /dev/null
+session tools-four "echo done"
+check "with the other one only four tools are there" "$(tools tools-four | sed 's/DeferredToolPlaceholder //')" "Bash Edit Read Write "
+check "and the first request is shorter again" "$(less tools-four)" shorter
+rules+=(--disallowedTools "Write,WebFetch")
+session tools-fewer "echo done"
+check "a tool that the person forbids is gone there too" "$(tools tools-fewer | sed 's/DeferredToolPlaceholder //')" "Bash Edit Read "
+rules=(--permission-mode bypassPermissions)
+echo "        first request, in characters: $(size tools-plain) plain, $(size tools-unused) without four tools, $(size tools-four) with only four"
 check "other commands of claude answer the same" "$("$NAME" claude mcp list 2>&1)" "$(claude mcp list 2>&1)"
 start=(claude)
 

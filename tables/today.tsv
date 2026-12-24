@@ -11,8 +11,10 @@ switch	caveman.megacave	5.1.0	35c0b3066f039a5e49f07faec2585270da15e37f	off	-	0	n
 title	caveman.megacave	the skill megacave
 switch	caveman.ultracave	5.1.0	35c0b3066f039a5e49f07faec2585270da15e37f	off	-	0	no-test	no test has measured this call
 title	caveman.ultracave	the skill ultracave
+switch	claude-short.four-tools	1	-	off	-	0	no-test	no test has measured this call
+title	claude-short.four-tools	Claude Code with only Bash, Edit, Read and Write
 switch	claude-short.unused-tools	1	-	off	-	0	no-test	no test has measured this call
-title	claude-short.unused-tools	Claude Code without three built-in tools
+title	claude-short.unused-tools	Claude Code without four tools that our tests never needed
 switch	difftastic.git-diff	0.72.0	27b9c1fe038a95682eed241265a3cacb781227730f106104b617e10067d38ff4	off	difftastic-diff	40	no-saving	No saving is proven: 56% more to read.
 title	difftastic.git-diff	difftastic for `git diff` in two columns
 switch	difftastic.git-diff-inline	0.72.0	27b9c1fe038a95682eed241265a3cacb781227730f106104b617e10067d38ff4	off	difftastic-diff	40	no-saving	No saving is proven: 34% more to read.
@@ -105,4 +107,4 @@ tested	agent-rewrite-codemod.codemod	codemod 2.2.1	make the same change in many 
 tested	agent-rewrite-comby.comby	comby 1.9.0	make the same change in many places	not	no-saving	No saving is proven: whole jobs cost 18% more.
 tested	toon-json.yaml	yq 4.55.1	read a JSON file	not	no-saving	No saving is proven: 42% more to read.
 tested	yek-packer.yek	yek 0.26.0	read a whole folder	not	no-quality	The output is smaller, but something is lost.
-end	102
+end	104

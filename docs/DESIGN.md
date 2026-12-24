@@ -17,7 +17,7 @@ State: 24 December 2026.
 - The program is a wrapper. It looks at one command, asks a local table whether a tool is proven for it, and then calls that tool unchanged. In every other case nothing changes.
 - The table is made by a program from one file of the benchmark, `best.json`. The rule for on and off is in the benchmark and nowhere else.
 - A tool is a text file plus the unchanged original program. The table is a text file that only says on or off. Neither needs a new build.
-- <!-- made: today -->Today the table switches on 2 (`jq.pasted-json`, `rtk.wc`) of 41 functions. 8 more are proven shorter on their command and wait for whole jobs or for `policy commands`. 5 made whole jobs cheaper, leave something out and wait for a yes.<!-- /made --> `table today` writes these numbers, and a test compares them with this page.
+- <!-- made: today -->Today the table switches on 2 (`jq.pasted-json`, `rtk.wc`) of 42 functions. 8 more are proven shorter on their command and wait for whole jobs or for `policy commands`. 5 made whole jobs cheaper, leave something out and wait for a yes.<!-- /made --> `table today` writes these numbers, and a test compares them with this page.
 - "Best in every case" is a claim that nobody can promise in advance. Our own checks show ways in which it fails. This page says what has to be measured before we may say it.
 
 <a id="parts"></a>
@@ -118,10 +118,12 @@ The first form of this program changed the command before it ran. It lost for a 
 
 `bench/claude.sh` checks all of this with the real program (2.1.355, in a container without network, with a scripted model, so no model was asked). It also shows:
 
-- **Built-in tools can only be left out at the start.** A hook cannot do it (tried with Claude Code 2.1.355). So there is a command of its own, `setsuzoku claude`, and nobody has to use it. It puts one `--settings` with the tools before the words of the person. We tried this:
-  - When the person gives `--settings` too, Claude Code uses only the last one. So nothing of theirs can be lost, and the program adds nothing in that case.
+- **Built-in tools can only be left out at the start.** A hook cannot do it (tried with Claude Code 2.1.355). So there is a command of its own, `setsuzoku claude`, and nobody has to use it. It puts one word before the words of the person, `--disallowedTools=...` or `--tools=...`. We tried this with Claude Code 2.1.355 and a model that is only played:
+  - As one word with `=` it never swallows the request that comes next. It adds up with `--disallowedTools` and with the settings of the person.
+  - A second `--tools` adds up too, so the person would get more tools than asked for. So nothing is added when the person gives `--tools`. The same with `--settings`, `--agent` and `--agents`, because the file behind them may ask for a tool.
   - `claude mcp list`, `claude --version` and five other commands answer the same with it.
   - A name that Claude Code does not know changes nothing, so a new version cannot break the start.
+  - **Fewer tools can make the start longer.** Without `Skill` alone, `Workflow` brings its whole guide. When `ToolSearch` goes, every tool that waited for it is described at once, so naming seven tools to leave out saved almost nothing. Naming the four that stay does it. So `bench/claude.sh` counts the first request for both ways and fails when it is not shorter.
 - The beginning of the talk (system text and tools) is the same with and without the setup, so the setup does not disturb the stored beginning that makes later requests cheaper.
 - A new table in the middle of a session changes nothing in that session.
 - After `cd`, the tool works in the new folder.

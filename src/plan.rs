@@ -71,6 +71,8 @@ pub struct Function {
     pub text: Option<Vec<u8>>,
     /// The built-in tools that a start leaves out.
     pub without: Vec<Vec<u8>>,
+    /// When it is not empty, a start has only these built-in tools. `without` names the known ones that go.
+    pub keeps: Vec<Vec<u8>>,
 }
 
 /// What a session works with: only functions that are on, installed and unchanged.
@@ -143,6 +145,7 @@ pub fn parse(text: &[u8]) -> Option<Plan> {
                 back: None,
                 text: None,
                 without: Vec::new(),
+                keeps: Vec::new(),
             });
             continue;
         }
@@ -162,6 +165,7 @@ pub fn parse(text: &[u8]) -> Option<Plan> {
                 };
                 function.back = Some((same, words(call)?));
             }
+            b"keeps" if function.keeps.is_empty() => function.keeps = words(rest)?,
             b"without" if function.without.is_empty() => function.without = words(rest)?,
             b"text" if function.text.is_none() => {
                 let [path] = rest else { return None };
@@ -226,7 +230,7 @@ fn is_whole(function: &Function) -> bool {
     let is_kept = |path: &Vec<u8>| speaks && function.stamps.iter().any(|stamp| stamp.path == *path);
     shaped
         && function.call.is_empty() == (asks || speaks || starts)
-        && (starts || function.without.is_empty())
+        && (starts || function.without.is_empty() && function.keeps.is_empty())
         && (asks || function.phrases.is_empty())
         && function.back.as_ref().is_none_or(|(same, _)| function.way == Way::Filter && same.suits(function.output))
         && function.text.as_ref().is_none_or(is_kept)

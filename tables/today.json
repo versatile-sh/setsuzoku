@@ -149,8 +149,13 @@
           "why": "not tested"
         },
         {
+          "id": "claude-short.four-tools",
+          "name": "Claude Code with only Bash, Edit, Read and Write",
+          "why": "not tested"
+        },
+        {
           "id": "claude-short.unused-tools",
-          "name": "Claude Code without three built-in tools",
+          "name": "Claude Code without four tools that our tests never needed",
           "why": "not tested"
         },
         {

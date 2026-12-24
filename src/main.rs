@@ -395,7 +395,8 @@ fn install(store: &Store, table: &Table, invented: bool) -> Result<String> {
 
 fn switch(store: &Store, id: &str, wish: &str) -> Result<String> {
     let mut state = store.state()?;
-    let found = store.status(&state)?.into_iter().find(|s| s.id == id).ok_or_else(|| unknown(id))?;
+    let all = store.status(&state)?;
+    let found = all.iter().find(|s| s.id == id).ok_or_else(|| unknown(id))?;
     if let (true, "on", Some(offer)) = (found.asks(), wish, &found.offer) {
         return Err(format!("{id} leaves something out, so it needs your yes in words:\n  {}", offer.yes(id)));
     }
@@ -403,8 +404,9 @@ fn switch(store: &Store, id: &str, wish: &str) -> Result<String> {
         "auto" => state.by_hand.remove(id),
         other => state.by_hand.insert(id.into(), other == "on"),
     };
+    let others = if wish == "on" { one_start(&all, &mut state, id) } else { String::new() };
     store.enter(&state, &format!("switch {id} {wish}"))?;
-    stands(store, &state, id)
+    Ok(stands(store, &state, id)? + &others)
 }
 
 /// Says how much proof a way needs before it is on. Losses that a person accepted and switches by hand stay.
@@ -506,8 +508,24 @@ fn accept(store: &Store, line: &str) -> Result<String> {
     }
     state.by_hand.remove(id);
     state.accepted.insert(id.into(), said.into());
+    let others = one_start(&all, &mut state, id);
     store.enter(&state, &format!("accept {id}"))?;
-    stands(store, &state, id)
+    Ok(stands(store, &state, id)? + &others)
+}
+
+/// Claude Code starts in one way only, so a start that a person turns on takes the place of the other one.
+fn one_start(all: &[Status], state: &mut State, id: &str) -> String {
+    let starts = |s: &&Status| s.is_for_start();
+    if !all.iter().filter(starts).any(|s| s.id == id) {
+        return String::new();
+    }
+    let mut text = String::new();
+    for other in all.iter().filter(starts).filter(|s| s.on && s.id != id) {
+        state.by_hand.insert(other.id.clone(), false);
+        state.accepted.remove(&other.id);
+        text += &format!("{} is off now, because Claude Code starts in one way only.\n", other.id);
+    }
+    text
 }
 
 fn refuse(store: &Store, id: &str) -> Result<String> {

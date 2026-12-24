@@ -1,6 +1,7 @@
 //! A tool as data: where it comes from, its licence, and one entry for each function that can be switched.
 
 use crate::plan::{Function, Kind, Same, Way};
+use crate::table::START;
 use crate::text::{Doing, Result, hash, is_field, is_hash};
 use crate::{run, text};
 use serde::Deserialize;
@@ -134,6 +135,12 @@ pub struct Entry {
     /// The built-in tools of Claude Code that a start leaves out.
     #[serde(default)]
     pub without: Vec<String>,
+    /// When it is not empty, a start has only these built-in tools.
+    #[serde(default)]
+    pub keeps: Vec<String>,
+    /// What a person gives up. With it a way asks first, also after a win.
+    #[serde(default)]
+    pub loss: String,
     #[serde(default = "ten_seconds")]
     pub wait_ms: u64,
     #[serde(default)]
@@ -423,6 +430,7 @@ impl Unit {
             endings: plain(&entry.endings),
             phrases: plain(&entry.phrases),
             without: plain(&entry.without),
+            keeps: plain(&entry.keeps),
             output: entry.kind()?,
             exits: entry.exits.clone(),
             stamps,
@@ -442,6 +450,9 @@ impl Entry {
     pub fn taken(&self) -> String {
         if self.is_for_paste() {
             return self.output.as_ref().map_or(String::new(), |o| format!("pasted {}", o.kind));
+        }
+        if self.way == "start" {
+            return START.into();
         }
         let ending = self.endings.first().map(|e| format!(" FILE{e}"));
         self.command.join(" ") + &ending.unwrap_or_default()
@@ -503,8 +514,8 @@ impl Entry {
         {
             return Err("a word cannot be empty or hold a tab or a new line".into());
         }
-        if !is_field(&self.title) || self.title.contains('|') {
-            return Err("a title is one line without a tab or a bar".into());
+        if [&self.title, &self.loss].iter().any(|text| !is_field(text) || text.contains('|')) {
+            return Err("a title and a loss are one line without a tab or a bar".into());
         }
         if self.env.keys().any(|k| k.is_empty() || k.contains(['=', '\t', '\n'])) {
             return Err("a variable needs a plain name".into());
@@ -523,7 +534,11 @@ impl Entry {
             return Err("the way back gets the short text alone, and not the command or the file".into());
         }
         let is_start = self.command.is_empty() && kind.is_none() && self.env.is_empty() && self.exits.is_empty();
-        if self.without.is_empty() == starts || !self.without.iter().all(|t| is_name(t)) || starts && !is_start {
+        if self.without.is_empty() == starts
+            || !self.without.iter().chain(&self.keeps).all(|t| is_name(t))
+            || !starts && !self.keeps.is_empty()
+            || starts && !is_start
+        {
             return Err("a function for the start names the built-in tools that it leaves out, and nothing else".into());
         }
         match way {

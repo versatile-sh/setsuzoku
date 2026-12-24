@@ -10,5 +10,5 @@ exec docker run --rm --network none --cpuset-cpus "${CPUS:-0-7}" --cpus 2 --memo
     --security-opt no-new-privileges --user "$(id -u):$(id -g)" --tmpfs /tmp:exec --env HOME=/tmp/home --env NAME="$name" \
     --volume "$here/dist/$name:/bin/$name:ro" \
     --volume "$client:/bin/claude:ro" --volume "$fake:/bin/fakemodel:ro" \
-    --volume "$here/bench:/bench:ro" --volume "$here/demo:/demo:ro" \
+    --volume "$here/bench:/bench:ro" --volume "$here/demo:/demo:ro" --volume "$here/units:/units:ro" \
     "$image" bash /bench/claude-inside.sh

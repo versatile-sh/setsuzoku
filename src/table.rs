@@ -5,6 +5,8 @@ use crate::shell;
 use crate::text::{Doing, NAME, Result, is_field};
 use std::path::Path;
 
+/// What stands in place of a command for a way to start Claude Code.
+pub const START: &str = "the start of Claude Code";
 const FIRST_LINE: &str = "choice-table\t1";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -102,7 +104,7 @@ impl Change {
 
 impl Win {
     pub fn is_of_whole_jobs(&self) -> bool {
-        self.command.starts_with("pasted ")
+        self.command.starts_with("pasted ") || self.command == START
     }
 
     /// The gain as the beginning of a sentence.
