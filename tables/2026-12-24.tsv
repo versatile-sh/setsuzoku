@@ -56,4 +56,9 @@ switch	toon.pasted-json	4.4.0	d1840d9c07b108b97311498052ebb68b68e0414a3a84e6d04f
 switch	wc-short.lines	1	-	off	rtk-wc	13	candidate	It wins on this command: 65.9% shorter in 13 independent examples, and nothing is lost. Nobody has proven an effect on a whole job. All such ways together take at most 2.2% off a usual one.
 win	wc-short.lines	wc -l	wc -l < file	-65.9
 sentence	agent-sessions.one-sentence	off	agent-sessions	16	The output is smaller, but something is lost.	Follow YAGNI principles, and prefer one-liner solutions.
-end	53
+tested	agent-rewrite-codemod.codemod	codemod 2.2.1	make the same change in many places	not	first-part	To watch: only the first part, 52 of 130 pairs, is recorded, and a part of a recording switches nothing on. So far: +3.8% in cost in dollars against no-tool, in 13 independent examples.
+tested	agent-rewrite-comby.comby	comby 1.9.0	make the same change in many places	not	no-saving	No saving against no-tool is proven.
+tested	graphify-sessions.graphify	graphify 0.9.133	ask how a code base hangs together	not	first-part	To watch: only the first part, 67 of 134 pairs, is recorded, and a part of a recording switches nothing on. So far: -13.7% in cost in dollars against no-tool, in 15 independent examples.
+tested	toon-json.yaml	yq 4.55.1	read a JSON file	not	no-saving	No saving against raw is proven.
+tested	yek-packer.yek	yek 0.26.0	read a whole folder	not	no-quality	The output is smaller, but something is lost.
+end	58

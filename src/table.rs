@@ -1,6 +1,7 @@
 //! The table of choices. It says on or off for functions that exist, and it can never hold a command.
 //! It may hold sentences for the instructions of a person. This program shows them and never hands them to an agent.
 
+use crate::shell;
 use crate::text::{Doing, Result, is_field};
 use std::path::Path;
 
@@ -17,6 +18,19 @@ pub struct Table {
     pub whole: Option<String>,
     pub switches: Vec<Switch>,
     pub sentences: Vec<Sentence>,
+    pub tested: Vec<Tested>,
+}
+
+/// A result about a tool that the makers of the table had no description of. It is only told, and never turns anything on.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Tested {
+    pub id: String,
+    /// The name and the version.
+    pub tool: String,
+    pub function: String,
+    pub won: bool,
+    pub reason: String,
+    pub why: String,
 }
 
 /// A text that a person can put into the instructions of an agent, word for word as it was measured.
@@ -85,8 +99,24 @@ pub struct Offer {
 }
 
 impl Offer {
+    /// The whole line for a person who takes the loss.
+    pub fn yes(&self, id: &str) -> String {
+        format!("ai-tool-select accept {}", shell::quoted(&format!("{id}: {}", self.loss)))
+    }
+
     pub fn percent(&self) -> f64 {
         self.change.parse().unwrap_or_default()
+    }
+}
+
+impl Tested {
+    pub fn verdict(&self) -> &'static str {
+        match self.reason.as_str() {
+            _ if self.won => "It won. You can install it yourself.",
+            "named-loss" => "Whole jobs were cheaper, and it leaves something out.",
+            "first-part" | "too-few" | "candidate" => "Not decided yet.",
+            _ => "It did not win.",
+        }
     }
 }
 
@@ -121,6 +151,7 @@ impl Table {
         }
         let mut switches: Vec<Switch> = Vec::new();
         let mut sentences: Vec<Sentence> = Vec::new();
+        let mut tested: Vec<Tested> = Vec::new();
         while let Some(line) = lines.next() {
             match line.as_slice() {
                 ["switch", id, unit_version, source, state @ ("on" | "off"), test, examples, reason, why] => {
@@ -178,8 +209,19 @@ impl Table {
                         text: (*text).into(),
                     });
                 }
-                ["end", count] if *count == lines_of(&switches, &sentences).to_string() && lines.next().is_none() => {
-                    return Ok(Table { version, invented, from, whole, switches, sentences });
+                ["tested", id, tool, function, state @ ("won" | "not"), reason, why] => {
+                    if tested.iter().any(|t| t.id == *id) {
+                        return Err(broken(&format!("{id} stands there twice")));
+                    }
+                    let [id, tool, function, reason, why] = [id, tool, function, reason, why].map(|w| (*w).to_string());
+                    tested.push(Tested { id, tool, function, won: *state == "won", reason, why });
+                }
+                ["end", count] => {
+                    let table = Table { version, invented, from, whole, switches, sentences, tested };
+                    if *count != table.lines().to_string() || lines.next().is_some() {
+                        return Err(broken("its end does not fit"));
+                    }
+                    return Ok(table);
                 }
                 _ => return Err(broken("a line is not known")),
             }
@@ -222,7 +264,20 @@ impl Table {
             }
             text += &format!("sentence\t{}\n", fields.join("\t"));
         }
-        Ok(text + &format!("end\t{}\n", lines_of(&self.switches, &self.sentences)))
+        for t in &self.tested {
+            let state = if t.won { "won" } else { "not" };
+            let fields = [&t.id, &t.tool, &t.function, state, &t.reason, &t.why];
+            if fields.iter().any(|f| !is_field(f)) {
+                return Err(format!("{}: a field holds a tab or a new line", t.id));
+            }
+            text += &format!("tested\t{}\n", fields.join("\t"));
+        }
+        Ok(text + &format!("end\t{}\n", self.lines()))
+    }
+
+    fn lines(&self) -> usize {
+        let more = |s: &Switch| 1 + usize::from(s.win.is_some()) + usize::from(s.offer.is_some());
+        self.switches.iter().map(more).sum::<usize>() + self.sentences.len() + self.tested.len()
     }
 
     pub fn switch(&self, id: &str) -> Option<&Switch> {
@@ -232,9 +287,4 @@ impl Table {
 
 fn is_less(change: &str) -> bool {
     change.parse::<f64>().is_ok_and(|percent| percent.is_finite() && percent < 0.0)
-}
-
-fn lines_of(switches: &[Switch], sentences: &[Sentence]) -> usize {
-    let more = |s: &Switch| 1 + usize::from(s.win.is_some()) + usize::from(s.offer.is_some());
-    switches.iter().map(more).sum::<usize>() + sentences.len()
 }

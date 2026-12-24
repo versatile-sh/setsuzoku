@@ -84,6 +84,13 @@ pub fn print(table: &Table) -> String {
     if !rest.is_empty() {
         text += &row(&rest, "`ai-tool-select list` says why");
     }
+    if !table.tested.is_empty() {
+        text += "\n| Tested, but this program cannot call it | For what | Result |\n| --- | --- | --- |\n";
+        for one in &table.tested {
+            let why = UNTOUCHED.iter().find(|(reason, _)| one.reason == *reason).map_or(one.verdict(), |(_, why)| why);
+            let _ = writeln!(text, "| {} | {} | {why} |", one.tool, one.function);
+        }
+    }
     text
 }
 

@@ -21,7 +21,7 @@ use std::ffi::{CStr, OsStr};
 use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
 use store::{State, Status, Store};
-use table::{Offer, Table};
+use table::{Table, Tested};
 use text::{Doing, Result};
 
 const HELP: &str = "\
@@ -32,6 +32,7 @@ See
   explain -- COMMAND          what would happen with this command, and why
   waiting                     ways that made whole jobs cheaper and leave something out: the saving, the loss, the proof
   sentences                   the proven sentences for your own instructions, and nothing else; you put them there
+  tested                      what the benchmark says about tools that are not installed here; nothing calls them
   log                         the changes so far
 
 Text that you hand over
@@ -134,6 +135,7 @@ fn person(words: &[&str]) -> Result<String> {
         ["list"] => list(&store),
         ["explain", "--", command @ ..] if !command.is_empty() => explain(&store, command),
         ["sentences"] => sentences(&store),
+        ["tested"] => tested(&store),
         ["waiting"] => waiting(&store),
         ["accept", "--not", id] => refuse(&store, id),
         ["accept", line] => accept(&store, line),
@@ -165,6 +167,8 @@ fn person(words: &[&str]) -> Result<String> {
     }
 }
 
+/// Handed over text has no session, so a choice about it counts at once.
+const AT_ONCE: &str = "It counts from the next `paste` on.\n";
 const NEXT: &str = "It counts from the next session on. A session that runs now keeps its choices.\n";
 
 fn heading(store: &Store, state: &State) -> Result<String> {
@@ -228,6 +232,16 @@ fn sentences(store: &Store) -> Result<String> {
     Ok(on.map(|s| format!("{}\n", s.text)).collect())
 }
 
+fn tested(store: &Store) -> Result<String> {
+    let table = store.table(&store.state()?)?.ok_or("no table is in use")?;
+    if table.tested.is_empty() {
+        return Ok("The table names no tool that is not installed here.\n".into());
+    }
+    let told = |t: &Tested| format!("{} for: {}\n    {}\n    {}\n", t.tool, t.function, t.verdict(), t.why);
+    let all: Vec<String> = table.tested.iter().map(told).collect();
+    Ok(format!("Not installed here, so nothing calls them:\n\n{}", all.join("\n")))
+}
+
 fn explain(store: &Store, command: &[&str]) -> Result<String> {
     let state = store.state()?;
     let mut text = heading(store, &state)?;
@@ -289,6 +303,17 @@ fn difference(store: &Store, state: &State, table: &Table) -> Result<String> {
             text += &format!("off {}  take this out of your instructions: {}\n", s.id, s.text);
         }
     }
+    let before = |id: &str| used.iter().flat_map(|t| &t.tested).find(|t| t.id == id);
+    for t in &table.tested {
+        if before(&t.id).is_some_and(|old| (old.won, &old.reason) != (t.won, &t.reason)) {
+            text += &format!(
+                "new result for {}, which is not installed here: {}\n    now:    {}\n",
+                t.tool,
+                t.verdict(),
+                t.why
+            );
+        }
+    }
     if text.is_empty() {
         text = "No switch changes.\n".into();
     }
@@ -335,7 +360,7 @@ fn switch(store: &Store, id: &str, wish: &str) -> Result<String> {
     let mut state = store.state()?;
     let found = store.status(&state)?.into_iter().find(|s| s.id == id).ok_or_else(|| unknown(id))?;
     if let (true, "on", Some(offer)) = (found.asks(), wish, &found.offer) {
-        return Err(format!("{id} leaves something out, so it needs your yes in words:\n  {}", yes(id, offer)));
+        return Err(format!("{id} leaves something out, so it needs your yes in words:\n  {}", offer.yes(id)));
     }
     match wish {
         "auto" => state.by_hand.remove(id),
@@ -371,15 +396,14 @@ fn unknown(id: &str) -> String {
 
 fn stands(store: &Store, state: &State, id: &str) -> Result<String> {
     let now = store.status(state)?.into_iter().find(|s| s.id == id);
-    let now = now.map_or(String::new(), |s| {
+    Ok(now.map_or(NEXT.into(), |s| {
         let word = if s.asks() { "waiting for your yes" } else { s.word() };
-        format!("{} is {word}: {}\n", s.id, s.why)
-    });
-    Ok(format!("{now}{NEXT}"))
-}
-
-fn yes(id: &str, offer: &Offer) -> String {
-    format!("ai-tool-select accept {}", shell::quoted(&format!("{id}: {}", offer.loss)))
+        let why = match &s.offer {
+            Some(offer) if s.on && state.accepted.contains_key(id) => format!("you accepted that {}.", offer.loss),
+            _ => s.why.clone(),
+        };
+        format!("{} is {word}: {why}\n{}", s.id, if s.is_for_paste() { AT_ONCE } else { NEXT })
+    }))
 }
 
 /// Lists every way that waits, the cheaper one of a function first. It recommends none.
@@ -406,7 +430,7 @@ fn waiting(store: &Store) -> Result<String> {
             ("only for", o.jobs.clone()),
             ("recorded", o.recording.clone()),
             ("proof", format!("{PROOF}{}.md", o.proof)),
-            ("your yes", yes(&s.id, o)),
+            ("your yes", o.yes(&s.id)),
         ] {
             text += &format!("    {name:<12}{says}\n");
         }
@@ -428,7 +452,7 @@ fn accept(store: &Store, line: &str) -> Result<String> {
     let found = all.iter().find(|s| s.id == id).ok_or_else(|| unknown(id))?;
     let Some(offer) = &found.offer else { return Err(format!("{id} does not wait for a yes: {}", found.why)) };
     if said != offer.loss {
-        return Err(format!("these are not the words of its loss. The whole line is:\n  {}", yes(id, offer)));
+        return Err(format!("these are not the words of its loss. The whole line is:\n  {}", offer.yes(id)));
     }
     let same = |s: &&Status| s.id != id && s.on && s.offer.as_ref().is_some_and(|o| o.function == offer.function);
     if let Some(other) = all.iter().find(same) {

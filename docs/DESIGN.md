@@ -173,7 +173,7 @@ A yes is one line in the kept state: `accept`, the function, and the words of th
 - **It says what the text is, or leaves it alone.** The name of the file or `--as` decides. Without both, only what starts like a web page or reads as JSON counts. JavaScript is never guessed.
 - **It is no part of a plan.** No command and no hook of Claude Code can reach such a function. `policy commands` does not turn one on either.
 - **The original is the answer to every problem.** Too much time, a wrong exit code, words on standard error, not shorter: the text comes back byte for byte.
-- **The clipboard is read back after writing.** If it does not hold the shorter text, the old one goes back in. Only plain text is asked for, so a page copied from a browser comes without its tags, and nothing happens to it. Wayland, X11, macOS and Windows have a call each. Only the first two were run, with stand-ins in a test, and none with a real desktop.
+- **The clipboard is read back after writing.** If it does not hold the shorter text, the old one goes back in. Only plain text is asked for, so a page copied from a browser comes without its tags, and nothing happens to it. Wayland, X11, macOS and Windows have a call each. Three of them ran with stand-ins in a test, X11 not even that, and none with a real clipboard.
 
 ### Ways without a tool
 
@@ -218,6 +218,8 @@ ai-tool-select update PATH/ai-tool-bench/results
 This reads `best.json`, makes the table, prints what goes on and off and why, and installs it. `--look` stops after printing. Without news nothing is written. A session that runs keeps its choices, and the next one gets the new ones. `back` undoes it.
 
 A file that is broken, has another form or holds one row twice changes nothing. A file with invented numbers is refused without `--invented`. `tests/choices.rs` walks through three releases with invented numbers: not proven, proven, proof lost. Three sessions that start in between each keep what they started with.
+
+A result about a tool without a description, such as codemod or Graphify, has nothing to turn on. The table keeps it in a line `tested`, `update` tells when its verdict changes, and `ai-tool-select tested` shows them all. So every new verdict arrives with new results, and without new code.
 
 ## The benchmark of the wrapper (not built)
 
@@ -284,7 +286,23 @@ Not built. Sizes are a guess: small is under 200 lines, medium under 800.
 | The benchmark of the wrapper | in ai-tool-bench, as sides of its test with whole jobs | medium, plus the cost above |
 | Other agents than Claude Code | a file beside `src/claude.rs` | small for each |
 
-**An idea that waits: one step of a joined line.** Most lines of Claude Code hold several commands. After they ran, nobody can say which part of the output belongs to which command. So the wrapper would have to change the command before it runs, for example `git status` into `git status -sb`. We do not do that. The permission rules of the person would then see another command than the one that Claude wrote, and [we measured what that breaks](#claude-code). Our promise is that nothing changes. It comes back only with a way that keeps both.
+## One step of a joined line: tried and rejected
+
+Most lines of Claude Code hold several commands. After they ran, nobody can say which part of the output belongs to which command. Two ways to reach one step lost:
+
+**Change the command before it runs.** The permission rules of the person would then judge another command than the one that Claude wrote. [We measured what that breaks](#claude-code).
+
+**Put a folder in front of `PATH`.** A hook at the start of the session can write such a folder into `CLAUDE_ENV_FILE`. In it stand small programs named `git`, `grep` and so on. Each would shorten only what goes straight to Claude, and become the real program in every other case. The line stays as Claude wrote it. We tried this on 24 December 2026 with Claude Code 2.1.357, in a container without network, with a scripted model:
+
+| Question | What we saw |
+| --- | --- |
+| Do the rules judge the same command? | yes: the normal mode asked the same questions, and a forbidden `wc` stayed forbidden |
+| Can a pipe, `$(...)` or `>` be told from the output that Claude reads? | yes on Linux, with one exception: after `exec > file` the shell itself writes to the file, so the file would get the short text |
+| Do `grep` and `find` reach the folder? | **no.** Claude Code gives its shell functions with these names, and they call search programs inside Claude Code. A function goes before `PATH`. Only `command grep`, `xargs` or a script gets there |
+| Is it invisible? | no: `which git` prints the folder |
+| How often could it act? | [too seldom](https://github.com/versatile-sh/ai-tool-bench/blob/main/docs/FUNCTIONS.md#how-often-a-wrapper-would-act). No proven way comes to one of four sessions, the number that was written down before the count |
+
+So the folder would add a start to every call of `git`, for all programs, and gain almost nothing. The time of a call was not measured, and macOS was not tried. It is worth another look if Claude Code stops bringing its own `grep`, or if a shorter `git diff` is proven.
 
 ## Decided
 

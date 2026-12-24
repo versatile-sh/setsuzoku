@@ -117,7 +117,7 @@ fn a_named_loss_is_said_and_needs_the_yes() {
     let home = Home::new();
     home.install(&shorter(), "1.0");
     results(&home, "pasted", "named_loss");
-    unchanged(&home, &[], JSON.as_bytes(), "alpha.f waits for your yes");
+    unchanged(&home, &[], JSON.as_bytes(), "alpha.f waits for your yes. Whole jobs cost");
     assert!(home.say(&["waiting"]).contains("3 of 9 colours"));
     home.say(&["accept", "alpha.f: 3 of 9 colours are missing"]);
     let (got, line) = said(&hand_over(&home, &[], JSON.as_bytes()));

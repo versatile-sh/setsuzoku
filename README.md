@@ -2,16 +2,55 @@
 
 *Working name.* One wrapper around the tools that promise to save tokens for AI coding agents. For each command it asks a table: is a tool **proven** to help here? If yes, it calls that tool, unchanged. If not, your command runs as if nothing were installed. "Proven" means that whole jobs with an AI got cheaper and stayed as good, not only that one text got shorter.
 
-## Before you paste a long text
+## The first minute
 
-Long data, code or web pages that you hand to an AI cost money each time it reads them. This makes them shorter first:
+Long data, code or web pages that you hand to an AI cost money each time it reads them. `paste` makes them shorter first. These lines come from a real run on 24 December 2026; `data.json` and `page.html` are a list of browser versions and a page of documentation.
 
-```sh
-ai-tool-select paste data.json > short.json   # a file, or standard input
-ai-tool-select paste --clipboard              # copy, run this, paste
+**Install.** [Build the program](#try-it) and put `dist/ai-tool-select` into a folder of your `PATH`. Then, in this folder:
+
+```console
+$ ai-tool-select unit add units/jq.toml
+jq 1.8.1 is installed, and its hash is right. Licence MIT, https://github.com/jqlang/jq
+Functions: jq.json-compact, jq.pasted-json
+$ ai-tool-select unit add units/html-to-markdown.toml
+html-to-markdown 2.5.3 is installed, and its hash is right. Licence MIT, https://github.com/JohannesKaufmann/html-to-markdown
+Functions: html-to-markdown.page, html-to-markdown.pasted-page
+$ ai-tool-select table use tables/2026-12-24.tsv
 ```
 
-One line tells you what happened, how much shorter the text is, and what is missing. **In every doubt the text comes back byte for byte:** no way is proven for it, the tool fails, or the result is not shorter.
+The last line also prints what this table turns on, and why.
+
+**JSON** gets shorter without another question, because our tests found nothing missing:
+
+```console
+$ ai-tool-select paste data.json > short.json
+ai-tool-select: JSON, by jq.pasted-json: 37% shorter, 13863 to 8739 bytes. In our tests this way leaves nothing out.
+```
+
+**A web page** waits for your yes, because something is missing afterwards. Until then you get it back as it was:
+
+```console
+$ ai-tool-select paste page.html > page.md
+ai-tool-select: unchanged: this is HTML, and html-to-markdown.pasted-page waits for your yes. Whole jobs cost 42.0% less with it, and in our tests 12 of 568 link addresses and 8 of 1,002 paragraph starts are missing. If you want it: ai-tool-select accept 'html-to-markdown.pasted-page: 12 of 568 link addresses and 8 of 1,002 paragraph starts are missing'
+```
+
+**To say yes,** copy the end of that line:
+
+```console
+$ ai-tool-select accept 'html-to-markdown.pasted-page: 12 of 568 link addresses and 8 of 1,002 paragraph starts are missing'
+html-to-markdown.pasted-page is on: you accepted that 12 of 568 link addresses and 8 of 1,002 paragraph starts are missing.
+It counts from the next `paste` on.
+$ ai-tool-select paste page.html > page.md
+ai-tool-select: HTML, by html-to-markdown.pasted-page: 69% shorter, 63245 to 19447 bytes. In our tests of this way 12 of 568 link addresses and 8 of 1,002 paragraph starts are missing.
+```
+
+The percent in these lines is the length of your text. A whole job costs less by another number, which stands in the tables below. `ai-tool-select accept --not html-to-markdown.pasted-page` takes the yes back.
+
+**From the clipboard:** copy, run `ai-tool-select paste --clipboard`, paste. This was tested only with stand-ins for the clipboard, and never with a real one.
+
+**In every doubt the text comes back byte for byte:** no way is proven for it, the tool fails, or the result is not shorter.
+
+## What is on today
 
 | On today | Runs in its place | Gain |
 | --- | --- | ---: |
@@ -31,7 +70,7 @@ These need your yes first, because they leave something out. `ai-tool-select wai
 
 ## Which commands have a winner today
 
-`wc -l` is on, as the first command. For these a way is proven shorter and loses nothing:
+`wc -l` is on, as the first command, once rtk is installed (`unit add units/rtk.toml`). For these a way is proven shorter and loses nothing:
 
 | Command | Runs in its place | Shorter by | If that program is missing |
 | --- | --- | ---: | --- |
@@ -68,6 +107,14 @@ ai-tool-select policy commands
 
 The names are those of `ai-tool-select list`. All tables are made by the program from the results of [ai-tool-bench](https://github.com/versatile-sh/ai-tool-bench), and a test compares them with this page.
 
+| Tested, but this program cannot call it | For what | Result |
+| --- | --- | --- |
+| codemod 2.2.1 | make the same change in many places | its test with whole jobs is not complete yet |
+| comby 1.9.0 | make the same change in many places | it saves nothing that is proven |
+| graphify 0.9.133 | ask how a code base hangs together | its test with whole jobs is not complete yet |
+| yq 4.55.1 | read a JSON file | it saves nothing that is proven |
+| yek 0.26.0 | read a whole folder | it loses information |
+
 ## Try it
 
 You need Docker. This builds one file, `dist/ai-tool-select`, and installs nothing.
@@ -88,7 +135,7 @@ ai-tool-select list                              # every function: on or off, an
 ai-tool-select explain -- cat data.json          # what would happen with this command
 ```
 
-`list` shows every function, on or off, with the reason from the benchmark.
+`list` shows every function, on or off, with the reason from the benchmark. `tested` shows the results about tools that are not installed here.
 
 You have the last word:
 
@@ -129,7 +176,7 @@ ai-tool-select update PATH/ai-tool-bench/results --look   # what would change, a
 ai-tool-select update PATH/ai-tool-bench/results          # use it from the next session on
 ```
 
-The table is made again from `best.json`, the file in which the benchmark says what is best for what. A tool that won in whole jobs goes on. A tool that lost its proof goes off. Nobody writes a table by hand.
+The table is made again from `best.json`, the file in which the benchmark says what is best for what. A tool that won in whole jobs goes on. A tool that lost its proof goes off. Nobody writes a table by hand. A new result about a tool that is not installed here is told, too.
 
 ### Claude Code
 

@@ -1078,3 +1078,39 @@ fn the_tables_of_the_readme_come_from_the_table_of_choices() {
         assert!(readme.contains(part), "the README has to hold this table:\n{part}");
     }
 }
+
+#[test]
+fn an_update_tells_the_new_verdict_about_a_tool_that_is_not_here() {
+    let (home, [alpha, _]) = three_ways();
+    let results = |state: &str, reason: &str| {
+        let absent = json!({"test": "jobs", "side": "absent", "function": "change many files", "tool": "absent", "tool_version": "2.0",
+            "tool_hash": "f".repeat(64), "examples": 13, "state": state, "reason": reason, "why": format!("the words of {reason}"),
+            "loss": {"words": "1 of 9 names are missing"},
+            "saving": {"test": "jobs", "title": "Many files", "jobs": "13 changes", "change_pct": -9.0, "examples": 13}});
+        let choices = [winning("alpha", &alpha, "", -40.0), absent];
+        json!({"schema": "ai-tool-bench-best/1", "version": reason, "kind": "invented", "from": "a test", "choices": choices})
+    };
+    let update = |state: &str, reason: &str, how: &str| {
+        let place = home.write("best.json", results(state, reason).to_string());
+        home.say(&["update", text(&place), how])
+    };
+    assert!(!update("off", "first-part", "--invented").contains("absent"));
+    let told = home.say(&["tested"]);
+    assert!(
+        told.contains("absent 2.0 for: change many files\n    Not decided yet.\n    the words of first-part"),
+        "{told}"
+    );
+    for (state, reason, verdict) in [
+        ("on", "proven", "It won. You can install it yourself."),
+        ("off", "no-saving", "It did not win."),
+        ("named_loss", "named-loss", "Whole jobs were cheaper, and it leaves something out."),
+    ] {
+        let line = format!(
+            "new result for absent 2.0, which is not installed here: {verdict}\n    now:    the words of {reason}"
+        );
+        assert!(update(state, reason, "--look").contains(&line), "{reason}");
+        assert!(update(state, reason, "--invented").contains(&line), "{reason}");
+        assert!(home.say(&["tested"]).contains(verdict));
+        assert!(!home.say(&["list"]).contains("absent"), "it is told apart, and is no function");
+    }
+}

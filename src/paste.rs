@@ -88,7 +88,7 @@ fn shorten(text: &[u8], wish: &Wish) -> (Option<Vec<u8>>, String) {
     };
     let Some(way) = ways.iter().find(|s| s.on) else {
         return same(&match ways.iter().find(|s| s.asks()) {
-            Some(s) => format!("this is {name}, and {} waits for your yes. See: ai-tool-select waiting", s.id),
+            Some(s) => waits(name, s, ways.iter().filter(|s| s.asks()).count()),
             None if ways.is_empty() => format!("this is {name}, and no way for it is installed, or everything is off"),
             None => format!("this is {name}, and no way for it is on. `ai-tool-select list` says why"),
         });
@@ -112,6 +112,21 @@ fn shorten(text: &[u8], wish: &Wish) -> (Option<Vec<u8>>, String) {
     let about =
         format!("{name}, by {}: {saved:.0}% shorter, {} to {} bytes. {left}.", way.id, text.len(), shorter.len());
     (Some(shorter), about)
+}
+
+fn waits(name: &str, way: &Status, others: usize) -> String {
+    let start = format!("this is {name}, and {} waits for your yes", way.id);
+    match &way.offer {
+        Some(offer) if others == 1 => {
+            let price = offer.change.trim_start_matches('-');
+            format!(
+                "{start}. Whole jobs cost {price}% less with it, and in our tests {}. If you want it: {}",
+                offer.loss,
+                offer.yes(&way.id)
+            )
+        }
+        _ => format!("{start}, and it is not the only one. See: ai-tool-select waiting"),
+    }
 }
 
 fn ways(store: &Store, kind: Kind) -> Result<Vec<Status>> {

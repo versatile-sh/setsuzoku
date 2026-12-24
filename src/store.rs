@@ -44,6 +44,10 @@ impl Status {
         !self.on && self.offer.is_some() && self.function.is_some()
     }
 
+    pub fn is_for_paste(&self) -> bool {
+        self.function.as_ref().is_some_and(|f| f.way == Way::Paste)
+    }
+
     pub fn word(&self) -> &'static str {
         match (self.on, self.asks()) {
             (true, _) => "on",

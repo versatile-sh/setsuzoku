@@ -1,7 +1,7 @@
 //! Makes a table from `best.json`, the file in which ai-tool-bench says what is best for what, and why.
 //! The rule for on and off is there and not here. This program only looks whether the row is about the installed version.
 
-use crate::table::{Offer, Sentence, Switch, Table, Win};
+use crate::table::{Offer, Sentence, Switch, Table, Tested, Win};
 use crate::text::{Doing, Result};
 use crate::unit::Unit;
 use serde::Deserialize;
@@ -45,6 +45,8 @@ struct Choice {
     tool_hash: String,
     #[serde(default)]
     tool_version: String,
+    #[serde(default)]
+    tool: String,
     examples: u64,
     state: String,
     #[serde(default = "unsaid")]
@@ -244,6 +246,21 @@ fn follow(bytes: &[u8], whole: Option<String>, units: &[Unit]) -> Result<Table> 
             text: choice.sentence.clone(),
         })
         .collect();
-    let table = Table { version: best.version, invented, from: best.from, whole, switches, sentences };
+    let absent = |choice: &&Choice| !choice.tool.is_empty() && !units.iter().any(|unit| unit.unit == choice.tool);
+    let mut tested: Vec<Tested> = best
+        .choices
+        .iter()
+        .filter(absent)
+        .map(|choice| Tested {
+            id: format!("{}.{}", choice.test, choice.side),
+            tool: format!("{} {}", choice.tool, choice.tool_version),
+            function: choice.function.clone(),
+            won: choice.state == "on",
+            reason: choice.reason.clone(),
+            why: choice.why.clone(),
+        })
+        .collect();
+    tested.sort_by(|a, b| a.id.cmp(&b.id));
+    let table = Table { version: best.version, invented, from: best.from, whole, switches, sentences, tested };
     Table::parse(&table.print()?)
 }
