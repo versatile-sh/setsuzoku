@@ -5,7 +5,8 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
 fn program() -> PathBuf {
-    std::env::var_os("ENSEMBLE_PROGRAM").map_or(env!("CARGO_BIN_EXE_ensemble").into(), PathBuf::from)
+    std::env::var_os("OTHER_PROGRAM")
+        .map_or(env!(concat!("CARGO_BIN_EXE_", env!("CARGO_PKG_NAME"))).into(), PathBuf::from)
 }
 
 fn spec(name: &str) -> PathBuf {

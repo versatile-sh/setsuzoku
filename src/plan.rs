@@ -57,7 +57,7 @@ pub struct Plan {
     pub functions: Vec<Function>,
 }
 
-const FIRST_LINE: &[u8] = b"ensemble-plan\t1";
+const FIRST_LINE: &[u8] = b"choice-plan\t1";
 const MOST_FUNCTIONS: usize = 256;
 
 fn number(text: &[u8]) -> Option<u64> {

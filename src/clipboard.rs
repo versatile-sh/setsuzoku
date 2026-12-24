@@ -1,7 +1,7 @@
 //! Reads and writes the clipboard with the program that the computer has for it.
 
 use crate::run;
-use crate::text::Result;
+use crate::text::{NAME, Result};
 use std::io::Write;
 use std::process::{Command, Stdio};
 
@@ -47,11 +47,12 @@ impl Clipboard {
                 && has(board.read)
                 && has(board.write)
         };
-        ALL.iter().find(there).map(Clipboard).ok_or(
-            "no program for the clipboard is here. It looks for wl-copy and wl-paste, xclip, pbcopy and pbpaste, \
-             and powershell.exe. `ensemble paste FILE` works without one"
-                .into(),
-        )
+        ALL.iter().find(there).map(Clipboard).ok_or_else(|| {
+            format!(
+                "no program for the clipboard is here. It looks for wl-copy and wl-paste, xclip, pbcopy and pbpaste, \
+             and powershell.exe. `{NAME} paste FILE` works without one"
+            )
+        })
     }
 
     /// The text in the clipboard.

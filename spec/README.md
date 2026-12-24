@@ -1,6 +1,6 @@
 # The two small parts, exactly
 
-This page describes the two parts that carry the promise of the project: the **decision** and the **copying of bytes**. Any program that follows this page can be tested with the same files. The tests are in `tests/shared.rs`. Set `ENSEMBLE_PROGRAM` to test another program.
+This page describes the two parts that carry the promise of the project: the **decision** and the **copying of bytes**. Any program that follows this page can be tested with the same files. The tests are in `tests/shared.rs`. Set `OTHER_PROGRAM` to test another program.
 
 ## Commands under test
 
@@ -16,7 +16,7 @@ Both end with exit code 0.
 A plan is a text file. Fields are separated by one tab. Lines end with one new line, the last line too.
 
 ```
-ensemble-plan	1
+choice-plan	1
 table	<version>
 function	<name>	<way>	<longest wait in milliseconds>
 command	<word>...

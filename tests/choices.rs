@@ -2,7 +2,7 @@
 
 mod common;
 
-use common::{Home, PROGRAM, Tool, text};
+use common::{Home, NAME, PROGRAM, Tool, text};
 use serde_json::{Value, json};
 use std::process::Command;
 
@@ -180,7 +180,7 @@ fn a_changed_helper_passes_through_until_somebody_looks_again() {
     assert_eq!(answers(&home, &["show"]), "helped\n");
     home.command("helper", "[ \"$1\" = --version ] && echo v1.3 || echo helped again");
     assert_eq!(answers(&home, &["show"]), "original\n");
-    assert!(home.say(&["list"]).contains("`ensemble renew` looks again"));
+    assert!(home.say(&["list"]).contains(&format!("`{NAME} renew` looks again")));
     home.say(&["renew"]);
     assert_eq!(answers(&home, &["show"]), "helped again\n");
     home.command("helper", "echo v2.0");
@@ -606,7 +606,7 @@ fn a_named_loss_runs_only_after_a_yes_that_repeats_it() {
         "only for    questions about facts of a page",
         "recorded    The page is pasted",
         "/ai-tool-bench/blob/main/results/whole.md",
-        &format!("ensemble accept 'beta.f: {LINKS}'"),
+        &format!("{NAME} accept 'beta.f: {LINKS}'"),
     ] {
         at(words);
     }
@@ -621,7 +621,7 @@ fn a_named_loss_runs_only_after_a_yes_that_repeats_it() {
         assert!(home.refused(&["accept", &line]).contains(says), "{line}");
     }
     let why = home.refused(&["switch", "beta.f", "on"]);
-    assert!(why.contains(&format!("ensemble accept 'beta.f: {LINKS}'")), "{why}");
+    assert!(why.contains(&format!("{NAME} accept 'beta.f: {LINKS}'")), "{why}");
     assert_eq!(answers(&home, &["show"]), "original\n");
 
     start(&home, "before");
@@ -809,7 +809,7 @@ fn a_win_on_a_command_waits_until_a_person_asks_for_it() {
     let list = home.say(&["list"]);
     for words in [
         "Policy proven: only a way that won in whole jobs is on.",
-        "1 of the others win on their command and wait for that proof. `ensemble policy commands`",
+        &format!("1 of the others win on their command and wait for that proof. `{NAME} policy commands`"),
         "off alpha.f",
         "It wins on this command: 40.0% shorter in 13 independent examples, and nothing is lost. Nobody has proven an effect on a whole job.\n",
     ] {

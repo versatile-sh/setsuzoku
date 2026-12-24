@@ -2,7 +2,7 @@
 
 use crate::plan::{self, Kind, Way};
 use crate::store::{Status, Store};
-use crate::text::Result;
+use crate::text::{NAME, Result};
 use crate::{clipboard, run};
 use std::io::Read;
 
@@ -27,11 +27,11 @@ enum Said {
 pub fn person(words: &[&str]) -> u8 {
     match wish(words).and_then(|wish| answer(&wish)) {
         Ok(about) => {
-            run::write_all(2, format!("ensemble: {about}\n").as_bytes());
+            run::write_all(2, format!("{NAME}: {about}\n").as_bytes());
             0
         }
         Err(why) => {
-            run::write_all(2, format!("ensemble: {why}\n").as_bytes());
+            run::write_all(2, format!("{NAME}: {why}\n").as_bytes());
             1
         }
     }
@@ -90,7 +90,7 @@ fn shorten(text: &[u8], wish: &Wish) -> (Option<Vec<u8>>, String) {
         return same(&match ways.iter().find(|s| s.asks()) {
             Some(s) => waits(name, s, ways.iter().filter(|s| s.asks()).count()),
             None if ways.is_empty() => format!("this is {name}, and no way for it is installed, or everything is off"),
-            None => format!("this is {name}, and no way for it is on. `ensemble list` says why"),
+            None => format!("this is {name}, and no way for it is on. `{NAME} list` says why"),
         });
     };
     let Some(function) = way.function.as_ref() else { return same("the tool cannot run") };
@@ -125,7 +125,7 @@ fn waits(name: &str, way: &Status, others: usize) -> String {
                 offer.yes(&way.id)
             )
         }
-        _ => format!("{start}, and it is not the only one. See: ensemble waiting"),
+        _ => format!("{start}, and it is not the only one. See: {NAME} waiting"),
     }
 }
 

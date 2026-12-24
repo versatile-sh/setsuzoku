@@ -1,6 +1,7 @@
 //! Writes the tables of the README and the numbers of the design from a table of choices, so that no number is typed by hand.
 
 use crate::table::{Offer, Switch, Table, Win};
+use crate::text::NAME;
 use std::fmt::Write;
 
 const UNTOUCHED: [(&str, &str); 8] = [
@@ -82,7 +83,7 @@ pub fn print(table: &Table) -> String {
     let known = |s: &&&Switch| s.win.is_some() || UNTOUCHED.iter().any(|(reason, _)| s.reason == *reason);
     let rest: Vec<&Switch> = off.iter().filter(|s| !known(s)).copied().collect();
     if !rest.is_empty() {
-        text += &row(&rest, "`ensemble list` says why");
+        text += &row(&rest, &format!("`{NAME} list` says why"));
     }
     if !table.tested.is_empty() {
         text += "\n| Tested, but this program cannot call it | For what | Result |\n| --- | --- | --- |\n";

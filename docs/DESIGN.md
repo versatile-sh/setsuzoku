@@ -24,7 +24,7 @@ State: 24 December 2026.
 
 The table names functions such as `rtk.git-log`. A line counts only when the installed tool has the version and the hash that were measured. So a table can never bring in a program. The worst thing a wrong table can do is to switch on a function of a tool that you installed yourself.
 
-Units, tables and plans live in `~/.local/share/ensemble`. Tables and plans are named by their SHA-256 and never change. A session of Claude Code gets the plan of the moment when it starts, and keeps it. "Back" points to the state before. "Off" is a file that every call looks for, so it counts at once, also in sessions that run.
+Units, tables and plans live in `~/.local/share/renketsu`. Tables and plans are named by their SHA-256 and never change. A session of Claude Code gets the plan of the moment when it starts, and keeps it. "Back" points to the state before. "Off" is a file that every call looks for, so it counts at once, also in sessions that run.
 
 ## The form, and the forms that lost
 
@@ -129,7 +129,7 @@ This program adds only what the benchmark cannot know:
 - A function counts only if its description names the test and the side.
 - One command has one way. [Two policies](#two-policies) says which one.
 
-What this means today stands in the tables at the top of the [README](../README.md). The program writes them: `ensemble table page tables/2026-12-24.tsv`.
+What this means today stands in the tables at the top of the [README](../README.md). The program writes them: `renketsu table page tables/2026-12-24.tsv`.
 
 The added time is not measured yet, so no row says anything about it.
 
@@ -191,7 +191,7 @@ Three of them need care, because the plain change can lose something. Their call
 
 `best.json` has a third list, `sentences`. The benchmark judges it by the same rule, from whole jobs. `table make` copies each one into a line of the table: `sentence`, then its name, on or off, the test, the number of examples, the reason and the text. A sentence belongs to no unit.
 
-`ensemble sentences` prints those that are on. That is all the program does with them. We looked at three ways:
+`renketsu sentences` prints those that are on. That is all the program does with them. We looked at three ways:
 
 | Way | Why, or why not |
 | --- | --- |
@@ -212,14 +212,14 @@ A test can have kinds of question, such as "who calls this function". The benchm
 ## After each new result
 
 ```sh
-ensemble update PATH/ai-tool-bench/results
+renketsu update PATH/ai-tool-bench/results
 ```
 
 This reads `best.json`, makes the table, prints what goes on and off and why, and installs it. `--look` stops after printing. Without news nothing is written. A session that runs keeps its choices, and the next one gets the new ones. `back` undoes it.
 
 A file that is broken, has another form or holds one row twice changes nothing. A file with invented numbers is refused without `--invented`. `tests/choices.rs` walks through three releases with invented numbers: not proven, proven, proof lost. Three sessions that start in between each keep what they started with.
 
-A result about a tool without a description, such as codemod or Graphify, has nothing to turn on. The table keeps it in a line `tested`, `update` tells when its verdict changes, and `ensemble tested` shows them all. So every new verdict arrives with new results, and without new code.
+A result about a tool without a description, such as codemod or Graphify, has nothing to turn on. The table keeps it in a line `tested`, `update` tells when its verdict changes, and `renketsu tested` shows them all. So every new verdict arrives with new results, and without new code.
 
 ## The benchmark of the wrapper (not built)
 
@@ -306,7 +306,7 @@ So the folder would add a start to every call of `git`, for all programs, and ga
 
 ## Decided
 
-- The name is Ensemble, and the program is `ensemble`. crates.io and npm have other things under this name, so neither installs it.
+- The name of the program stands in `Cargo.toml`, and all code takes it from there. Tables and plans do not hold it. We publish nothing on crates.io or npm, so what stands there under our name is not ours.
 - The normal policy is `proven`: a way that needs the proof in whole jobs waits for it. `commands` is there for a person who asks.
 - The wrapper changes the output after a command, and never the command.
 - One rule, in the benchmark. "Off" counts at once, also in the middle of a session. Every other change waits for the next session.
