@@ -1,0 +1,22 @@
+unit = "wc-short"
+version = "1"
+licence = "none: it only calls your own wc"
+home = "https://www.gnu.org/software/coreutils/"
+
+[[needs]]
+program = "wc"
+starts = "wc (GNU coreutils)"
+
+[[needs]]
+program = "bash"
+starts = "GNU bash"
+
+[[function]]
+name = "lines"
+what = "the number of lines of one file, without its name"
+way = "instead"
+command = ["wc", "-l"]
+only_reads = true
+exits = [0]
+call = ["{bash}", "-c", "exec {wc} -l < \"$1\"", "bash", "{file}"]
+measured = { test = "rtk-wc", side = "expert-flags", plain = "wc -l < file" }

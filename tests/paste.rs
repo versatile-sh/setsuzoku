@@ -1,0 +1,275 @@
+//! Text that a person hands over: what gets shorter, and that everything else comes back byte for byte.
+
+mod common;
+
+use common::{Home, PROGRAM, Tool, text};
+use serde_json::{Value, json};
+use std::io::Write;
+use std::process::{Output, Stdio};
+
+const CUT: &str = "way = \"paste\"\noutput = { kind = \"json\", least = 20, most = 2000 }\ncall = [\"{unit}/tool\"]\n\
+    measured = { test = \"work\", side = \"tool\" }";
+const JSON: &str = "{ \"words\": [ \"one\", \"two\", \"three\" ],\n  \"more\": true }\n\n";
+
+fn shorter() -> Tool<'static> {
+    Tool { name: "alpha", script: "tr -d ' \\n'", entry: CUT }
+}
+
+fn hand_over(home: &Home, words: &[&str], given: &[u8]) -> Output {
+    let mut command = home.start(PROGRAM);
+    command.arg("paste").args(words).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    let mut child = command.spawn().unwrap();
+    let _ = child.stdin.take().unwrap().write_all(given);
+    child.wait_with_output().unwrap()
+}
+
+/// The text and the line for the person. There is always exactly one line.
+fn said(done: &Output) -> (String, String) {
+    assert_eq!(done.status.code(), Some(0));
+    let line = String::from_utf8(done.stderr.clone()).unwrap();
+    assert!(line.starts_with("ensemble: ") && line.lines().count() == 1, "{line}");
+    (String::from_utf8_lossy(&done.stdout).into_owned(), line)
+}
+
+fn unchanged(home: &Home, words: &[&str], given: &[u8], why: &str) {
+    let done = hand_over(home, words, given);
+    assert!(done.stdout == given, "{why}: the text has to come back byte for byte");
+    let (_, line) = said(&done);
+    assert!(line.contains("unchanged: ") && line.contains(why), "{line}");
+}
+
+fn row(state: &str, hash: &str) -> Value {
+    let mut row = json!({"test": "work", "side": "tool", "function": "read JSON, pasted", "tool_hash": hash, "examples": 13,
+        "state": state, "reason": if state == "on" { "proven" } else { "first-part" }, "why": format!("it is {state}")});
+    if state == "named_loss" {
+        row["reason"] = "named-loss".into();
+        row["loss"] = json!({"words": "3 of 9 colours are missing"});
+        row["saving"] =
+            json!({"test": "work", "change_pct": -20.0, "examples": 13, "title": "a recording", "jobs": "questions"});
+    }
+    row
+}
+
+fn results(home: &Home, list: &str, state: &str) {
+    let (_, script) = home.manifest(&shorter(), "1.0");
+    let hash = common::sum(&std::fs::read(script).unwrap());
+    let mut file = json!({"schema": "ai-tool-bench-best/1", "version": format!("{list}-{state}"), "kind": "invented",
+        "from": "a test", "choices": []});
+    file[list] = json!([row(state, &hash)]);
+    let place = home.write("best.json", file.to_string());
+    home.say(&["update", text(&place), "--invented"]);
+}
+
+fn proven() -> Home {
+    let home = Home::new();
+    home.install(&shorter(), "1.0");
+    results(&home, "pasted", "on");
+    home
+}
+
+#[test]
+fn a_proven_way_shortens_what_a_person_hands_over() {
+    let home = proven();
+    let short = JSON.replace([' ', '\n'], "");
+    let place = home.write("work/data.json", JSON);
+    for (words, given) in [(vec![], JSON), (vec!["-"], JSON), (vec!["--as", "json"], JSON), (vec![text(&place)], "")] {
+        let (got, line) = said(&hand_over(&home, &words, given.as_bytes()));
+        assert_eq!(got, short, "{words:?}");
+        let sizes = format!("{} to {} bytes", JSON.len(), short.len());
+        assert!(
+            line.contains("JSON, by alpha.f: ") && line.contains(&sizes) && line.contains("leaves nothing out"),
+            "{line}"
+        );
+    }
+}
+
+#[test]
+fn a_text_stays_whole_unless_a_proof_is_there() {
+    let home = Home::new();
+    let bytes = JSON.as_bytes();
+    unchanged(&home, &[], bytes, "no way for it is installed");
+    home.install(&shorter(), "1.0");
+    unchanged(&home, &[], bytes, "no way for it is on");
+    results(&home, "pasted", "off");
+    unchanged(&home, &[], bytes, "no way for it is on");
+    home.say(&["policy", "commands"]);
+    unchanged(&home, &[], bytes, "no way for it is on");
+    results(&home, "pasted", "on");
+    assert!(said(&hand_over(&home, &[], bytes)).0.len() < bytes.len());
+    home.say(&["off"]);
+    unchanged(&home, &[], bytes, "everything is off");
+    std::fs::write(home.path("store/log"), "broken\tbroken\n").unwrap();
+    home.say(&["on"]);
+    unchanged(&home, &[], bytes, "is missing");
+}
+
+#[test]
+fn a_test_of_a_command_proves_nothing_about_a_paste() {
+    let home = Home::new();
+    home.install(&shorter(), "1.0");
+    results(&home, "choices", "on");
+    unchanged(&home, &[], JSON.as_bytes(), "no way for it is on");
+    assert!(home.say(&["list"]).contains("the test measured the text in another place"));
+}
+
+#[test]
+fn a_named_loss_is_said_and_needs_the_yes() {
+    let home = Home::new();
+    home.install(&shorter(), "1.0");
+    results(&home, "pasted", "named_loss");
+    unchanged(&home, &[], JSON.as_bytes(), "alpha.f waits for your yes. Whole jobs cost");
+    assert!(home.say(&["waiting"]).contains("3 of 9 colours"));
+    home.say(&["accept", "alpha.f: 3 of 9 colours are missing"]);
+    let (got, line) = said(&hand_over(&home, &[], JSON.as_bytes()));
+    assert!(got.len() < JSON.len() && line.contains("In our tests of this way 3 of 9 colours are missing."), "{line}");
+}
+
+#[test]
+fn a_tool_that_fails_gives_the_original_back() {
+    for script in
+        ["echo x; exit 3", "echo x; echo oops >&2", "cat; echo longer", "true", "kill -9 $$", "sleep 60", "echo; echo"]
+    {
+        let home = Home::new();
+        let entry = format!("{CUT}\nwait_ms = 700");
+        home.install(&Tool { name: "alpha", script, entry: &entry }, "1.0");
+        home.say(&["switch", "alpha.f", "on"]);
+        unchanged(&home, &[], JSON.as_bytes(), "alpha.f failed or gave nothing shorter");
+    }
+}
+
+#[test]
+fn nothing_is_guessed_about_a_text() {
+    let home = proven();
+    let script = home.write("work/part.js", "let one = 1;\n");
+    unchanged(&home, &[], b"let one = 1;\n", "add --as js");
+    unchanged(&home, &[], b"", "not plainly HTML or JSON");
+    unchanged(&home, &[], b"\xff\xfe\0broken\r\n", "not plainly HTML or JSON");
+    unchanged(&home, &[], b"{ \"half\": [ 1, 2, 3 ", "not plainly HTML or JSON");
+    unchanged(&home, &["--as", "json"], b"{ \"half\": [ 1, 2, 3 ", "no whole and valid JSON");
+    unchanged(&home, &["--as", "ts"], b"let one: number = 1;", "no test measured TypeScript");
+    unchanged(&home, &["--as", "js"], b"let one = 1;", "this is JavaScript, and no way for it is installed");
+    unchanged(&home, &[], b"<!DOCTYPE html><p>x", "this is HTML, and no way for it is installed");
+    unchanged(&home, &[], b"{ \"a\" : 1 }", "has 11 bytes, and alpha.f was measured with 20 to 2000");
+    unchanged(&home, &[], format!("[ {} ]", vec!["1"; 2000].join(", ")).as_bytes(), "was measured with 20 to 2000");
+    let done = home.ask(&["paste", text(&script)]);
+    assert_eq!(done.stdout, b"let one = 1;\n");
+    assert!(said(&done).1.contains("this is JavaScript"));
+    for words in [
+        &["paste", "missing.json"][..],
+        &["paste", "--as"],
+        &["paste", "--as", "cobol"],
+        &["paste", "a", "b"],
+        &["paste", "--clipboard", "a"],
+        &["paste", "--other"],
+    ] {
+        home.refused(words);
+    }
+}
+
+/// Two small programs that keep the clipboard in a file. `damage` is what the writer does to a shorter text.
+fn board(home: &Home, reads: &str, writes: &str, damage: &str) {
+    let place = home.path("board");
+    home.command(
+        reads,
+        &format!("[ \"$1$2$3\" = \"${{1#-i}}$2${{3%-i}}\" ] || exec {} \"$@\"\ncat {}", "false", place.display()),
+    );
+    home.command(writes, &format!("cat > {0}.new; {damage}; mv {0}.new {0}", place.display()));
+}
+
+fn clipboard(home: &Home, variable: &str) -> Output {
+    home.start(PROGRAM).args(["paste", "--clipboard"]).env(variable, "x").output().unwrap()
+}
+
+#[test]
+fn the_clipboard_gets_the_shorter_text() {
+    let short = JSON.replace([' ', '\n'], "");
+    for (reads, writes, variable) in [
+        ("wl-paste", "wl-copy", "WAYLAND_DISPLAY"),
+        ("pbpaste", "pbcopy", "NOTHING"),
+        ("powershell.exe", "", "NOTHING"),
+    ] {
+        let home = proven();
+        home.write("board", JSON);
+        if writes.is_empty() {
+            let place = home.path("board");
+            let script = format!("case \"$3\" in *Set-Clipboard*) cat > {0};; *) cat {0};; esac", place.display());
+            home.command(reads, &script);
+        } else {
+            board(&home, reads, writes, "true");
+        }
+        let done = clipboard(&home, variable);
+        assert!(done.stdout.is_empty() && said(&done).1.contains("JSON, by alpha.f"), "{reads}");
+        assert_eq!(std::fs::read_to_string(home.path("board")).unwrap(), short, "{reads}");
+        home.write("board", "words of a person");
+        assert!(said(&clipboard(&home, variable)).1.contains("unchanged: "));
+        assert_eq!(std::fs::read_to_string(home.path("board")).unwrap(), "words of a person");
+    }
+}
+
+#[test]
+fn a_clipboard_that_damages_the_text_gets_the_first_one_back() {
+    let home = proven();
+    home.write("board", JSON);
+    let new = home.path("board.new");
+    let damage = format!("[ $(wc -c < {0}) -gt 45 ] || echo damage >> {0}", new.display());
+    board(&home, "pbpaste", "pbcopy", &damage);
+    let done = clipboard(&home, "NOTHING");
+    assert_eq!(done.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&done.stderr).contains("the clipboard is as it was"));
+    assert_eq!(std::fs::read_to_string(home.path("board")).unwrap(), JSON);
+}
+
+#[test]
+fn a_computer_without_a_clipboard_says_so() {
+    let home = proven();
+    let refused = home.start(PROGRAM).args(["paste", "--clipboard"]).env("PATH", home.path("bin")).output().unwrap();
+    assert_eq!(refused.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&refused.stderr).contains("no program for the clipboard is here"));
+    home.command("pbpaste", "exit 1");
+    home.command("pbcopy", "cat");
+    let empty = clipboard(&home, "NOTHING");
+    assert_eq!(empty.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&empty.stderr).contains("found no text in the clipboard"));
+}
+
+#[test]
+fn a_way_for_pasted_text_never_touches_a_command() {
+    let home = proven();
+    home.command("cat-it", "echo original");
+    assert_eq!(home.run(&["cat-it"]).stdout, b"original\n");
+    let plan = std::fs::read_to_string(home.path("store/plan")).unwrap();
+    let plan = std::fs::read_to_string(home.path("store/plans").join(plan)).unwrap();
+    assert!(plan.ends_with("end\t0\n"), "{plan}");
+    let second = Tool { name: "beta", ..shorter() };
+    home.install(&second, "1.0");
+    home.say(&["switch", "beta.f", "on"]);
+    unchanged(&home, &[], JSON.as_bytes(), "no way for it is on");
+}
+
+#[test]
+fn a_description_for_pasted_text_has_to_fit() {
+    let home = Home::new();
+    for (entry, why) in [
+        ("way = \"paste\"\ncall = [\"{unit}/tool\"]", "needs the kind and the size"),
+        (
+            "way = \"paste\"\noutput = { kind = \"text\", least = 1, most = 9 }\ncall = [\"{unit}/tool\"]",
+            "needs the kind",
+        ),
+        (
+            "way = \"paste\"\ncommand = [\"cat\"]\noutput = { kind = \"json\", least = 1, most = 9 }\ncall = [\"{unit}/tool\"]",
+            "has no command",
+        ),
+        (
+            "way = \"paste\"\noutput = { kind = \"json\", least = 1, most = 9 }\ncall = [\"{unit}/tool\", \"{file}\"]",
+            "standard input",
+        ),
+        (
+            "way = \"filter\"\ncommand = [\"cat\"]\noutput = { kind = \"javascript\", least = 1, most = 9 }\ncall = [\"{unit}/tool\"]",
+            "nobody can see",
+        ),
+    ] {
+        let (manifest, script) = home.manifest(&Tool { name: "alpha", script: "cat", entry }, "1.0");
+        let said = home.refused(&["unit", "add", text(&manifest), "--from", text(&script)]);
+        assert!(said.contains(why), "{said}");
+    }
+}

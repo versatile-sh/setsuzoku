@@ -1,0 +1,21 @@
+unit = "ast-grep"
+version = "0.51.4"
+licence = "MIT"
+home = "https://github.com/ast-grep/ast-grep"
+files = ["package/ast-grep"]
+
+[source]
+kind = "archive"
+url = "https://registry.npmjs.org/@ast-grep/cli-linux-x64-gnu/-/cli-linux-x64-gnu-0.51.4.tgz"
+hash = "a2030b4b2751ae86be87c8943ae8d136c0ca4756b5ebf47e9fd23f5a5f386826"
+
+[[function]]
+name = "outline"
+what = "the outline of a Python file in place of its text"
+way = "instead"
+command = ["cat"]
+endings = [".py"]
+only_reads = true
+exits = [0]
+call = ["{unit}/package/ast-grep", "outline", "{file}"]
+measured = { test = "ast-grep-outline", side = "outline" }

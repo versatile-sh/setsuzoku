@@ -1,0 +1,26 @@
+unit = "ponytail"
+version = "5.4.0"
+licence = "MIT"
+home = "https://github.com/DietrichGebert/ponytail"
+files = [
+  "hooks/ponytail-activate.js",
+  "hooks/ponytail-config.js",
+  "hooks/ponytail-instructions.js",
+  "hooks/ponytail-map.js",
+  "hooks/ponytail-runtime.js",
+  "skills/ponytail/SKILL.md",
+]
+needs = [{ program = "node", starts = "v24." }]
+
+[source]
+kind = "git"
+url = "https://github.com/DietrichGebert/ponytail"
+hash = "4b36f09c2754e7663f93afe1ee8b79b684e59356"
+
+[[function]]
+name = "rules"
+what = "the ponytail rules at the start of a session; not the other hooks and commands of the plugin"
+way = "session"
+env = { CLAUDE_PLUGIN_ROOT = "{unit}" }
+call = ["{node}", "{unit}/hooks/ponytail-activate.js"]
+measured = { test = "agent-sessions", side = "ponytail" }

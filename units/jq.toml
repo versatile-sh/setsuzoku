@@ -1,0 +1,28 @@
+unit = "jq"
+version = "1.8.1"
+licence = "MIT"
+home = "https://github.com/jqlang/jq"
+files = ["jq"]
+
+[source]
+kind = "file"
+url = "https://github.com/jqlang/jq/releases/download/jq-1.8.1/jq-linux-amd64"
+hash = "020468de7539ce70ef1bceaf7cde2e8c4f2ca6c3afb84642aabc5c97d9fc2a0d"
+
+[[function]]
+name = "json-compact"
+what = "a JSON file without the spacing"
+way = "filter"
+command = ["cat"]
+endings = [".json"]
+output = { kind = "json", least = 1500, most = 30000 }
+call = ["{unit}/jq", "-c", ".", "{file}"]
+measured = { test = "toon-json", side = "jq-compact" }
+
+[[function]]
+name = "pasted-json"
+what = "JSON that you hand over, without the spacing"
+way = "paste"
+output = { kind = "json", least = 3000, most = 68000 }
+call = ["{unit}/jq", "-c", "."]
+measured = { test = "work-toon", side = "compact-json" }

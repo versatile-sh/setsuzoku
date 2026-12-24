@@ -1,0 +1,28 @@
+unit = "html-to-markdown"
+version = "2.5.3"
+licence = "MIT"
+home = "https://github.com/JohannesKaufmann/html-to-markdown"
+files = ["html2markdown"]
+
+[source]
+kind = "archive"
+url = "https://github.com/JohannesKaufmann/html-to-markdown/releases/download/v2.5.3/html-to-markdown_Linux_x86_64.tar.gz"
+hash = "a6e92fbbfc91d5288888a43c76da73f2d91ee447994892678174252406e11d65"
+
+[[function]]
+name = "page"
+what = "a web page in Markdown"
+way = "filter"
+command = ["cat"]
+endings = [".html"]
+output = { kind = "html", least = 1, most = 1000000 }
+call = ["{unit}/html2markdown"]
+measured = { test = "html-to-markdown", side = "html2markdown" }
+
+[[function]]
+name = "pasted-page"
+what = "a web page that you hand over, in Markdown"
+way = "paste"
+output = { kind = "html", least = 1000, most = 1000000 }
+call = ["{unit}/html2markdown"]
+measured = { test = "work-html-to-markdown", side = "markdown" }

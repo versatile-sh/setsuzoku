@@ -1,0 +1,137 @@
+unit = "rtk"
+version = "1.4.0"
+licence = "Apache-2.0"
+home = "https://github.com/rtk-ai/rtk"
+files = ["rtk"]
+
+[source]
+kind = "archive"
+url = "https://github.com/rtk-ai/rtk/releases/download/v1.4.0/rtk-oss-x86_64-unknown-linux-musl.tar.gz"
+hash = "73a40ba6c7a1c4d2dc92f59976dfb043203e52d714d20efc906297a254a7a838"
+
+[[function]]
+name = "git-log"
+what = "a shorter git log"
+way = "instead"
+command = ["git", "log"]
+flags = ["--", "-n", "--oneline", "--stat"]
+only_reads = true
+exits = [0]
+env = { DO_NOT_TRACK = "1", RTK_DB_PATH = "/dev/null/none", RTK_SUPPRESS_HOOK_WARNING = "1" }
+call = ["{unit}/rtk", "{command}"]
+measured = { test = "rtk-git-log", side = "rtk" }
+
+[[function]]
+name = "git-diff"
+what = "a shorter git diff"
+way = "instead"
+command = ["git", "diff"]
+flags = ["--", "--stat"]
+only_reads = true
+exits = [0]
+env = { DO_NOT_TRACK = "1", RTK_DB_PATH = "/dev/null/none", RTK_SUPPRESS_HOOK_WARNING = "1" }
+call = ["{unit}/rtk", "{command}"]
+measured = { test = "rtk-git-diff", side = "rtk" }
+
+[[function]]
+name = "git-show"
+what = "a shorter git show"
+way = "instead"
+command = ["git", "show"]
+flags = ["--", "--stat"]
+only_reads = true
+exits = [0]
+env = { DO_NOT_TRACK = "1", RTK_DB_PATH = "/dev/null/none", RTK_SUPPRESS_HOOK_WARNING = "1" }
+call = ["{unit}/rtk", "{command}"]
+measured = { test = "rtk-git-show", side = "rtk" }
+
+[[function]]
+name = "git-status"
+what = "a shorter git status"
+way = "instead"
+command = ["git", "status"]
+only_reads = true
+exits = [0]
+env = { DO_NOT_TRACK = "1", RTK_DB_PATH = "/dev/null/none", RTK_SUPPRESS_HOOK_WARNING = "1" }
+call = ["{unit}/rtk", "{command}"]
+measured = { test = "rtk-git-status", side = "rtk" }
+
+[[function]]
+name = "git-branch"
+what = "a shorter list of branches"
+way = "instead"
+command = ["git", "branch", "-a"]
+only_reads = true
+exits = [0]
+env = { DO_NOT_TRACK = "1", RTK_DB_PATH = "/dev/null/none", RTK_SUPPRESS_HOOK_WARNING = "1" }
+call = ["{unit}/rtk", "{command}"]
+measured = { test = "rtk-git-branch", side = "rtk" }
+
+[[function]]
+name = "grep"
+what = "a shorter list of matches"
+way = "instead"
+command = ["grep"]
+flags = ["-l", "-n"]
+only_reads = true
+exits = [0, 1]
+env = { DO_NOT_TRACK = "1", RTK_DB_PATH = "/dev/null/none", RTK_SUPPRESS_HOOK_WARNING = "1" }
+call = ["{unit}/rtk", "{command}"]
+measured = { test = "rtk-grep", side = "rtk" }
+
+[[function]]
+name = "ls"
+what = "a shorter list of files"
+way = "instead"
+command = ["ls"]
+flags = ["-R"]
+only_reads = true
+exits = [0]
+env = { DO_NOT_TRACK = "1", RTK_DB_PATH = "/dev/null/none", RTK_SUPPRESS_HOOK_WARNING = "1" }
+call = ["{unit}/rtk", "{command}"]
+measured = { test = "rtk-ls", side = "rtk" }
+
+[[function]]
+name = "find"
+what = "a shorter list of found files"
+way = "instead"
+command = ["find"]
+flags = ["-name", "-not", "-path"]
+only_reads = true
+exits = [0]
+env = { DO_NOT_TRACK = "1", RTK_DB_PATH = "/dev/null/none", RTK_SUPPRESS_HOOK_WARNING = "1" }
+call = ["{unit}/rtk", "{command}"]
+measured = { test = "rtk-find", side = "rtk" }
+
+[[function]]
+name = "read"
+what = "a file, read by rtk"
+way = "instead"
+command = ["cat"]
+only_reads = true
+exits = [0]
+env = { DO_NOT_TRACK = "1", RTK_DB_PATH = "/dev/null/none", RTK_SUPPRESS_HOOK_WARNING = "1" }
+call = ["{unit}/rtk", "read", "{file}"]
+measured = { test = "rtk-read", side = "rtk" }
+
+[[function]]
+name = "diff"
+what = "a shorter difference of two files"
+way = "instead"
+command = ["diff"]
+only_reads = true
+exits = [0, 1]
+env = { DO_NOT_TRACK = "1", RTK_DB_PATH = "/dev/null/none", RTK_SUPPRESS_HOOK_WARNING = "1" }
+call = ["{unit}/rtk", "{command}"]
+measured = { test = "rtk-diff", side = "rtk" }
+
+[[function]]
+name = "wc"
+what = "a shorter count of lines"
+way = "instead"
+command = ["wc", "-l"]
+only_reads = true
+exits = [0]
+env = { DO_NOT_TRACK = "1", RTK_DB_PATH = "/dev/null/none", RTK_SUPPRESS_HOOK_WARNING = "1" }
+call = ["{unit}/rtk", "{command}"]
+measured = { test = "rtk-wc", side = "rtk" }

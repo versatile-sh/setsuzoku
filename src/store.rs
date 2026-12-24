@@ -1,0 +1,467 @@
+//! The folder of this program: installed units, tables, plans, and the choices of the user.
+//! Tables, states and plans are named by their hash and never change, so a running session keeps its own.
+
+use crate::plan::{self, Function, Plan, Way};
+use crate::table::{Offer, Table, Win};
+use crate::text::{Doing, Result, hash, is_field, is_hash, write_whole};
+use crate::unit::{self, Entry, Unit};
+use std::collections::BTreeMap;
+use std::fmt::Write;
+use std::path::{Path, PathBuf};
+
+const FIRST_LINE: &str = "ensemble-plan\t1";
+
+pub struct Store {
+    pub root: PathBuf,
+}
+
+/// Which table counts, which switches the user set by hand, and which losses the user accepted, word for word.
+/// Without `commands` only what won in whole jobs is on.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct State {
+    pub table: Option<String>,
+    pub commands: bool,
+    pub by_hand: BTreeMap<String, bool>,
+    pub accepted: BTreeMap<String, String>,
+}
+
+/// One function of an installed unit, with the reason for its state.
+pub struct Status {
+    pub id: String,
+    pub what: String,
+    pub on: bool,
+    pub why: String,
+    /// What it wins on its command, when whole jobs have not proven it.
+    pub win: Option<Win>,
+    /// What the user can accept. It stays here after the yes.
+    pub offer: Option<Offer>,
+    pub function: Option<Function>,
+}
+
+impl Status {
+    /// Whether the function waits for a yes of the user.
+    pub fn asks(&self) -> bool {
+        !self.on && self.offer.is_some() && self.function.is_some()
+    }
+
+    pub fn is_for_paste(&self) -> bool {
+        self.function.as_ref().is_some_and(|f| f.way == Way::Paste)
+    }
+
+    pub fn word(&self) -> &'static str {
+        match (self.on, self.asks()) {
+            (true, _) => "on",
+            (_, true) => "ask",
+            _ => "off",
+        }
+    }
+}
+
+impl Store {
+    pub fn open() -> Result<Store> {
+        let own = std::env::var_os("ENSEMBLE_HOME").map(PathBuf::from);
+        let data = || std::env::var_os("XDG_DATA_HOME").map(|d| PathBuf::from(d).join("ensemble"));
+        let home = || std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share/ensemble"));
+        let root = own.or_else(data).or_else(home).filter(|p| p.is_absolute());
+        root.map(|root| Store { root }).ok_or("this program needs a HOME".into())
+    }
+
+    /// The plan with this hash. Off, missing, changed and broken all give nothing.
+    pub fn plan(&self, name: &str) -> Option<Plan> {
+        if !is_hash(name) || self.is_off() {
+            return None;
+        }
+        let bytes = std::fs::read(self.root.join("plans").join(name)).ok()?;
+        (hash(&bytes) == name).then(|| plan::parse(&bytes)).flatten()
+    }
+
+    pub fn current_plan(&self) -> Option<String> {
+        let name = std::fs::read_to_string(self.root.join("plan")).ok()?;
+        Some(name.trim_end().to_string()).filter(|n| is_hash(n))
+    }
+
+    pub fn is_off(&self) -> bool {
+        self.root.join("off").exists()
+    }
+
+    pub fn set_off(&self, off: bool) -> Result<()> {
+        let mark = self.root.join("off");
+        if off {
+            write_whole(&mark, b"")
+        } else if mark.exists() {
+            std::fs::remove_file(&mark).doing("cannot remove the mark")
+        } else {
+            Ok(())
+        }
+    }
+
+    /// Keeps the plan that a session started with. A session that is already known keeps its own.
+    pub fn pin(&self, session: &str) -> Option<String> {
+        let place = self.session(session)?;
+        if let Ok(kept) = std::fs::read_to_string(&place) {
+            return Some(kept);
+        }
+        let plan = self.current_plan().unwrap_or_default();
+        write_whole(&place, plan.as_bytes()).ok()?;
+        self.forget_old_sessions();
+        Some(plan)
+    }
+
+    /// The plan of a session. One that this program did not see start has none.
+    pub fn pinned(&self, session: &str) -> Option<String> {
+        std::fs::read_to_string(self.session(session)?).ok()
+    }
+
+    fn session(&self, name: &str) -> Option<PathBuf> {
+        let plain = |b: u8| b.is_ascii_alphanumeric() || b == b'-';
+        let usable = !name.is_empty() && name.len() < 100 && name.bytes().all(plain);
+        usable.then(|| self.root.join("sessions").join(name))
+    }
+
+    fn forget_old_sessions(&self) {
+        let month = std::time::Duration::from_secs(30 * 24 * 60 * 60);
+        for entry in std::fs::read_dir(self.root.join("sessions")).into_iter().flatten().flatten() {
+            let age = entry.metadata().and_then(|m| m.modified()).ok().and_then(|m| m.elapsed().ok());
+            if age.is_some_and(|a| a > month) {
+                let _ = std::fs::remove_file(entry.path());
+            }
+        }
+    }
+
+    /// The states so far with the reason for each, the newest last.
+    pub fn log(&self) -> Vec<(String, String)> {
+        let text = std::fs::read_to_string(self.root.join("log")).unwrap_or_default();
+        let entries = text.lines().filter_map(|l| l.split_once('\t'));
+        entries.map(|(name, why)| (name.to_string(), why.to_string())).collect()
+    }
+
+    pub fn state(&self) -> Result<State> {
+        let Some((name, _)) = self.log().pop() else { return Ok(State::default()) };
+        let bytes = self.kept("states", &name)?;
+        let mut state = State::default();
+        for line in String::from_utf8_lossy(&bytes).lines() {
+            match line.split('\t').collect::<Vec<_>>().as_slice() {
+                ["table", table] => state.table = Some((*table).to_string()),
+                ["policy", "commands"] => state.commands = true,
+                ["switch", id, on @ ("on" | "off")] => {
+                    state.by_hand.insert((*id).to_string(), *on == "on");
+                }
+                ["accept", id, loss] => {
+                    state.accepted.insert((*id).to_string(), (*loss).to_string());
+                }
+                _ => return Err("the kept state is broken".into()),
+            }
+        }
+        Ok(state)
+    }
+
+    fn kept(&self, folder: &str, name: &str) -> Result<Vec<u8>> {
+        let bytes = std::fs::read(self.root.join(folder).join(name)).doing(format!("{folder}/{name} is missing"))?;
+        if hash(&bytes) == name { Ok(bytes) } else { Err(format!("{folder}/{name} was changed")) }
+    }
+
+    fn keep(&self, folder: &str, bytes: &[u8]) -> Result<String> {
+        let name = hash(bytes);
+        write_whole(&self.root.join(folder).join(&name), bytes)?;
+        Ok(name)
+    }
+
+    pub fn table(&self, state: &State) -> Result<Option<Table>> {
+        let Some(name) = &state.table else { return Ok(None) };
+        let bytes = self.kept("tables", name)?;
+        Table::parse(&String::from_utf8_lossy(&bytes)).map(Some)
+    }
+
+    pub fn keep_table(&self, table: &Table) -> Result<String> {
+        self.keep("tables", table.print()?.as_bytes())
+    }
+
+    /// Makes a state count from the next session on.
+    pub fn enter(&self, state: &State, why: &str) -> Result<()> {
+        let mut text = String::new();
+        if let Some(table) = &state.table {
+            let _ = writeln!(text, "table\t{table}");
+        }
+        if state.commands {
+            text += "policy\tcommands\n";
+        }
+        for (id, on) in &state.by_hand {
+            let _ = writeln!(text, "switch\t{id}\t{}", if *on { "on" } else { "off" });
+        }
+        for (id, loss) in &state.accepted {
+            let _ = writeln!(text, "accept\t{id}\t{loss}");
+        }
+        let name = self.keep("states", text.as_bytes())?;
+        let mut log = self.log();
+        log.push((name, why.replace(['\t', '\n'], " ")));
+        self.write_log(&log)?;
+        self.refresh()
+    }
+
+    fn write_log(&self, log: &[(String, String)]) -> Result<()> {
+        let text: String = log.iter().map(|(name, why)| format!("{name}\t{why}\n")).collect();
+        write_whole(&self.root.join("log"), text.as_bytes())
+    }
+
+    /// Goes back to the state before the last change and says what was undone.
+    pub fn back(&self) -> Result<String> {
+        let mut log = self.log();
+        let Some((_, undone)) = log.pop() else { return Err("there is nothing to go back to".into()) };
+        self.write_log(&log)?;
+        self.refresh()?;
+        Ok(undone)
+    }
+
+    /// Every installed unit, or the reason why it cannot be used.
+    pub fn units(&self) -> Vec<(String, Result<Unit>)> {
+        let folders = std::fs::read_dir(self.root.join("units")).into_iter().flatten().flatten();
+        let mut all: Vec<_> = folders
+            .map(|e| (e.file_name().to_string_lossy().into_owned(), e.path()))
+            .filter(|(name, _)| !name.starts_with('.'))
+            .map(|(name, path)| (name, unit::installed(&path)))
+            .collect();
+        all.sort_by(|a, b| a.0.cmp(&b.0));
+        all
+    }
+
+    /// Installs a unit. An older version of the same unit goes away only when the new one is complete.
+    pub fn add(&self, manifest: &Path, from: Option<&Path>) -> Result<Unit> {
+        let unit = Unit::read(manifest)?;
+        let units = self.root.join("units");
+        let draft = units.join(format!(".draft-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&draft);
+        let build = || {
+            unit.fetch(from, &draft.join("files"))?;
+            unit::seal(manifest, &unit, &draft)?;
+            for (name, _) in self.units() {
+                if name.split('@').next() == Some(&unit.unit) {
+                    std::fs::remove_dir_all(units.join(&name)).doing("cannot remove the older version")?;
+                }
+            }
+            std::fs::rename(&draft, units.join(unit.folder())).doing("cannot place the unit")
+        };
+        build().inspect_err(|_| drop(std::fs::remove_dir_all(&draft)))?;
+        self.refresh()?;
+        Ok(unit)
+    }
+
+    pub fn remove(&self, name: &str) -> Result<()> {
+        let found = self.units().into_iter().find(|(folder, _)| folder.split('@').next() == Some(name));
+        let (folder, _) = found.ok_or(format!("{name} is not installed"))?;
+        std::fs::remove_dir_all(self.root.join("units").join(folder)).doing("cannot remove the unit")?;
+        self.refresh()
+    }
+
+    /// What is on, what is off, and why, for a state that may not count yet.
+    pub fn status(&self, state: &State) -> Result<Vec<Status>> {
+        let table = self.table(state)?;
+        self.status_with(table.as_ref(), state)
+    }
+
+    pub fn status_with(&self, table: Option<&Table>, state: &State) -> Result<Vec<Status>> {
+        let mut all = Vec::new();
+        let mut of_policy = Vec::new();
+        for (name, unit) in self.units() {
+            let unit = match unit {
+                Ok(unit) => unit,
+                Err(why) => {
+                    all.push(Status {
+                        id: name,
+                        what: String::new(),
+                        on: false,
+                        why,
+                        win: None,
+                        offer: None,
+                        function: None,
+                    });
+                    continue;
+                }
+            };
+            let folder = self.root.join("units").join(&name).join("files");
+            let needed = unit.needed();
+            for entry in &unit.functions {
+                let id = unit.id(entry);
+                let function = needed.clone().and_then(|n| unit.function(entry, &folder, &n));
+                let mut choice = choose(&unit, entry, table, state);
+                if let (true, Err(problem)) = (choice.on, &function) {
+                    (choice.on, choice.why) = (false, format!("cannot run: {problem}"));
+                }
+                let Choice { on, by_policy, why, win, offer } = choice;
+                if on && by_policy {
+                    of_policy.push((all.len(), unit.source.kind == "none"));
+                }
+                all.push(Status { id, what: entry.what.clone(), on, why, win, offer, function: function.ok() });
+            }
+        }
+        keep_the_shorter(&mut all, of_policy);
+        settle_conflicts(&mut all);
+        Ok(all)
+    }
+
+    /// Makes the plan again from the state and the installed units.
+    pub fn refresh(&self) -> Result<()> {
+        let name = self.keep("plans", &self.fresh_plan()?)?;
+        write_whole(&self.root.join("plan"), name.as_bytes())
+    }
+
+    /// Whether a program changed since the plan was made. Its functions pass through until the plan is made again.
+    pub fn is_stale(&self) -> bool {
+        self.current_plan().is_some_and(|name| self.fresh_plan().is_ok_and(|text| hash(&text) != name))
+    }
+
+    fn fresh_plan(&self) -> Result<Vec<u8>> {
+        let state = self.state()?;
+        let version = self.table(&state)?.map_or("none".to_string(), |t| t.version);
+        let on = self.status(&state)?.into_iter().filter(|s| s.on).filter_map(|s| s.function);
+        let on: Vec<Function> = on.filter(|f| f.way != Way::Paste).collect();
+        let text = print(&version, &on);
+        if plan::parse(&text).is_none_or(|p| p.functions != on) {
+            return Err("the plan that was made cannot be read back, so the old one stays".into());
+        }
+        Ok(text)
+    }
+}
+
+struct Choice {
+    on: bool,
+    by_policy: bool,
+    why: String,
+    win: Option<Win>,
+    offer: Option<Offer>,
+}
+
+fn choose(unit: &Unit, entry: &Entry, table: Option<&Table>, state: &State) -> Choice {
+    let id = unit.id(entry);
+    let (mut win, mut offer, mut by_policy) = (None, None, false);
+    let (on, why) = match table.map(|t| (t, t.switch(&id))) {
+        None => (false, "there is no table yet".to_string()),
+        Some((table, None)) => (false, format!("table {} does not know it", table.version)),
+        Some((_, Some(s))) if s.source != unit.source.hash || s.unit_version != unit.version => {
+            (false, format!("the table is about {} {}, and {} is installed", unit.unit, s.unit_version, unit.version))
+        }
+        Some((_, Some(s))) => {
+            offer.clone_from(&s.offer);
+            win.clone_from(&s.win);
+            by_policy = state.commands && !s.on && s.win.is_some();
+            match (&s.offer, state.accepted.get(&id)) {
+                (Some(o), Some(said)) if *said == o.loss => (true, format!("you accepted that {said}. {}", s.why)),
+                (Some(_), Some(said)) => {
+                    (false, format!("you accepted another loss ({said}), so it asks again. {}", s.why))
+                }
+                _ => (s.on || by_policy, s.why.clone()),
+            }
+        }
+    };
+    match state.by_hand.get(&id) {
+        Some(&wish) if wish != on => {
+            let why = format!("switched {} by you; the table says: {why}", if wish { "on" } else { "off" });
+            Choice { on: wish, by_policy: false, why, win, offer }
+        }
+        _ => Choice { on, by_policy, why, win, offer },
+    }
+}
+
+/// Of the ways that only the policy turned on, a command keeps the shortest one, and any other reason to be on goes first.
+fn keep_the_shorter(all: &mut [Status], mut of_policy: Vec<(usize, bool)>) {
+    let size = |place: usize| all[place].win.as_ref().map_or(0.0, Win::percent);
+    of_policy.sort_by(|a, b| size(a.0).total_cmp(&size(b.0)).then(b.1.cmp(&a.1)));
+    let first: Vec<usize> =
+        (0..all.len()).filter(|i| all[*i].on && !of_policy.iter().any(|(place, _)| place == i)).collect();
+    let mut kept = first.clone();
+    for (place, _) in of_policy {
+        let same = |other: &&usize| match (&all[place].function, &all[**other].function) {
+            (Some(a), Some(b)) => overlap(a, b),
+            _ => false,
+        };
+        match kept.iter().find(same) {
+            None => kept.push(place),
+            Some(&other) => {
+                let how = if first.contains(&other) { "is on" } else { "is shorter" };
+                all[place].why = format!("{} {how} for this command, so it is used. {}", all[other].id, all[place].why);
+                all[place].on = false;
+            }
+        }
+    }
+}
+
+/// Two functions that could answer the same command disturb each other, so neither of them is used.
+fn settle_conflicts(all: &mut [Status]) {
+    let on: Vec<usize> = (0..all.len()).filter(|i| all[*i].on).collect();
+    for (place, a) in on.iter().enumerate() {
+        for b in &on[place + 1..] {
+            let (Some(first), Some(second)) = (&all[*a].function, &all[*b].function) else { continue };
+            if !overlap(first, second) {
+                continue;
+            }
+            let (one, two) = (all[*a].id.clone(), all[*b].id.clone());
+            for (place, other) in [(*a, two), (*b, one)] {
+                all[place].on = false;
+                all[place].why = format!("{other} is on for the same situation too, and two tools never share one");
+            }
+        }
+    }
+}
+
+fn overlap(a: &Function, b: &Function) -> bool {
+    if a.way == Way::Session || b.way == Way::Session {
+        return a.way == b.way;
+    }
+    if a.way == Way::Paste || b.way == Way::Paste {
+        return a.way == b.way && a.output.map(|(kind, ..)| kind) == b.output.map(|(kind, ..)| kind);
+    }
+    let shared = a.command.len().min(b.command.len());
+    let ends = |x: &Vec<u8>, y: &Vec<u8>| x.ends_with(y) || y.ends_with(x);
+    let same_files =
+        a.endings.is_empty() || b.endings.is_empty() || a.endings.iter().any(|x| b.endings.iter().any(|y| ends(x, y)));
+    a.command[..shared] == b.command[..shared] && same_files
+}
+
+/// Writes a plan in the form that `plan::parse` reads.
+pub fn print(table: &str, functions: &[Function]) -> Vec<u8> {
+    let mut text = Vec::new();
+    let mut line = |name: &str, fields: &[&[u8]]| {
+        text.extend(name.bytes());
+        for field in fields {
+            text.push(b'\t');
+            text.extend(*field);
+        }
+        text.push(b'\n');
+    };
+    line(FIRST_LINE, &[]);
+    line("table", &[if is_field(table) { table.as_bytes() } else { b"unknown" }]);
+    for f in functions {
+        let way: &[u8] = match f.way {
+            Way::Instead => b"instead",
+            Way::Filter => b"filter",
+            Way::Session => b"session",
+            Way::Paste => continue,
+        };
+        line("function", &[&f.id, way, f.wait_ms.to_string().as_bytes()]);
+        for (name, words) in [("command", &f.command), ("flags", &f.flags), ("endings", &f.endings), ("call", &f.call)]
+        {
+            if !words.is_empty() {
+                line(name, &words.iter().map(Vec::as_slice).collect::<Vec<_>>());
+            }
+        }
+        if let Some((kind, least, most)) = f.output {
+            let kind: &[u8] = match kind {
+                plan::Kind::Json => b"json",
+                plan::Kind::Html => b"html",
+                plan::Kind::Text | plan::Kind::JavaScript => b"text",
+            };
+            line("output", &[kind, least.to_string().as_bytes(), most.to_string().as_bytes()]);
+        }
+        if !f.exits.is_empty() {
+            line("exits", &[f.exits.iter().map(u8::to_string).collect::<Vec<_>>().join("\t").as_bytes()]);
+        }
+        for s in &f.stamps {
+            let numbers = [s.size, s.modified, s.changed, s.inode].map(|n| n.to_string()).join("\t");
+            line("file", &[&s.path, numbers.as_bytes()]);
+        }
+        for (key, value) in &f.env {
+            line("env", &[key, value]);
+        }
+    }
+    line("end", &[functions.len().to_string().as_bytes()]);
+    text
+}

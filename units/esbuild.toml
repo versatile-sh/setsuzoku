@@ -1,0 +1,38 @@
+unit = "esbuild"
+version = "0.28.2"
+licence = "MIT"
+home = "https://github.com/evanw/esbuild"
+files = ["package/bin/esbuild"]
+
+[source]
+kind = "archive"
+url = "https://registry.npmjs.org/@esbuild/linux-x64/-/linux-x64-0.28.2.tgz"
+hash = "9573bb2233aab0f9ea7647d5cca9726113cc1768de61d66b17267f4db84488f6"
+
+[[function]]
+name = "js-whitespace"
+what = "a JavaScript file without spacing and comments"
+way = "filter"
+command = ["cat"]
+endings = [".js"]
+output = { kind = "text", least = 1, most = 200000 }
+call = ["{unit}/package/bin/esbuild", "--minify-whitespace", "--log-level=warning"]
+measured = { test = "esbuild-minify", side = "minify-whitespace" }
+
+[[function]]
+name = "js-minify"
+what = "a JavaScript file made as small as possible"
+way = "filter"
+command = ["cat"]
+endings = [".js"]
+output = { kind = "text", least = 1, most = 200000 }
+call = ["{unit}/package/bin/esbuild", "--minify", "--log-level=warning"]
+measured = { test = "esbuild-minify", side = "minify" }
+
+[[function]]
+name = "pasted-js"
+what = "JavaScript that you hand over, made as small as possible: without comments, and with other names inside functions"
+way = "paste"
+output = { kind = "javascript", least = 1000, most = 400000 }
+call = ["{unit}/package/bin/esbuild", "--minify", "--log-level=warning"]
+measured = { test = "work-esbuild-paste", side = "esbuild" }

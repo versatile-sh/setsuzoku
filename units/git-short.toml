@@ -1,0 +1,51 @@
+unit = "git-short"
+version = "1"
+licence = "none: it only calls your own git"
+home = "https://git-scm.com"
+
+[[needs]]
+program = "git"
+starts = "git version 2."
+
+[[function]]
+name = "status"
+what = "git status, one line for each file"
+way = "instead"
+command = ["git", "status"]
+only_reads = true
+exits = [0]
+call = ["{git}", "status", "-sb"]
+measured = { test = "rtk-git-status", side = "expert-flags", plain = "git status -sb" }
+
+[[function]]
+name = "diff"
+what = "git diff without the unchanged lines around a change"
+way = "instead"
+command = ["git", "diff"]
+flags = ["--"]
+only_reads = true
+exits = [0]
+call = ["{git}", "diff", "-U0", "{rest}"]
+measured = { test = "rtk-git-diff", side = "expert-flags", plain = "git diff -U0" }
+
+[[function]]
+name = "show"
+what = "git show without e-mail, hour and unchanged lines"
+way = "instead"
+command = ["git", "show"]
+flags = ["--"]
+only_reads = true
+exits = [0]
+call = ["{git}", "show", "-U0", "--format=%h %an %as%n%B", "{rest}"]
+measured = { test = "rtk-git-show", side = "expert-flags", plain = "git show -U0 --format" }
+
+[[function]]
+name = "log"
+what = "git log without e-mail and hour"
+way = "instead"
+command = ["git", "log"]
+flags = ["--", "-n"]
+only_reads = true
+exits = [0]
+call = ["{git}", "log", "--format=%h %an %as%n%B", "{rest}"]
+measured = { test = "rtk-git-log", side = "expert-flags", plain = "git log --format" }
