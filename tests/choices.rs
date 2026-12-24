@@ -521,6 +521,43 @@ fn a_way_without_a_tool_calls_the_program_of_the_computer() {
 }
 
 #[test]
+fn a_proven_sentence_is_shown_to_the_person_and_never_to_the_agent() {
+    let (home, hash) = tested();
+    let words = "Say it \"short\", don't repeat.";
+    let follow = |state: &str, words: &str| {
+        let mut file = best(&hash, "off", &format!("{state} {}", words.len()));
+        file["sentences"] = json!([{"test": "jobs", "side": "sentence", "sentence": words, "examples": 16,
+            "state": state, "why": "because of the jobs"}]);
+        let place = home.write("best.json", file.to_string());
+        home.say(&["update", text(&place), "--invented"])
+    };
+    assert!(!follow("off", words).contains(words), "nothing changes for a sentence that is off");
+    assert!(home.say(&["list"]).contains(&format!("off jobs.sentence  a sentence for your instructions: {words}")));
+    assert_eq!(home.say(&["sentences"]), "");
+
+    assert!(follow("on", words).contains(&format!("on  jobs.sentence  a sentence for your instructions: {words}")));
+    assert_eq!(home.say(&["sentences"]), format!("{words}\n"));
+    assert_eq!(start(&home, "with a sentence"), "", "the start of a session stays silent");
+    home.say(&["off"]);
+    assert_eq!(home.say(&["sentences"]), "");
+    home.say(&["on"]);
+
+    let gone = follow("on", "Other words.");
+    assert!(gone.contains(&format!("take this out of your instructions: {words}")) && gone.contains("Other words."));
+    assert!(follow("off", "Other words.").contains("take this out of your instructions: Other words."));
+    home.say(&["back"]);
+    assert_eq!(home.say(&["sentences"]), "Other words.\n");
+
+    let mut file = best(&hash, "off", "two lines");
+    for bad in ["one\ntwo", "one\ttwo", ""] {
+        file["sentences"] = json!([{"test": "jobs", "side": "sentence", "sentence": bad, "examples": 16,
+            "state": "on", "why": "why"}]);
+        let place = home.write("best.json", file.to_string());
+        home.refused(&["update", text(&place), "--invented"]);
+    }
+}
+
+#[test]
 fn a_proof_for_some_kinds_of_question_is_not_enough_for_a_command() {
     let (home, hash) = tested();
     let place = home.path("best.json");

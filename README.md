@@ -18,6 +18,8 @@
 
 You can switch one on yourself, for example `ai-tool-select switch jq.json-compact on`. The list then says that it was you.
 
+**One sentence is measured, too, and it is off.** The benchmark also asks whether a sentence in your own instructions makes whole jobs cheaper. Only a first part of that test is recorded, and it does not show yet that the work stays as good.
+
 **What happens to every other call:** nothing. The wrapper becomes your command, with the same output, errors and exit code.
 
 ## Try it
@@ -43,6 +45,14 @@ ai-tool-select explain -- cat data.json          # what would happen with this c
 `list` shows every function, on or off, with the reason from the benchmark.
 
 You have the last word. `switch FUNCTION on|off|auto` overrules the table, `back` undoes the last change, and `off` stops everything at once.
+
+### A sentence for your instructions
+
+```sh
+ai-tool-select sentences      # the proven ones, and nothing else; today it prints nothing
+```
+
+The text comes from the benchmark, word for word as it was measured. In the test it stood in the personal instructions, `~/.claude/CLAUDE.md`. You put it there yourself. The wrapper never hands it to an agent, because then a table could tell your agent what to do. When a sentence loses its proof, `update` tells you to take it out again.
 
 ### When there are new results
 

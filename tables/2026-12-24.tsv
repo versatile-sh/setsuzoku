@@ -1,7 +1,7 @@
 ai-tool-select-table	1
-version	a74553345128
+version	8bdb0fd436cd
 kind	measured
-from	results sha256 a745533451281dfa3d4be51030057c46267d7a005f07a915c4a7e090c57b6b8a
+from	results sha256 8bdb0fd436cdde14c7cee656e9edd13eec9be3c3eb3b8b9680846e7d68831c28
 switch	ast-grep.outline	0.51.4	a2030b4b2751ae86be87c8943ae8d136c0ca4756b5ebf47e9fd23f5a5f386826	off	ast-grep-outline	16	The output is smaller, but something is lost.
 switch	caveman.caveman	5.1.0	35c0b3066f039a5e49f07faec2585270da15e37f	off	-	0	no test has measured this call
 switch	caveman.megacave	5.1.0	35c0b3066f039a5e49f07faec2585270da15e37f	off	-	0	no test has measured this call
@@ -10,7 +10,7 @@ switch	difftastic.git-diff	0.72.0	27b9c1fe038a95682eed241265a3cacb781227730f1061
 switch	difftastic.git-diff-inline	0.72.0	27b9c1fe038a95682eed241265a3cacb781227730f106104b617e10067d38ff4	off	difftastic-diff	40	No saving against git-diff is proven.
 switch	esbuild.js-minify	0.28.2	9573bb2233aab0f9ea7647d5cca9726113cc1768de61d66b17267f4db84488f6	off	esbuild-minify	9	The output is smaller, but something is lost.
 switch	esbuild.js-whitespace	0.28.2	9573bb2233aab0f9ea7647d5cca9726113cc1768de61d66b17267f4db84488f6	off	esbuild-minify	9	The output is smaller, but something is lost.
-switch	git-short.diff	1	-	off	rtk-git-diff	13	With 29 questions asked at once, this one could be luck.
+switch	git-short.diff	1	-	off	rtk-git-diff	13	With 30 questions asked at once, this one could be luck.
 switch	git-short.log	1	-	off	rtk-git-log	13	17.6% less than raw in 13 independent examples, and nothing is lost. Missing: a test in which Claude does whole jobs with git log --format.
 switch	git-short.show	1	-	off	rtk-git-show	13	22.4% less than raw in 13 independent examples, and nothing is lost. Missing: a test in which Claude does whole jobs with git show -U0 --format.
 switch	git-short.status	1	-	off	rtk-git-status	11	29.7% less than raw in 11 independent examples, and nothing is lost. Missing: a test in which Claude does whole jobs with git status -sb.
@@ -30,4 +30,5 @@ switch	rtk.read	1.4.0	73a40ba6c7a1c4d2dc92f59976dfb043203e52d714d20efc906297a254
 switch	rtk.wc	1.4.0	73a40ba6c7a1c4d2dc92f59976dfb043203e52d714d20efc906297a254a7a838	off	rtk-wc	13	68.3% less than raw in 13 independent examples, and nothing is lost. Missing: complete whole jobs with Claude. Of the test agent-sessions only the first part is recorded, and it shows no proven loss.
 switch	toon.json	4.4.0	d1840d9c07b108b97311498052ebb68b68e0414a3a84e6d04f4ea2588fb98064	off	toon-json	16	It is not proven to be better than the simple way jq-compact.
 switch	wc-short.lines	1	-	off	rtk-wc	13	65.9% less than raw in 13 independent examples, and nothing is lost. Missing: a test in which Claude does whole jobs with wc -l < file.
-end	28
+sentence	agent-sessions.one-sentence	off	agent-sessions	16	To watch: only the first part, 41 of 144 pairs, is recorded, and a part of a recording switches nothing on. So far: -10.6% in cost in dollars against no-tool, in 16 independent examples.	Follow YAGNI principles, and prefer one-liner solutions.
+end	29

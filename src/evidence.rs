@@ -1,7 +1,7 @@
 //! Makes a table from `best.json`, the file in which ai-tool-bench says what is best for what, and why.
 //! The rule for on and off is there and not here. This program only looks whether the row is about the installed version.
 
-use crate::table::{Switch, Table};
+use crate::table::{Sentence, Switch, Table};
 use crate::text::{Doing, Result};
 use crate::unit::Unit;
 use serde::Deserialize;
@@ -21,6 +21,9 @@ struct Best {
     /// The ways without any tool, in the same form.
     #[serde(default)]
     plain: Vec<Choice>,
+    /// Texts for the instructions, in the same form. They belong to no unit.
+    #[serde(default)]
+    sentences: Vec<Choice>,
 }
 
 #[derive(Deserialize)]
@@ -31,6 +34,8 @@ struct Choice {
     function: String,
     #[serde(default)]
     plain: String,
+    #[serde(default)]
+    sentence: String,
     #[serde(default)]
     tool_hash: String,
     examples: u64,
@@ -79,7 +84,7 @@ fn follow(bytes: &[u8], units: &[Unit]) -> Result<Table> {
         other => return Err(format!("this file is broken: its kind is {other}")),
     };
     let mut choices = BTreeMap::new();
-    for choice in best.choices.iter().chain(&best.plain) {
+    for choice in best.choices.iter().chain(&best.plain).chain(&best.sentences) {
         if !["on", "off"].contains(&choice.state.as_str()) {
             return Err(format!("this file is broken: a state is {}", choice.state));
         }
@@ -115,6 +120,18 @@ fn follow(bytes: &[u8], units: &[Unit]) -> Result<Table> {
         }
     }
     switches.sort_by(|a, b| a.id.cmp(&b.id));
-    let table = Table { version: best.version, invented, from: best.from, switches };
+    let sentences = best
+        .sentences
+        .iter()
+        .map(|choice| Sentence {
+            id: format!("{}.{}", choice.test, choice.side),
+            on: choice.state == "on",
+            test: choice.test.clone(),
+            examples: choice.examples.to_string(),
+            why: choice.why.clone(),
+            text: choice.sentence.clone(),
+        })
+        .collect();
+    let table = Table { version: best.version, invented, from: best.from, switches, sentences };
     Table::parse(&table.print()?)
 }

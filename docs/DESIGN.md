@@ -158,9 +158,23 @@ The benchmark measured eight such ways. Three have no unit, because a wrapper ca
 
 An agent can still write these three by itself.
 
+### Sentences for the instructions
+
+`best.json` has a third list, `sentences`. The benchmark judges it by the same rule, from whole jobs. `table make` copies each one into a line of the table: `sentence`, then its name, on or off, the test, the number of examples, the reason and the text. A sentence belongs to no unit.
+
+`ai-tool-select sentences` prints those that are on. That is all the program does with them. We looked at three ways:
+
+| Way | Why, or why not |
+| --- | --- |
+| **Print it, and the person puts it into the instructions** | chosen: it is the place that was measured, and a table cannot speak to an agent |
+| Let the hook say it at the start of a session | another place than the measured one. And whoever changes a table could then give orders to the agent |
+| Write it into `CLAUDE.md` during `setup` | the measured place, but the file belongs to the person, and taking a line out again can go wrong |
+
+The second way becomes possible when a test has a side that does exactly this, and when tables are signed.
+
 ### The whole-job test that is missing
 
-A shorter `git diff` saves tokens in one output. If the agent then opens the file to see the lines around the change, the job costs more. No test of an output can show that. The plan stands in [the list of functions](https://github.com/versatile-sh/ai-tool-bench/blob/main/docs/FUNCTIONS.md#whole-jobs-with-the-plain-ways-not-started) of the benchmark: four sides, 5 jobs in 13 projects, 2 wordings, 520 sessions. At $0.14 for a session, the average list price of our sessions so far, that is about $73, and half of it for the first part. Before that, a count that costs nothing: how much of what the agent reads comes from these commands at all.
+A shorter `git diff` saves tokens in one output. If the agent then opens the file to see the lines around the change, the job costs more. No test of an output can show that. The plan stands in [the list of functions](https://github.com/versatile-sh/ai-tool-bench/blob/main/docs/FUNCTIONS.md#whole-jobs-with-the-plain-ways-not-started) of the benchmark: four sides, 5 jobs in 13 projects, 2 wordings, 520 sessions. At $0.14 for a session, the average list price of our sessions so far, that is about $73, and half of it for the first part. The count that costs nothing is done, and it speaks against this test as it stands. In usual jobs, all ways without a loss [together can save 2.0% of the price at most](https://github.com/versatile-sh/ai-tool-bench/blob/main/docs/FUNCTIONS.md#what-a-whole-job-can-save-at-most), and a recording of this size cannot see so little. So either the jobs must be full of these commands, or the rule needs another proof for them. That is not decided.
 
 A test can have kinds of question, such as "who calls this function". The benchmark then says on or off for each kind. A command does not show which kind it belongs to. So this program calls a tool only if it is on for all kinds. A narrower rule, such as "only in a large project", needs a test that has the size of the project as a kind.
 

@@ -1,4 +1,5 @@
 //! The table of choices. It says on or off for functions that exist, and it can never hold a command.
+//! It may hold sentences for the instructions of a person. This program shows them and never hands them to an agent.
 
 use crate::text::{Doing, Result, is_field};
 use std::path::Path;
@@ -13,6 +14,18 @@ pub struct Table {
     /// What the table was made from.
     pub from: String,
     pub switches: Vec<Switch>,
+    pub sentences: Vec<Sentence>,
+}
+
+/// A text that a person can put into the instructions of an agent, word for word as it was measured.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Sentence {
+    pub id: String,
+    pub on: bool,
+    pub test: String,
+    pub examples: String,
+    pub why: String,
+    pub text: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -53,6 +66,7 @@ impl Table {
         };
         let from = one("from")?;
         let mut switches: Vec<Switch> = Vec::new();
+        let mut sentences: Vec<Sentence> = Vec::new();
         while let Some(line) = lines.next() {
             match line.as_slice() {
                 ["switch", id, unit_version, source, state @ ("on" | "off"), test, examples, why] => {
@@ -69,8 +83,23 @@ impl Table {
                         why: (*why).into(),
                     });
                 }
-                ["end", count] if *count == switches.len().to_string() && lines.next().is_none() => {
-                    return Ok(Table { version, invented, from, switches });
+                ["sentence", id, state @ ("on" | "off"), test, examples, why, text] if !text.is_empty() => {
+                    if sentences.iter().any(|s| s.id == *id) {
+                        return Err(broken(&format!("{id} stands there twice")));
+                    }
+                    sentences.push(Sentence {
+                        id: (*id).into(),
+                        on: *state == "on",
+                        test: (*test).into(),
+                        examples: (*examples).into(),
+                        why: (*why).into(),
+                        text: (*text).into(),
+                    });
+                }
+                ["end", count]
+                    if *count == (switches.len() + sentences.len()).to_string() && lines.next().is_none() =>
+                {
+                    return Ok(Table { version, invented, from, switches, sentences });
                 }
                 _ => return Err(broken("a line is not known")),
             }
@@ -89,7 +118,15 @@ impl Table {
             }
             text += &format!("switch\t{}\n", fields.join("\t"));
         }
-        Ok(text + &format!("end\t{}\n", self.switches.len()))
+        for s in &self.sentences {
+            let state = if s.on { "on" } else { "off" };
+            let fields = [&s.id, state, &s.test, &s.examples, &s.why, &s.text];
+            if fields.iter().any(|f| !is_field(f)) {
+                return Err(format!("{}: a field holds a tab or a new line", s.id));
+            }
+            text += &format!("sentence\t{}\n", fields.join("\t"));
+        }
+        Ok(text + &format!("end\t{}\n", self.switches.len() + self.sentences.len()))
     }
 
     pub fn switch(&self, id: &str) -> Option<&Switch> {

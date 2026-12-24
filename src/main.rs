@@ -27,6 +27,7 @@ ai-tool-select calls the AI tool that a benchmark has proven for a situation. Ot
 See
   list                        every function: on or off, and why
   explain -- COMMAND          what would happen with this command, and why
+  sentences                   the proven sentences for your own instructions, and nothing else; you put them there
   log                         the changes so far
 
 Tools
@@ -112,6 +113,7 @@ fn person(words: &[&str]) -> Result<String> {
         ["--version"] => Ok(format!("ai-tool-select {}\n", env!("CARGO_PKG_VERSION"))),
         ["list"] => list(&store),
         ["explain", "--", command @ ..] if !command.is_empty() => explain(&store, command),
+        ["sentences"] => sentences(&store),
         ["log"] => Ok(store.log().iter().map(|(name, why)| format!("{}  {why}\n", &name[..12])).collect()),
         ["unit", "add", manifest] => add(&store, manifest, None),
         ["unit", "add", manifest, "--from", place] => add(&store, manifest, Some(Path::new(place))),
@@ -171,7 +173,22 @@ fn list(store: &Store) -> Result<String> {
     for s in all {
         text += &format!("\n{:<4}{}  {}\n    {}\n", if s.on { "on" } else { "off" }, s.id, s.what, s.why);
     }
+    for s in store.table(&state)?.iter().flat_map(|t| &t.sentences) {
+        text += &format!(
+            "\n{:<4}{}  a sentence for your instructions: {}\n    {}\n",
+            if s.on { "on" } else { "off" },
+            s.id,
+            s.text,
+            s.why
+        );
+    }
     Ok(text)
+}
+
+fn sentences(store: &Store) -> Result<String> {
+    let table = store.table(&store.state()?)?.filter(|_| !store.is_off());
+    let on = table.iter().flat_map(|t| &t.sentences).filter(|s| s.on);
+    Ok(on.map(|s| format!("{}\n", s.text)).collect())
 }
 
 fn explain(store: &Store, command: &[&str]) -> Result<String> {
@@ -228,6 +245,17 @@ fn difference(store: &Store, state: &State, table: &Table) -> Result<String> {
         text +=
             &format!("{:<4}{}\n    before: {}\n    now:    {}\n", if b.on { "on" } else { "off" }, b.id, a.why, b.why);
     }
+    let used = store.table(state)?;
+    let was =
+        |id: &str, words: &str| used.iter().flat_map(|t| &t.sentences).any(|s| s.on && s.id == id && s.text == words);
+    for s in table.sentences.iter().filter(|s| s.on && !was(&s.id, &s.text)) {
+        text += &format!("on  {}  a sentence for your instructions: {}\n    now:    {}\n", s.id, s.text, s.why);
+    }
+    for s in used.iter().flat_map(|t| &t.sentences).filter(|s| s.on) {
+        if !table.sentences.iter().any(|new| new.on && new.id == s.id && new.text == s.text) {
+            text += &format!("off {}  take this out of your instructions: {}\n", s.id, s.text);
+        }
+    }
     if text.is_empty() {
         text = "No switch changes.\n".into();
     }
@@ -241,10 +269,10 @@ fn use_table(store: &Store, place: &str, invented: bool) -> Result<String> {
 /// Makes the table from new results and uses it. A running session keeps the plan that it started with.
 fn update(store: &Store, place: &str, look: bool, invented: bool) -> Result<String> {
     let units: Vec<_> = store.units().into_iter().filter_map(|(_, unit)| unit.ok()).collect();
-    if units.is_empty() {
+    let table = evidence::make_table(Path::new(place), &units)?;
+    if units.is_empty() && table.sentences.is_empty() {
         return Err("no tool is installed, so there is nothing to choose".into());
     }
-    let table = evidence::make_table(Path::new(place), &units)?;
     let state = store.state()?;
     if store.table(&state)?.as_ref() == Some(&table) {
         return Ok(format!("Table {} is in use already. Nothing changed.\n", table.version));
