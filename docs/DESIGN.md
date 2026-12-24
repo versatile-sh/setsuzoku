@@ -113,6 +113,8 @@ The command of the agent always runs first, untouched, under the rules of the us
 
 The first form of this program changed the command before it ran. It lost for a reason that we measured: a changed command is judged anew. `wc -l text` needs no permission in the normal mode, and the same command behind a wrapper does. And with `--disallowedTools "Bash(wc:*)"` the changed `wc` ran, although the user had forbidden it. That form could help only users who allow every command, and it had to guess the rules of the others.
 
+`bench/all-tools.sh` installs every tool that we describe and gives Claude Code 26 commands. The 2 with `wc -l` came back from `rtk`, and the other 24 came through byte for byte, because a session can reach only what is on.
+
 `bench/claude.sh` checks all of this with the real program (2.1.355, in a container without network, with a scripted model, so no model was asked). It also shows:
 
 - The beginning of the talk (system text and tools) is the same with and without the setup, so the setup does not disturb the stored beginning that makes later requests cheaper.

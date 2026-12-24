@@ -343,6 +343,7 @@ Nobody writes a table by hand. New results make the table, the tables of these p
 | `./build.sh` | builds `dist/setsuzoku` and the archive for the installer, in a container |
 | `./demo/run.sh` | shows two **invented** tables and two invented tools in an empty folder: one goes off, another goes on, without a new build |
 | `bench/claude.sh CLAUDE FAKEMODEL` | the real Claude Code in a container without network, with a scripted model |
+| `bench/all-tools.sh CLAUDE FAKEMODEL FOLDER` | the same with every tool installed: only what is on may change an output |
 | `bench/weight.sh STORE INPUTS` | time and memory of the wrapper and of each tool; refuses while the computer is busy |
 
 **You install one program, and it is written in Rust.** Rattle is a language in which a program can carry a proof that a computer checks. We want to write the small part that decides a second time in Rattle, to check the first one. That version is not written yet, and it will be a check for us, not a second thing to install. [The rules that both have to follow](spec/README.md) are written down, with tests for any program.
