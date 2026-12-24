@@ -50,8 +50,8 @@ Choices
   table use FILE [--invented] use this table from the next session on
   table compare FILE          what this table would change
   switch FUNCTION on|off|auto overrule the table for one function
-  policy proven|commands      how much proof a way needs before it is on. proven: it won in whole jobs, and this is the
-                              normal state. commands: it is proven shorter on its command and loses nothing
+  policy proven|commands      how much proof a way needs before it is on. proven: it was also tested in whole jobs, without
+                              harm, and this is the normal state. commands: it is proven shorter on its command and loses nothing
   accept 'FUNCTION: LOSS'     turn on a way that is waiting; you repeat its loss, and `waiting` prints the whole line
   accept --not FUNCTION       take that yes back
   back                        undo the last change
@@ -183,7 +183,7 @@ fn heading(store: &Store, state: &State) -> Result<String> {
     text += if state.commands {
         "Policy commands: a way is on that is proven shorter on its command and loses nothing, by your wish.\n"
     } else {
-        "Policy proven: only a way that won in whole jobs is on.\n"
+        "Policy proven: only a way that was also tested in whole jobs, without harm, is on.\n"
     };
     if store.is_off() {
         text += &format!("Everything is switched off at the moment. `{NAME} on` allows the switches again.\n");

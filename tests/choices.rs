@@ -808,7 +808,7 @@ fn a_win_on_a_command_waits_until_a_person_asks_for_it() {
     assert_eq!(answers(&home, &["show"]), "original\n", "the normal state asks for whole jobs");
     let list = home.say(&["list"]);
     for words in [
-        "Policy proven: only a way that won in whole jobs is on.",
+        "Policy proven: only a way that was also tested in whole jobs, without harm, is on.",
         &format!("1 of the others win on their command and wait for that proof. `{NAME} policy commands`"),
         "off alpha.f",
         "It wins on this command: 40.0% shorter in 13 independent examples, and nothing is lost. Nobody has proven an effect on a whole job.\n",

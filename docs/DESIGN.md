@@ -139,13 +139,13 @@ The benchmark says what is proven. How much proof is enough for a function to ru
 
 | Policy | What is on |
 | --- | --- |
-| `proven`, the normal state | only what won in whole jobs |
+| `proven`, the normal state | only what was also tested in whole jobs, without harm |
 | `commands`, on request | also what the benchmark calls a `candidate`: proven shorter at the limit for all questions, no fact lost, no recorded loss in a whole job |
 
 - **The benchmark keeps its words.** A candidate stays off in `best.json`, because that is what is proven. The table has a line `win` below it: the command, what runs in its place, and the change of the output.
 - **The reason says both halves:** what the way wins on the command, and that nobody has proven an effect on a whole job. The most that a usual job can gain comes from `docs/whole-jobs.json` of the benchmark. When that file is missing, the sentence is left out.
 - **One command has one way.** Under `commands` the shorter way runs if its program is there, and otherwise the next one. With the same saving, a way without a download goes first. The two savings come from one test, so they can be compared.
-- **A better reason goes first.** A way that won in whole jobs, a loss that you accepted and a switch by hand all count more than a win on the command. If two functions are on for such a reason and fit one command, neither runs.
+- **A better reason goes first.** A way that was also tested in whole jobs, a loss that you accepted and a switch by hand all count more than a win on the command. If two functions are on for such a reason and fit one command, neither runs.
 - `policy` is a change like every other: it counts from the next session on, and `back` undoes it.
 
 ### Won with a named loss

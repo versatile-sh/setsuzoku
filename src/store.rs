@@ -16,7 +16,7 @@ pub struct Store {
 }
 
 /// Which table counts, which switches the user set by hand, and which losses the user accepted, word for word.
-/// Without `commands` only what won in whole jobs is on.
+/// Without `commands` only what was also tested in whole jobs, without harm, is on.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct State {
     pub table: Option<String>,
