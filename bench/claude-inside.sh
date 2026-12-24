@@ -110,17 +110,25 @@ cd /tmp/work
 
 "$NAME" unit add /units/claude-short.toml > /dev/null
 tools() { node /bench/script.mjs tools "/tmp/log/$1.log" | sort | tr '\n' ' '; }
+skill() { node /bench/script.mjs skill "/tmp/log/$1.log" "$2"; }
 size() { node /bench/script.mjs size "/tmp/log/$1.log"; }
 less() { if [ "$(size "$1")" -lt "$(size tools-plain)" ]; then echo shorter; else echo "$(size "$1") of $(size tools-plain)"; fi; }
 session tools-plain "echo done"
 start=("$NAME" claude)
 session tools-off "echo done"
 check "the start command alone is plain claude" "$(tools tools-off)" "$(tools tools-plain)"
-"$NAME" switch claude-short.unused-tools on > /dev/null
+"$NAME" switch claude-short.gentle on > /dev/null
 session tools-unused "echo done"
 gone="Workflow\|ScheduleWakeup\|ReportFindings\|ListAgents"
 check "switched on, only four tools are missing" "$(tools tools-unused)" "$(tools tools-plain | tr ' ' '\n' | grep -vx "$gone" | tr '\n' ' ')"
 check "and the first request is shorter" "$(less tools-unused)" shorter
+check "a built-in skill is there by name only" "$(skill tools-plain simplify) $(skill tools-unused simplify)" "described named"
+mkdir -p .claude/skills/simplify
+printf '%s\n' --- 'name: simplify' 'description: The own one of the project' --- Body > .claude/skills/simplify/SKILL.md
+printf '%s' '{"skillOverrides": {"loop": "on", "init": "off"}}' > .claude/settings.json
+session tools-mine "echo done"
+check "a skill or a setting of the person stays" "$(skill tools-mine simplify) $(skill tools-mine loop) $(skill tools-mine init) $(skill tools-mine dataviz)" "described described gone named"
+mv .claude /tmp/mine-before
 rules+=(--allowedTools Workflow)
 session tools-asked "echo done"
 check "a tool that the person names stays" "$(tools tools-asked | grep -c Workflow) $(tools tools-asked | grep -c ListAgents)" "1 0"
@@ -136,7 +144,7 @@ rules+=(--disallowedTools "Write,WebFetch")
 session tools-fewer "echo done"
 check "a tool that the person forbids is gone there too" "$(tools tools-fewer | sed 's/DeferredToolPlaceholder //')" "Bash Edit Read "
 rules=(--permission-mode bypassPermissions)
-echo "        first request, in characters: $(size tools-plain) plain, $(size tools-unused) without four tools, $(size tools-four) with only four"
+echo "        first request, in characters: $(size tools-plain) plain, $(size tools-unused) with the gentle start, $(size tools-four) with only four"
 check "other commands of claude answer the same" "$("$NAME" claude mcp list 2>&1)" "$(claude mcp list 2>&1)"
 start=(claude)
 

@@ -154,8 +154,8 @@
           "why": "not tested"
         },
         {
-          "id": "claude-short.unused-tools",
-          "name": "Claude Code without four tools that our tests never needed",
+          "id": "claude-short.gentle",
+          "name": "Claude Code without four unused tools, and its own skills listed by name",
           "why": "not tested"
         },
         {

@@ -75,7 +75,7 @@ fn is_plain(response: &Value) -> bool {
     response.as_object().is_some_and(|all| all.iter().all(|(name, v)| known.contains(&name.as_str()) || quiet(v)))
 }
 
-fn settings_folder() -> PathBuf {
+pub fn settings_folder() -> PathBuf {
     let own = std::env::var_os("CLAUDE_CONFIG_DIR").map(PathBuf::from);
     own.unwrap_or_else(|| PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".claude"))
 }

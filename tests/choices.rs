@@ -1220,6 +1220,44 @@ fn claude_starts_with_the_words_of_the_person_and_without_the_tools_that_are_off
 }
 
 #[test]
+fn a_skill_keeps_its_description_when_the_person_has_a_say_in_it() {
+    let home = Home::new();
+    home.command("claude", "printf '%s|' \"$@\"");
+    let unit = "unit = \"lean\"\nversion = \"1\"\nlicence = \"MIT\"\nhome = \"https://example.invalid\"\n\
+                [[function]]\nname = \"f\"\nwhat = \"invented\"\nway = \"start\"\nwithout = [\"Workflow\"]\n\
+                skills_by_name = [\"zz-one\", \"zz-two\", \"zz-three\", \"zz-four\"]\n";
+    home.say(&["unit", "add", text(&home.write("units/lean.toml", unit))]);
+    home.say(&["switch", "lean.f", "on"]);
+    home.write("project/sub/file", "");
+    let start = |words: &[&str]| {
+        let all = [&["claude"], words].concat();
+        let done = home.start(PROGRAM).args(all).current_dir(home.path("project/sub")).output().unwrap();
+        String::from_utf8(done.stdout).unwrap()
+    };
+    let wanted = |skills: &[&str], words: &str| {
+        let lines: Vec<String> = skills.iter().map(|s| format!("\"zz-{s}\":\"name-only\"")).collect();
+        format!("--settings={{\"skillOverrides\":{{{}}}}}|--disallowedTools=Workflow|{words}", lines.join(","))
+    };
+    let only_tools = "--disallowedTools=Workflow|";
+    assert_eq!(start(&["-p"]), wanted(&["one", "two", "three", "four"], "-p|"));
+    assert_eq!(start(&["--add-dir", "x"]), format!("{only_tools}--add-dir|x|"), "that folder may have skills too");
+    assert_eq!(start(&["--settings=x"]), "--settings=x|");
+
+    home.write("project/.claude/settings.json", "{\"skillOverrides\": {\"zz-one\": \"on\"}}");
+    assert_eq!(start(&[]), wanted(&["two", "three", "four"], ""));
+    home.write("project/.claude/skills/zz-two/SKILL.md", "mine");
+    assert_eq!(start(&[]), wanted(&["three", "four"], ""));
+    home.write("project/sub/.claude/commands/zz-three.md", "mine");
+    assert_eq!(start(&[]), wanted(&["four"], ""));
+    for broken in ["{", "[]", "{\"skillOverrides\": 1}"] {
+        home.write("project/.claude/settings.local.json", broken);
+        assert_eq!(start(&[]), only_tools, "{broken}");
+    }
+    home.write("project/.claude/settings.local.json", "{\"skillOverrides\": {\"zz-four\": \"off\"}}");
+    assert_eq!(start(&[]), only_tools, "no skill is left");
+}
+
+#[test]
 fn a_claude_that_starts_this_program_is_not_started() {
     let home = starting();
     home.command("claude", &format!("exec {NAME} claude \"$@\""));
@@ -1234,6 +1272,7 @@ fn a_start_that_does_more_than_leaving_tools_out_is_refused() {
     for more in [
         "",
         "keeps = [\"Bash\"]",
+        "skills_by_name = [\"loop\"]",
         "without = [\"Bash(git *)\"]",
         "without = [\"\"]",
         "without = [\"A\"]\nenv = { B = \"c\" }",
@@ -1270,15 +1309,15 @@ fn claude_starts_in_one_way_only() {
     let place = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("units/claude-short.toml");
     home.command("claude", "printf '%s|' \"$@\"");
     home.say(&["unit", "add", text(&place)]);
-    let [few, four] = ["claude-short.unused-tools", "claude-short.four-tools"];
-    let few_tools = "--disallowedTools=Workflow,ScheduleWakeup,ReportFindings,ListAgents|-p|";
+    let [few, four] = ["claude-short.gentle", "claude-short.four-tools"];
+    let few_tools = "--disallowedTools=Workflow,ScheduleWakeup,ReportFindings,ListAgents|";
     assert_eq!(home.say(&["claude", "-p"]), "-p|");
     home.say(&["switch", few, "on"]);
-    assert_eq!(home.say(&["claude", "-p"]), few_tools);
+    assert!(home.say(&["claude"]).ends_with(few_tools));
     assert!(home.say(&["switch", four, "on"]).contains(&format!("{few} is off now")));
     assert_eq!(home.say(&["claude", "-p"]), "--tools=Bash,Edit,Read,Write|-p|");
     assert!(home.say(&["switch", few, "on"]).contains(&format!("{four} is off now")));
-    assert_eq!(home.say(&["claude", "-p"]), few_tools);
+    assert!(home.say(&["claude"]).ends_with(few_tools));
 }
 
 #[test]
@@ -1308,12 +1347,12 @@ fn a_start_that_gives_something_up_asks_first_even_when_it_won() {
     let source = home.write("best.json", source.to_string());
     let said = home.say(&["table", "make", text(&source), "--units", text(&home.path("units"))]);
     home.say(&["table", "use", text(&home.write("one.tsv", said)), "--invented"]);
-    assert!(home.say(&["claude"]).starts_with("--disallowedTools="), "{}", home.say(&["list"]));
+    assert!(home.say(&["claude"]).contains("--disallowedTools="), "{}", home.say(&["list"]));
     let waiting = home.say(&["waiting"]);
     assert!(waiting.contains("helpers, skills, web pages"), "{waiting}");
     assert!(home.refused(&["switch", "claude-short.four-tools", "on"]).contains("needs your yes in words"));
     let loss = unit.lines().find_map(|line| line.strip_prefix("loss = \"")).unwrap().trim_end_matches('"');
     let said = home.say(&["accept", &format!("claude-short.four-tools: {loss}")]);
-    assert!(said.contains("claude-short.unused-tools is off now"), "{said}");
+    assert!(said.contains("claude-short.gentle is off now"), "{said}");
     assert_eq!(home.say(&["claude"]), "--tools=Bash,Edit,Read,Write|");
 }

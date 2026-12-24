@@ -13,6 +13,7 @@ mod question;
 mod run;
 mod shell;
 mod short;
+mod skills;
 mod start;
 mod store;
 mod table;
