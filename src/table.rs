@@ -47,6 +47,8 @@ pub struct Sentence {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Switch {
     pub id: String,
+    /// What people read in place of the id.
+    pub title: Option<String>,
     pub unit_version: String,
     /// The hash or the commit of the tool that was measured.
     pub source: String,
@@ -188,6 +190,7 @@ impl Table {
                     }
                     switches.push(Switch {
                         id: (*id).into(),
+                        title: None,
                         unit_version: (*unit_version).into(),
                         source: (*source).into(),
                         on: *state == "on",
@@ -198,6 +201,10 @@ impl Table {
                         win: None,
                         offer: None,
                     });
+                }
+                ["title", id, title] if !title.is_empty() => {
+                    let last = switches.last_mut().filter(|s| s.id == *id && s.title.is_none());
+                    last.ok_or(broken(&format!("the title of {id} fits no function")))?.title = Some((*title).into());
                 }
                 ["win", id, command, runs, typical, total] => {
                     let last = switches.last_mut().filter(|s| s.id == *id && s.win.is_none());
@@ -269,6 +276,12 @@ impl Table {
                 return Err(format!("{}: a field holds a tab or a new line", s.id));
             }
             text += &format!("switch\t{}\n", fields.join("\t"));
+            if let Some(title) = &s.title {
+                if !is_field(title) {
+                    return Err(format!("{}: a field holds a tab or a new line", s.id));
+                }
+                text += &format!("title\t{}\t{title}\n", s.id);
+            }
             if let Some(w) = &s.win {
                 let fields = [&s.id, &w.command, &w.runs, &w.change.typical, &w.change.total].map(String::as_str);
                 if fields.iter().any(|f| !is_field(f)) {
@@ -305,7 +318,8 @@ impl Table {
     }
 
     fn lines(&self) -> usize {
-        let more = |s: &Switch| 1 + usize::from(s.win.is_some()) + usize::from(s.offer.is_some());
+        let more =
+            |s: &Switch| 1 + [s.title.is_some(), s.win.is_some(), s.offer.is_some()].iter().filter(|has| **has).count();
         self.switches.iter().map(more).sum::<usize>() + self.sentences.len() + self.tested.len()
     }
 

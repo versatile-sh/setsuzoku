@@ -5,6 +5,7 @@ home = "https://code.claude.com/docs/en/settings"
 
 [[function]]
 name = "unused-tools"
+title = 'Claude Code without three built-in tools'
 what = "Claude Code without three built-in tools that you rarely need"
 way = "start"
 without = ["Workflow", "ReportFindings", "ScheduleWakeup"]

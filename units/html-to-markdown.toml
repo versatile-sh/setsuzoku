@@ -11,6 +11,7 @@ hash = "a6e92fbbfc91d5288888a43c76da73f2d91ee447994892678174252406e11d65"
 
 [[function]]
 name = "page"
+title = 'html-to-markdown on a web page'
 what = "a web page in Markdown"
 way = "filter"
 command = ["cat"]
@@ -21,6 +22,7 @@ measured = { test = "html-to-markdown", side = "html2markdown" }
 
 [[function]]
 name = "pasted-page"
+title = 'html-to-markdown on a pasted web page'
 what = "a web page that you hand over, in Markdown"
 way = "paste"
 output = { kind = "html", least = 1000, most = 1000000 }

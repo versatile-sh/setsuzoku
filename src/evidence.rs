@@ -260,6 +260,7 @@ fn follow(bytes: &[u8], whole: Option<String>, units: &[Unit]) -> Result<Table> 
             };
             switches.push(Switch {
                 id: unit.id(entry),
+                title: Some(entry.title.clone()).filter(|title| !title.is_empty()),
                 unit_version: unit.version.clone(),
                 source: unit.source.hash.clone(),
                 on,

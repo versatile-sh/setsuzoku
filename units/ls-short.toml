@@ -13,6 +13,7 @@ starts = "GNU bash"
 
 [[function]]
 name = "tree"
+title = 'a short `ls -R`'
 what = "all files below a folder, without the name of that folder in each heading"
 way = "instead"
 command = ["ls", "-R"]

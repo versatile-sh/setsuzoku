@@ -6,12 +6,14 @@
       "entries": [
         {
           "id": "jq.pasted-json",
+          "name": "jq on pasted JSON",
           "for": "pasted json",
           "why": "proven",
           "measured": "Whole jobs cost 8% less, a typical one 7% less"
         },
         {
           "id": "rtk.wc",
+          "name": "rtk for `wc -l`",
           "for": "wc -l",
           "why": "proven",
           "measured": "36% less to read, a typical output 68% less"
@@ -23,30 +25,35 @@
       "entries": [
         {
           "id": "esbuild.pasted-js",
+          "name": "esbuild on pasted JavaScript",
           "for": "read a JavaScript file, pasted",
           "why": "it leaves something out, and whole jobs were still cheaper and as good",
           "measured": "Whole jobs cost 25% less, a typical one 25% less"
         },
         {
           "id": "html-text.page",
+          "name": "a web page as plain text",
           "for": "read a web page",
           "why": "it leaves something out, and whole jobs were still cheaper and as good",
           "measured": "Whole jobs cost 49% less, a typical one 46% less"
         },
         {
           "id": "html-text.pasted-page",
+          "name": "a pasted web page as plain text",
           "for": "read a web page, pasted",
           "why": "it leaves something out, and whole jobs were still cheaper and as good",
           "measured": "Whole jobs cost 49% less, a typical one 46% less"
         },
         {
           "id": "html-to-markdown.page",
+          "name": "html-to-markdown on a web page",
           "for": "read a web page",
           "why": "it leaves something out, and whole jobs were still cheaper and as good",
           "measured": "Whole jobs cost 45% less, a typical one 42% less"
         },
         {
           "id": "html-to-markdown.pasted-page",
+          "name": "html-to-markdown on a pasted web page",
           "for": "read a web page, pasted",
           "why": "it leaves something out, and whole jobs were still cheaper and as good",
           "measured": "Whole jobs cost 45% less, a typical one 42% less"
@@ -58,50 +65,59 @@
       "entries": [
         {
           "id": "find-short.names",
+          "name": "`find` with short paths",
           "for": "find",
           "why": "proven on the command, and not in whole jobs",
           "measured": "53% less to read, a typical output 53% less"
         },
         {
           "id": "git-short.log",
+          "name": "a short `git log`",
           "for": "git log",
           "why": "proven on the command, and not in whole jobs",
           "measured": "16% less to read, a typical output 18% less"
         },
         {
           "id": "git-short.show",
+          "name": "a short `git show`",
           "for": "git show",
           "why": "proven on the command, and not in whole jobs",
           "measured": "15% less to read, a typical output 22% less"
         },
         {
           "id": "git-short.status",
+          "name": "a short `git status`",
           "for": "git status",
           "why": "proven on the command, and not in whole jobs",
           "measured": "23% less to read, a typical output 30% less"
         },
         {
           "id": "graphify.how-reaches",
+          "name": "Graphify for \"how does this reach that?\"",
           "why": "it won in whole jobs, and our way of calling it is not tested yet"
         },
         {
           "id": "graphify.what-breaks",
+          "name": "Graphify for \"what breaks when this changes?\"",
           "why": "it won in whole jobs, and our way of calling it is not tested yet"
         },
         {
           "id": "grep-short.tree",
+          "name": "`git grep` for `grep -rn`",
           "for": "grep -rn",
           "why": "proven on the command, and not in whole jobs",
           "measured": "34% less to read, a typical output 35% less"
         },
         {
           "id": "jq.json-compact",
+          "name": "jq on a JSON file",
           "for": "cat FILE.json",
           "why": "proven on the command, and not in whole jobs",
           "measured": "16% less to read, a typical output 19% less"
         },
         {
           "id": "ls-short.tree",
+          "name": "a short `ls -R`",
           "for": "ls -R",
           "why": "proven on the command, and not in whole jobs",
           "measured": "2% less to read, a typical output 9% less"
@@ -113,137 +129,167 @@
       "entries": [
         {
           "id": "ast-grep.outline",
+          "name": "ast-grep on a Python file",
           "why": "it loses something"
         },
         {
           "id": "caveman.caveman",
+          "name": "the skill caveman",
           "why": "no saving is proven",
           "measured": "whole jobs cost 3% more"
         },
         {
           "id": "caveman.megacave",
+          "name": "the skill megacave",
           "why": "not tested"
         },
         {
           "id": "caveman.ultracave",
+          "name": "the skill ultracave",
           "why": "not tested"
         },
         {
           "id": "claude-short.unused-tools",
+          "name": "Claude Code without three built-in tools",
           "why": "not tested"
         },
         {
           "id": "difftastic.git-diff",
+          "name": "difftastic for `git diff` in two columns",
           "why": "no saving is proven",
           "measured": "56% more to read"
         },
         {
           "id": "difftastic.git-diff-inline",
+          "name": "difftastic for `git diff` in one column",
           "why": "no saving is proven",
           "measured": "34% more to read"
         },
         {
           "id": "esbuild.js-minify",
+          "name": "esbuild on a JavaScript file",
           "why": "it loses something"
         },
         {
           "id": "esbuild.js-whitespace",
+          "name": "esbuild on a JavaScript file (only spacing and comments)",
           "why": "it loses something"
         },
         {
           "id": "git-short.diff",
+          "name": "a short `git diff`",
           "why": "its win could be luck"
         },
         {
           "id": "graphify.who-calls",
+          "name": "Graphify for \"who calls this?\"",
           "why": "no saving is proven"
         },
         {
           "id": "ponytail.rules",
+          "name": "the skill ponytail",
           "why": "no saving is proven",
           "measured": "3% off whole jobs can be luck"
         },
         {
           "id": "rtk.diff",
+          "name": "rtk for `diff`",
           "why": "no saving is proven",
           "measured": "the output is as long"
         },
         {
           "id": "rtk.find",
+          "name": "rtk for `find`",
           "why": "it loses something"
         },
         {
           "id": "rtk.git-branch",
+          "name": "rtk for `git branch`",
           "why": "not tested"
         },
         {
           "id": "rtk.git-diff",
+          "name": "rtk for `git diff`",
           "why": "it loses something"
         },
         {
           "id": "rtk.git-log",
+          "name": "rtk for `git log`",
           "why": "it loses something"
         },
         {
           "id": "rtk.git-show",
+          "name": "rtk for `git show`",
           "why": "it loses something"
         },
         {
           "id": "rtk.git-status",
+          "name": "rtk for `git status`",
           "why": "a simpler way is as good"
         },
         {
           "id": "rtk.grep",
+          "name": "rtk for `grep`",
           "why": "no saving is proven",
           "measured": "15% less to read can be luck"
         },
         {
           "id": "rtk.ls",
+          "name": "rtk for `ls`",
           "why": "it loses something"
         },
         {
           "id": "rtk.read",
+          "name": "rtk for `cat`",
           "why": "no saving is proven",
           "measured": "the output is as long"
         },
         {
           "id": "toon.json",
+          "name": "TOON for a JSON file",
           "why": "a simpler way is as good"
         },
         {
           "id": "toon.pasted-json",
+          "name": "TOON for pasted JSON",
           "why": "a simpler way is as good"
         },
         {
           "id": "wc-short.lines",
+          "name": "a short `wc -l`",
           "for": "wc -l",
           "why": "another way is on for the same command",
           "measured": "28% less to read, a typical output 66% less"
         },
         {
           "id": "agent-sessions.one-sentence",
+          "name": "the sentence \"Follow YAGNI principles, and prefer one-liner solutions\"",
           "why": "it loses something"
         },
         {
           "id": "codemod 2.2.1",
+          "name": "codemod 2.2.1 to make the same change in many places",
           "for": "make the same change in many places",
           "why": "no saving is proven",
           "measured": "whole jobs cost 4% more"
         },
         {
           "id": "comby 1.9.0",
+          "name": "comby 1.9.0 to make the same change in many places",
           "for": "make the same change in many places",
           "why": "no saving is proven",
           "measured": "whole jobs cost 18% more"
         },
         {
           "id": "yq 4.55.1",
+          "name": "yq 4.55.1 to read a JSON file",
           "for": "read a JSON file",
           "why": "no saving is proven",
           "measured": "42% more to read"
         },
         {
           "id": "yek 0.26.0",
+          "name": "yek 0.26.0 to read a whole folder",
           "for": "read a whole folder",
           "why": "it loses something"
         }

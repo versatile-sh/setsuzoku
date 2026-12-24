@@ -19,6 +19,7 @@ hash = "4b36f09c2754e7663f93afe1ee8b79b684e59356"
 
 [[function]]
 name = "rules"
+title = 'the skill ponytail'
 what = "the ponytail rules at the start of a session; not the other hooks and commands of the plugin"
 way = "session"
 env = { CLAUDE_PLUGIN_ROOT = "{unit}" }

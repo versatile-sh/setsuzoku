@@ -99,6 +99,9 @@ pub struct Need {
 #[serde(deny_unknown_fields)]
 pub struct Entry {
     pub name: String,
+    /// What people read in place of the id, such as: rtk for `find`.
+    #[serde(default)]
+    pub title: String,
     pub what: String,
     pub way: String,
     #[serde(default)]
@@ -499,6 +502,9 @@ impl Entry {
             || self.call.is_empty() != (asks || speaks || starts)
         {
             return Err("a word cannot be empty or hold a tab or a new line".into());
+        }
+        if !is_field(&self.title) || self.title.contains('|') {
+            return Err("a title is one line without a tab or a bar".into());
         }
         if self.env.keys().any(|k| k.is_empty() || k.contains(['=', '\t', '\n'])) {
             return Err("a variable needs a plain name".into());

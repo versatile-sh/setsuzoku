@@ -11,6 +11,7 @@ hash = "73a40ba6c7a1c4d2dc92f59976dfb043203e52d714d20efc906297a254a7a838"
 
 [[function]]
 name = "git-log"
+title = 'rtk for `git log`'
 what = "a shorter git log"
 way = "instead"
 command = ["git", "log"]
@@ -23,6 +24,7 @@ measured = { test = "rtk-git-log", side = "rtk" }
 
 [[function]]
 name = "git-diff"
+title = 'rtk for `git diff`'
 what = "a shorter git diff"
 way = "instead"
 command = ["git", "diff"]
@@ -35,6 +37,7 @@ measured = { test = "rtk-git-diff", side = "rtk" }
 
 [[function]]
 name = "git-show"
+title = 'rtk for `git show`'
 what = "a shorter git show"
 way = "instead"
 command = ["git", "show"]
@@ -47,6 +50,7 @@ measured = { test = "rtk-git-show", side = "rtk" }
 
 [[function]]
 name = "git-status"
+title = 'rtk for `git status`'
 what = "a shorter git status"
 way = "instead"
 command = ["git", "status"]
@@ -58,6 +62,7 @@ measured = { test = "rtk-git-status", side = "rtk" }
 
 [[function]]
 name = "git-branch"
+title = 'rtk for `git branch`'
 what = "a shorter list of branches"
 way = "instead"
 command = ["git", "branch", "-a"]
@@ -69,6 +74,7 @@ measured = { test = "rtk-git-branch", side = "rtk" }
 
 [[function]]
 name = "grep"
+title = 'rtk for `grep`'
 what = "a shorter list of matches"
 way = "instead"
 command = ["grep"]
@@ -81,6 +87,7 @@ measured = { test = "rtk-grep", side = "rtk" }
 
 [[function]]
 name = "ls"
+title = 'rtk for `ls`'
 what = "a shorter list of files"
 way = "instead"
 command = ["ls"]
@@ -93,6 +100,7 @@ measured = { test = "rtk-ls", side = "rtk" }
 
 [[function]]
 name = "find"
+title = 'rtk for `find`'
 what = "a shorter list of found files"
 way = "instead"
 command = ["find"]
@@ -105,6 +113,7 @@ measured = { test = "rtk-find", side = "rtk" }
 
 [[function]]
 name = "read"
+title = 'rtk for `cat`'
 what = "a file, read by rtk"
 way = "instead"
 command = ["cat"]
@@ -116,6 +125,7 @@ measured = { test = "rtk-read", side = "rtk" }
 
 [[function]]
 name = "diff"
+title = 'rtk for `diff`'
 what = "a shorter difference of two files"
 way = "instead"
 command = ["diff"]
@@ -127,6 +137,7 @@ measured = { test = "rtk-diff", side = "rtk" }
 
 [[function]]
 name = "wc"
+title = 'rtk for `wc -l`'
 what = "a shorter count of lines"
 way = "instead"
 command = ["wc", "-l"]

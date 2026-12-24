@@ -1089,8 +1089,8 @@ fn every_way_that_was_tested_has_one_state_and_one_reason() {
     let short = home.say(&["table", "short", text(&place)]);
     assert!(std::fs::read_to_string(folder.join("README.md")).unwrap().contains(&short));
     assert!(!short.contains("says why"), "a reason without words:\n{short}");
-    for (id, why) in [("caveman.caveman", "no saving is proven"), ("ast-grep.outline", "it loses something")] {
-        assert!(short.lines().any(|l| l.contains(id) && l.contains(why)), "{id}\n{short}");
+    for (name, why) in [("the skill caveman (", "no saving is proven"), ("ast-grep on a", "it loses something")] {
+        assert!(short.lines().any(|l| l.contains(name) && l.contains(why)), "{name}\n{short}");
     }
 }
 
@@ -1235,4 +1235,21 @@ fn a_start_that_does_more_than_leaving_tools_out_is_refused() {
         let said = home.refused(&["unit", "add", text(&home.write("units/lean.toml", unit))]);
         assert!(said.contains("names the built-in tools that it leaves out"), "{more}: {said}");
     }
+}
+
+#[test]
+fn every_way_has_a_name_that_a_stranger_understands() {
+    let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let today: Value = serde_json::from_slice(&std::fs::read(folder.join("tables/today.json")).unwrap()).unwrap();
+    let entries = today["states"].as_array().unwrap().iter().flat_map(|state| state["entries"].as_array().unwrap());
+    let mut names: Vec<&str> = entries
+        .map(|entry| {
+            assert_ne!(entry["name"], entry["id"], "it needs a line `title` in its unit");
+            entry["name"].as_str().unwrap()
+        })
+        .collect();
+    let count = names.len();
+    names.sort_unstable();
+    names.dedup();
+    assert_eq!(names.len(), count, "two ways have the same name");
 }
