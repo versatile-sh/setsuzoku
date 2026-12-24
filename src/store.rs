@@ -2,7 +2,7 @@
 //! Tables, states and plans are named by their hash and never change, so a running session keeps its own.
 
 use crate::plan::{self, Function, Plan, Way};
-use crate::table::Table;
+use crate::table::{Offer, Table};
 use crate::text::{Doing, Result, hash, is_field, is_hash, write_whole};
 use crate::unit::{self, Entry, Unit};
 use std::collections::BTreeMap;
@@ -15,11 +15,12 @@ pub struct Store {
     pub root: PathBuf,
 }
 
-/// Which table counts, and which switches the user set by hand.
+/// Which table counts, which switches the user set by hand, and which losses the user accepted, word for word.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct State {
     pub table: Option<String>,
     pub by_hand: BTreeMap<String, bool>,
+    pub accepted: BTreeMap<String, String>,
 }
 
 /// One function of an installed unit, with the reason for its state.
@@ -28,7 +29,24 @@ pub struct Status {
     pub what: String,
     pub on: bool,
     pub why: String,
+    /// What the user can accept. It stays here after the yes.
+    pub offer: Option<Offer>,
     pub function: Option<Function>,
+}
+
+impl Status {
+    /// Whether the function waits for a yes of the user.
+    pub fn asks(&self) -> bool {
+        !self.on && self.offer.is_some() && self.function.is_some()
+    }
+
+    pub fn word(&self) -> &'static str {
+        match (self.on, self.asks()) {
+            (true, _) => "on",
+            (_, true) => "ask",
+            _ => "off",
+        }
+    }
 }
 
 impl Store {
@@ -119,6 +137,9 @@ impl Store {
                 ["switch", id, on @ ("on" | "off")] => {
                     state.by_hand.insert((*id).to_string(), *on == "on");
                 }
+                ["accept", id, loss] => {
+                    state.accepted.insert((*id).to_string(), (*loss).to_string());
+                }
                 _ => return Err("the kept state is broken".into()),
             }
         }
@@ -154,6 +175,9 @@ impl Store {
         }
         for (id, on) in &state.by_hand {
             let _ = writeln!(text, "switch\t{id}\t{}", if *on { "on" } else { "off" });
+        }
+        for (id, loss) in &state.accepted {
+            let _ = writeln!(text, "accept\t{id}\t{loss}");
         }
         let name = self.keep("states", text.as_bytes())?;
         let mut log = self.log();
@@ -219,16 +243,16 @@ impl Store {
     /// What is on, what is off, and why, for a state that may not count yet.
     pub fn status(&self, state: &State) -> Result<Vec<Status>> {
         let table = self.table(state)?;
-        self.status_with(table.as_ref(), &state.by_hand)
+        self.status_with(table.as_ref(), state)
     }
 
-    pub fn status_with(&self, table: Option<&Table>, by_hand: &BTreeMap<String, bool>) -> Result<Vec<Status>> {
+    pub fn status_with(&self, table: Option<&Table>, state: &State) -> Result<Vec<Status>> {
         let mut all = Vec::new();
         for (name, unit) in self.units() {
             let unit = match unit {
                 Ok(unit) => unit,
                 Err(why) => {
-                    all.push(Status { id: name, what: String::new(), on: false, why, function: None });
+                    all.push(Status { id: name, what: String::new(), on: false, why, offer: None, function: None });
                     continue;
                 }
             };
@@ -237,11 +261,11 @@ impl Store {
             for entry in &unit.functions {
                 let id = unit.id(entry);
                 let function = needed.clone().and_then(|n| unit.function(entry, &folder, &n));
-                let (mut on, mut why) = choose(&unit, entry, table, by_hand.get(&id).copied());
+                let (mut on, mut why, offer) = choose(&unit, entry, table, state);
                 if let (true, Err(problem)) = (on, &function) {
                     (on, why) = (false, format!("cannot run: {problem}"));
                 }
-                all.push(Status { id, what: entry.what.clone(), on, why, function: function.ok() });
+                all.push(Status { id, what: entry.what.clone(), on, why, offer, function: function.ok() });
             }
         }
         settle_conflicts(&mut all);
@@ -271,21 +295,31 @@ impl Store {
     }
 }
 
-fn choose(unit: &Unit, entry: &Entry, table: Option<&Table>, by_hand: Option<bool>) -> (bool, String) {
+fn choose(unit: &Unit, entry: &Entry, table: Option<&Table>, state: &State) -> (bool, String, Option<Offer>) {
     let id = unit.id(entry);
+    let mut offer = None;
     let (on, why) = match table.map(|t| (t, t.switch(&id))) {
         None => (false, "there is no table yet".to_string()),
         Some((table, None)) => (false, format!("table {} does not know it", table.version)),
         Some((_, Some(s))) if s.source != unit.source.hash || s.unit_version != unit.version => {
             (false, format!("the table is about {} {}, and {} is installed", unit.unit, s.unit_version, unit.version))
         }
-        Some((_, Some(s))) => (s.on, s.why.clone()),
-    };
-    match by_hand {
-        Some(wish) if wish != on => {
-            (wish, format!("switched {} by you; the table says: {why}", if wish { "on" } else { "off" }))
+        Some((_, Some(s))) => {
+            offer.clone_from(&s.offer);
+            match (&s.offer, state.accepted.get(&id)) {
+                (Some(o), Some(said)) if *said == o.loss => (true, format!("you accepted that {said}. {}", s.why)),
+                (Some(_), Some(said)) => {
+                    (false, format!("you accepted another loss ({said}), so it asks again. {}", s.why))
+                }
+                _ => (s.on, s.why.clone()),
+            }
         }
-        _ => (on, why),
+    };
+    match state.by_hand.get(&id) {
+        Some(&wish) if wish != on => {
+            (wish, format!("switched {} by you; the table says: {why}", if wish { "on" } else { "off" }), offer)
+        }
+        _ => (on, why, offer),
     }
 }
 

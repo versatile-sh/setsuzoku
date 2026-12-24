@@ -7,7 +7,7 @@ State: 24 December 2026. The name `ai-tool-select` is a working name.
 - The program is a wrapper. It looks at one command, asks a local table whether a tool is proven for it, and then calls that tool unchanged. In every other case nothing changes.
 - The table is made by a program from one file of the benchmark, `best.json`. The rule for on and off is in the benchmark and nowhere else.
 - A tool is a text file plus the unchanged original program. The table is a text file that only says on or off. Neither needs a new build.
-- **Today the table switches on none of 28 functions.** 23 belong to tools and 5 are shorter ways to call `git` and `wc`. Of the tools, two are close, `jq -c` and `rtk wc -l`: they pass every question about their output, and no whole job with Claude has used them yet.
+- **Today the table switches on none of 29 functions.** 23 belong to tools and 6 are shorter ways without a tool. [Two ways to read a web page](#won-with-a-named-loss) made whole jobs cheaper and leave something out, so they wait for a yes. Of the other tools, two are close, `jq -c` and `rtk wc -l`: they pass every question about their output, and no whole job with Claude has used them yet.
 - "Best in every case" is a claim that nobody can promise in advance. Our own checks show ways in which it fails. This page says what has to be measured before we may say it.
 
 ## Parts
@@ -121,7 +121,7 @@ And there is a limit that no test removes: "every case" has no end. The most we 
 
 ## The rule for "on"
 
-**It is not here.** The benchmark asks eleven questions about each tool in each test, and writes the answers into `results/best.json`: on or off, the first question that failed, and a sentence for people. Its method page has [the list](https://github.com/versatile-sh/ai-tool-bench/blob/main/docs/METHOD.md#when-a-tool-should-be-called). Two rules in two places would drift apart.
+**It is not here.** The benchmark asks eleven questions about each tool in each test, and writes the answers into `results/best.json`: on, off or won with a named loss, the first question that failed, and a sentence for people. Its exact rules have [the list](https://github.com/versatile-sh/ai-tool-bench/blob/main/docs/EXACT-RULES.md#when-a-tool-should-be-called). Two rules in two places would drift apart.
 
 This program adds only what the benchmark cannot know:
 
@@ -137,18 +137,36 @@ The table of 24 December 2026, made by `table make` from the results of that day
 | shorter, nothing lost, but no whole job with Claude | 2 | `jq.json-compact`, `rtk.wc` |
 | the same, for a way without a tool | 4 | `git-short.status`, `git-short.show`, `git-short.log`, `wc-short.lines` |
 | could be luck, with all questions corrected together | 1 | `git-short.diff` |
-| something is lost | 9 | `rtk.find`, `rtk.ls`, `rtk.git-log`, `rtk.git-diff`, `rtk.git-show`, `ast-grep.outline`, `html-to-markdown.page`, `esbuild.js-minify`, `esbuild.js-whitespace` |
+| won with a named loss, waits for a yes | 2 | `html-text.page`, `html-to-markdown.page` |
+| something is lost | 8 | `rtk.find`, `rtk.ls`, `rtk.git-log`, `rtk.git-diff`, `rtk.git-show`, `ast-grep.outline`, `esbuild.js-minify`, `esbuild.js-whitespace` |
 | a simple way is as good | 2 | `rtk.git-status`, `toon.json` |
 | no saving is proven | 5 | `rtk.grep`, `rtk.read`, `rtk.diff`, `difftastic.git-diff`, `difftastic.git-diff-inline` |
 | no test | 5 | `rtk.git-branch`, `caveman.caveman`, `caveman.ultracave`, `caveman.megacave`, `ponytail.rules` |
 
 The added time is not measured yet, so no row says anything about it.
 
+### Won with a named loss
+
+`best.json` has a third state, `named_loss`. The benchmark gives it, by [its own rule](https://github.com/versatile-sh/ai-tool-bench/blob/main/docs/EXACT-RULES.md#won-with-a-named-loss): whole jobs were cheaper and as good, the single output leaves something out, and all of it has a name and a count. Here such a function is off. `table make` writes a second line for it, `loss`, with what is missing, the change of the price, the number of examples, the recorded jobs and the test.
+
+A yes is one line in the kept state: `accept`, the function, and the words of the loss. We looked at three forms:
+
+| Form | Why, or why not |
+| --- | --- |
+| **`accept 'FUNCTION: LOSS'`, kept like every other choice** | chosen: `back`, `log` and running sessions work as for a switch, and there is one place for choices |
+| A list in a file that the person edits | a second place for choices, and a change by hand has no entry in the log |
+| `switch FUNCTION on` | too easy: one can say it without reading what is missing. So this is refused, and the answer shows the right line |
+
+- **The words are the key.** The yes counts while the table says exactly the same loss. A new loss, another version of the tool or a lost proof ends it.
+- **Another price does not end it.** The person said yes to the loss, and `update` shows the new state of every function that changed.
+- **Two ways for one function** are both listed, the cheaper one first, each with its own loss. After a yes to one, a yes to the other is refused until the first is taken back.
+- **A gap that stays open:** in the recording a person pasted the page. Here Claude runs `cat` and then reads the shorter text. That needs its own test, and until then the program only says what was recorded.
+
 ### Ways without a tool
 
-Often a flag of the plain command saves as much as a tool. `git status -sb` prints what rtk prints. So the benchmark judges these ways too, by the same rule, in the list `plain` of `best.json`. Here they are units like any other, but without a download: `units/git-short.toml` and `units/wc-short.toml` call the programs that are already there.
+Often a flag of the plain command saves as much as a tool. `git status -sb` prints what rtk prints. So the benchmark judges these ways too, by the same rule, in the list `plain` of `best.json`. Here they are units like any other, but without a download: `units/git-short.toml`, `units/wc-short.toml` and `units/html-text.toml` call the programs that are already there.
 
-The benchmark measured eight such ways. Three have no unit, because a wrapper cannot write them safely:
+The benchmark measured nine such ways. Three have no unit, because a wrapper cannot write them safely:
 
 | Way | Why not here |
 | --- | --- |

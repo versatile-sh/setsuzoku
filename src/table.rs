@@ -38,6 +38,30 @@ pub struct Switch {
     pub test: String,
     pub examples: String,
     pub why: String,
+    /// Only for a function that is off and waits for the yes of the person.
+    pub offer: Option<Offer>,
+}
+
+/// What whole jobs cost less with a function, and what it leaves out. Nothing turns it on but a person who repeats the loss.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Offer {
+    /// The function in the words of the benchmark. Two ways with the same one are two answers to one question.
+    pub function: String,
+    pub loss: String,
+    /// The change of the price of a whole job in percent, such as -42.5.
+    pub change: String,
+    pub examples: String,
+    /// The jobs that were recorded. The saving holds for these only.
+    pub jobs: String,
+    pub recording: String,
+    /// The test with the whole jobs.
+    pub proof: String,
+}
+
+impl Offer {
+    pub fn percent(&self) -> f64 {
+        self.change.parse().unwrap_or_default()
+    }
 }
 
 impl Table {
@@ -81,6 +105,24 @@ impl Table {
                         test: (*test).into(),
                         examples: (*examples).into(),
                         why: (*why).into(),
+                        offer: None,
+                    });
+                }
+                ["loss", id, function, loss, change, examples, jobs, recording, proof] => {
+                    let last = switches.last_mut().filter(|s| s.id == *id && !s.on && s.offer.is_none());
+                    let known = line.iter().all(|field| !field.is_empty())
+                        && change.parse::<f64>().is_ok_and(|percent| percent.is_finite() && percent < 0.0);
+                    let Some(last) = last.filter(|_| known) else {
+                        return Err(broken(&format!("the loss of {id} fits no function that is off")));
+                    };
+                    last.offer = Some(Offer {
+                        function: (*function).into(),
+                        loss: (*loss).into(),
+                        change: (*change).into(),
+                        examples: (*examples).into(),
+                        jobs: (*jobs).into(),
+                        recording: (*recording).into(),
+                        proof: (*proof).into(),
                     });
                 }
                 ["sentence", id, state @ ("on" | "off"), test, examples, why, text] if !text.is_empty() => {
@@ -96,9 +138,7 @@ impl Table {
                         text: (*text).into(),
                     });
                 }
-                ["end", count]
-                    if *count == (switches.len() + sentences.len()).to_string() && lines.next().is_none() =>
-                {
+                ["end", count] if *count == lines_of(&switches, &sentences).to_string() && lines.next().is_none() => {
                     return Ok(Table { version, invented, from, switches, sentences });
                 }
                 _ => return Err(broken("a line is not known")),
@@ -117,6 +157,13 @@ impl Table {
                 return Err(format!("{}: a field holds a tab or a new line", s.id));
             }
             text += &format!("switch\t{}\n", fields.join("\t"));
+            let Some(o) = &s.offer else { continue };
+            let fields = [&s.id, &o.function, &o.loss, &o.change, &o.examples, &o.jobs, &o.recording, &o.proof]
+                .map(String::as_str);
+            if fields.iter().any(|f| !is_field(f)) {
+                return Err(format!("{}: a field holds a tab or a new line", s.id));
+            }
+            text += &format!("loss\t{}\n", fields.join("\t"));
         }
         for s in &self.sentences {
             let state = if s.on { "on" } else { "off" };
@@ -126,10 +173,14 @@ impl Table {
             }
             text += &format!("sentence\t{}\n", fields.join("\t"));
         }
-        Ok(text + &format!("end\t{}\n", self.switches.len() + self.sentences.len()))
+        Ok(text + &format!("end\t{}\n", lines_of(&self.switches, &self.sentences)))
     }
 
     pub fn switch(&self, id: &str) -> Option<&Switch> {
         self.switches.iter().find(|s| s.id == id)
     }
+}
+
+fn lines_of(switches: &[Switch], sentences: &[Sentence]) -> usize {
+    switches.len() + switches.iter().filter(|s| s.offer.is_some()).count() + sentences.len()
 }

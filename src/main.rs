@@ -17,8 +17,8 @@ use std::ffi::{CStr, OsStr};
 #[cfg(not(test))]
 use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
-use store::{State, Store};
-use table::Table;
+use store::{State, Status, Store};
+use table::{Offer, Table};
 use text::{Doing, Result};
 
 const HELP: &str = "\
@@ -27,6 +27,7 @@ ai-tool-select calls the AI tool that a benchmark has proven for a situation. Ot
 See
   list                        every function: on or off, and why
   explain -- COMMAND          what would happen with this command, and why
+  waiting                     ways that made whole jobs cheaper and leave something out: the saving, the loss, the proof
   sentences                   the proven sentences for your own instructions, and nothing else; you put them there
   log                         the changes so far
 
@@ -40,6 +41,8 @@ Choices
   table use FILE [--invented] use this table from the next session on
   table compare FILE          what this table would change
   switch FUNCTION on|off|auto overrule the table for one function
+  accept 'FUNCTION: LOSS'     turn on a way that is waiting; you repeat its loss, and `waiting` prints the whole line
+  accept --not FUNCTION       take that yes back
   back                        undo the last change
   renew                       look at the installed programs again, after an update of the computer
   off | on                    stop everything at once, or allow it again
@@ -114,6 +117,9 @@ fn person(words: &[&str]) -> Result<String> {
         ["list"] => list(&store),
         ["explain", "--", command @ ..] if !command.is_empty() => explain(&store, command),
         ["sentences"] => sentences(&store),
+        ["waiting"] => waiting(&store),
+        ["accept", "--not", id] => refuse(&store, id),
+        ["accept", line] => accept(&store, line),
         ["log"] => Ok(store.log().iter().map(|(name, why)| format!("{}  {why}\n", &name[..12])).collect()),
         ["unit", "add", manifest] => add(&store, manifest, None),
         ["unit", "add", manifest, "--from", place] => add(&store, manifest, Some(Path::new(place))),
@@ -171,7 +177,7 @@ fn list(store: &Store) -> Result<String> {
         (n, on) => format!("{on} of {n} functions are on. Everything else passes through unchanged.\n"),
     };
     for s in all {
-        text += &format!("\n{:<4}{}  {}\n    {}\n", if s.on { "on" } else { "off" }, s.id, s.what, s.why);
+        text += &format!("\n{:<4}{}  {}\n    {}\n", s.word(), s.id, s.what, s.why);
     }
     for s in store.table(&state)?.iter().flat_map(|t| &t.sentences) {
         text += &format!(
@@ -197,10 +203,10 @@ fn explain(store: &Store, command: &[&str]) -> Result<String> {
     let words: Vec<&[u8]> = command.iter().map(|w| w.as_bytes()).collect();
     let mut answer = None;
     for s in store.status(&state)? {
-        let Some(function) = s.function.filter(|f| plan::matches(f, &words)) else { continue };
-        text += &format!("{:<4}{}  {}\n    {}\n", if s.on { "on" } else { "off" }, s.id, s.what, s.why);
+        let Some(function) = s.function.as_ref().filter(|f| plan::matches(f, &words)) else { continue };
+        text += &format!("{:<4}{}  {}\n    {}\n", s.word(), s.id, s.what, s.why);
         if s.on && !store.is_off() {
-            let call = plan::fill(&function, &words);
+            let call = plan::fill(function, &words);
             let call: Vec<_> = call.iter().map(|w| shell::quoted(&String::from_utf8_lossy(w))).collect();
             let when = match function.output {
                 None => "Runs instead".to_string(),
@@ -239,11 +245,10 @@ fn add(store: &Store, manifest: &str, from: Option<&Path>) -> Result<String> {
 
 fn difference(store: &Store, state: &State, table: &Table) -> Result<String> {
     let old = store.status(state)?;
-    let new = store.status_with(Some(table), &state.by_hand)?;
+    let new = store.status_with(Some(table), state)?;
     let mut text = String::new();
-    for (a, b) in old.iter().zip(&new).filter(|(a, b)| a.on != b.on) {
-        text +=
-            &format!("{:<4}{}\n    before: {}\n    now:    {}\n", if b.on { "on" } else { "off" }, b.id, a.why, b.why);
+    for (a, b) in old.iter().zip(&new).filter(|(a, b)| a.word() != b.word()) {
+        text += &format!("{:<4}{}\n    before: {}\n    now:    {}\n", b.word(), b.id, a.why, b.why);
     }
     let used = store.table(state)?;
     let was =
@@ -300,17 +305,103 @@ fn install(store: &Store, table: &Table, invented: bool) -> Result<String> {
 
 fn switch(store: &Store, id: &str, wish: &str) -> Result<String> {
     let mut state = store.state()?;
-    if !store.status(&state)?.iter().any(|s| s.id == id) {
-        return Err(format!("{id} is not a function of an installed tool. See: ai-tool-select list"));
+    let found = store.status(&state)?.into_iter().find(|s| s.id == id).ok_or_else(|| unknown(id))?;
+    if let (true, "on", Some(offer)) = (found.asks(), wish, &found.offer) {
+        return Err(format!("{id} leaves something out, so it needs your yes in words:\n  {}", yes(id, offer)));
     }
     match wish {
         "auto" => state.by_hand.remove(id),
         other => state.by_hand.insert(id.into(), other == "on"),
     };
     store.enter(&state, &format!("switch {id} {wish}"))?;
-    let now = store.status(&state)?.into_iter().find(|s| s.id == id);
-    let now = now.map_or(String::new(), |s| format!("{} is {}: {}\n", s.id, if s.on { "on" } else { "off" }, s.why));
+    stands(store, &state, id)
+}
+
+fn unknown(id: &str) -> String {
+    format!("{id} is not a function of an installed tool. See: ai-tool-select list")
+}
+
+fn stands(store: &Store, state: &State, id: &str) -> Result<String> {
+    let now = store.status(state)?.into_iter().find(|s| s.id == id);
+    let now = now.map_or(String::new(), |s| {
+        let word = if s.asks() { "waiting for your yes" } else { s.word() };
+        format!("{} is {word}: {}\n", s.id, s.why)
+    });
     Ok(format!("{now}{NEXT}"))
+}
+
+fn yes(id: &str, offer: &Offer) -> String {
+    format!("ai-tool-select accept {}", shell::quoted(&format!("{id}: {}", offer.loss)))
+}
+
+/// Lists every way that waits, the cheaper one of a function first. It recommends none.
+fn waiting(store: &Store) -> Result<String> {
+    let state = store.state()?;
+    let mut text = heading(store, &state)?;
+    let mut all: Vec<_> = store.status(&state)?.into_iter().filter(Status::asks).collect();
+    let key = |s: &Status| s.offer.as_ref().map(|o| (o.function.clone(), o.percent()));
+    all.sort_by(|a, b| key(a).partial_cmp(&key(b)).unwrap_or(std::cmp::Ordering::Equal));
+    if all.is_empty() {
+        return Ok(text + "Nothing waits for your yes.\n");
+    }
+    text += "These ways made whole jobs cheaper, and each leaves something out. None runs before you say yes.\n";
+    let mut before = None;
+    for (s, o) in all.iter().filter_map(|s| Some((s, s.offer.as_ref()?))) {
+        if before != Some(&o.function) {
+            text += &format!("\n{}\n", o.function);
+        }
+        before = Some(&o.function);
+        text += &format!("\n  {}  {}\n", s.id, s.what);
+        for (name, says) in [
+            ("leaves out", left_out(&o.loss)),
+            ("price", format!("{}% for a whole job, in {} independent examples", o.change, o.examples)),
+            ("only for", o.jobs.clone()),
+            ("recorded", o.recording.clone()),
+            ("proof", format!("{PROOF}{}.md", o.proof)),
+            ("your yes", yes(&s.id, o)),
+        ] {
+            text += &format!("    {name:<12}{says}\n");
+        }
+    }
+    Ok(text + "\nNobody measured the price of other jobs. Of two ways for the same thing, only one can be on.\n")
+}
+
+fn left_out(loss: &str) -> String {
+    loss.strip_suffix(" are missing").unwrap_or(loss).to_string()
+}
+
+const PROOF: &str = "https://github.com/versatile-sh/ai-tool-bench/blob/main/results/";
+
+/// Takes the yes of a person. It counts only with the exact words of the loss, and for one way of a function.
+fn accept(store: &Store, line: &str) -> Result<String> {
+    let mut state = store.state()?;
+    let (id, said) = line.split_once(": ").ok_or("write it like this: accept 'FUNCTION: LOSS'")?;
+    let all = store.status(&state)?;
+    let found = all.iter().find(|s| s.id == id).ok_or_else(|| unknown(id))?;
+    let Some(offer) = &found.offer else { return Err(format!("{id} does not wait for a yes: {}", found.why)) };
+    if said != offer.loss {
+        return Err(format!("these are not the words of its loss. The whole line is:\n  {}", yes(id, offer)));
+    }
+    let same = |s: &&Status| s.id != id && s.on && s.offer.as_ref().is_some_and(|o| o.function == offer.function);
+    if let Some(other) = all.iter().find(same) {
+        return Err(format!(
+            "{0} is on for the same thing. Take it back first: ai-tool-select accept --not {0}",
+            other.id
+        ));
+    }
+    state.by_hand.remove(id);
+    state.accepted.insert(id.into(), said.into());
+    store.enter(&state, &format!("accept {id}"))?;
+    stands(store, &state, id)
+}
+
+fn refuse(store: &Store, id: &str) -> Result<String> {
+    let mut state = store.state()?;
+    if state.accepted.remove(id).is_none() {
+        return Err(format!("you accepted no loss of {id}"));
+    }
+    store.enter(&state, &format!("accept --not {id}"))?;
+    stands(store, &state, id)
 }
 
 fn make_table(source: &str, units: &str) -> Result<String> {

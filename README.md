@@ -4,14 +4,15 @@
 
 ## What it takes over today
 
-**None of 28.** The wrapper knows 23 calls of nine tools, and 5 shorter ways to call `git` and `wc` without any tool. The table is made from the results of [ai-tool-bench](https://github.com/versatile-sh/ai-tool-bench), and none of the calls has passed every question there. So today every command passes through untouched, and there is no reason to install this yet.
+**None of 29 by itself.** The wrapper knows 23 calls of nine tools, and 6 shorter ways without any tool. The table is made from the results of [ai-tool-bench](https://github.com/versatile-sh/ai-tool-bench), and none of the calls has passed every question there. So every command passes through untouched. Two ways to read a web page [wait for your yes](#ways-that-wait-for-your-yes).
 
 | Calls | Where they stand |
 | --- | --- |
 | **2 are close:** `jq -c` for a JSON file, `rtk wc -l` | shorter, and no fact is lost. No whole job with Claude has used them yet |
 | **4 ways without a tool are close, too:** `git status -sb`, `git show -U0`, `git log --format`, `wc -l < file` | the same. They need no download |
 | 1 way without a tool could be luck | `git diff -U0` |
-| 9 lose information | rtk for `find`, `ls`, `git log`, `git diff` and `git show`, the outline of ast-grep, html-to-markdown, both forms of esbuild |
+| **2 made whole jobs cheaper and leave something out** | a web page through html-to-markdown, or without its tags |
+| 8 lose information | rtk for `find`, `ls`, `git log`, `git diff` and `git show`, the outline of ast-grep, both forms of esbuild |
 | 2 only do what a plain way does as well | rtk for `git status` prints the same as `git status -sb`; toon is not proven to beat `jq -c` |
 | 5 save nothing that is proven | rtk for `grep`, `cat` and `diff`, both forms of difftastic |
 | 5 have no test yet | rtk for `git branch -a`, the three texts of caveman, ponytail |
@@ -45,6 +46,20 @@ ai-tool-select explain -- cat data.json          # what would happen with this c
 `list` shows every function, on or off, with the reason from the benchmark.
 
 You have the last word. `switch FUNCTION on|off|auto` overrules the table, `back` undoes the last change, and `off` stops everything at once.
+
+### Ways that wait for your yes
+
+Some ways leave something out, and whole jobs with them were still cheaper and as good. The wrapper never uses such a way by itself. You read what is missing, and decide.
+
+```sh
+ai-tool-select waiting        # the saving, the loss, the proof, and the line for your yes
+ai-tool-select accept 'html-to-markdown.page: 12 of 568 link addresses and 8 of 1,002 paragraph starts are missing'
+ai-tool-select accept --not html-to-markdown.page
+```
+
+The line has to repeat the loss, word for word. When new results change the loss, your old yes ends and the wrapper asks again. Of two ways for the same thing only one can be on, and nothing chooses for you.
+
+**The saving holds for the jobs that were recorded:** questions about facts of one page of documentation, where a person pasted the page. When Claude itself reads the page with `cat`, nobody has measured the price yet.
 
 ### A sentence for your instructions
 

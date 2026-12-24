@@ -1,7 +1,7 @@
 //! Makes a table from `best.json`, the file in which ai-tool-bench says what is best for what, and why.
 //! The rule for on and off is there and not here. This program only looks whether the row is about the installed version.
 
-use crate::table::{Sentence, Switch, Table};
+use crate::table::{Offer, Sentence, Switch, Table};
 use crate::text::{Doing, Result};
 use crate::unit::Unit;
 use serde::Deserialize;
@@ -9,6 +9,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 const FORM: &str = "ai-tool-bench-best/1";
+const NAMED_LOSS: &str = "named_loss";
 
 /// It holds names and states, never a command. Fields that are not listed here are for people.
 #[derive(Deserialize)]
@@ -43,6 +44,24 @@ struct Choice {
     why: String,
     #[serde(default)]
     kinds: Vec<Kind>,
+    #[serde(default)]
+    loss: Option<Loss>,
+    #[serde(default)]
+    saving: Option<Saving>,
+}
+
+#[derive(Deserialize)]
+struct Loss {
+    words: String,
+}
+
+#[derive(Deserialize)]
+struct Saving {
+    test: String,
+    change_pct: f64,
+    examples: u64,
+    title: String,
+    jobs: String,
 }
 
 /// One kind of question inside a test; the tool can be proven for one kind and not for another.
@@ -53,6 +72,20 @@ struct Kind {
 }
 
 impl Choice {
+    /// What a person can say yes to: whole jobs cost less, and the loss has a name.
+    fn offer(&self) -> Option<Offer> {
+        let (loss, saving) = (self.loss.as_ref()?, self.saving.as_ref()?);
+        (self.state == NAMED_LOSS).then(|| Offer {
+            function: self.function.clone(),
+            loss: loss.words.clone(),
+            change: format!("{:.1}", saving.change_pct),
+            examples: saving.examples.to_string(),
+            jobs: saving.jobs.clone(),
+            recording: saving.title.clone(),
+            proof: saving.test.clone(),
+        })
+    }
+
     /// A command does not say which kind of question it answers, so a proof for some kinds only is not enough here.
     fn answer(&self) -> (bool, String) {
         let on = self.state == "on" && !self.function.is_empty();
@@ -85,8 +118,11 @@ fn follow(bytes: &[u8], units: &[Unit]) -> Result<Table> {
     };
     let mut choices = BTreeMap::new();
     for choice in best.choices.iter().chain(&best.plain).chain(&best.sentences) {
-        if !["on", "off"].contains(&choice.state.as_str()) {
+        if !["on", "off", NAMED_LOSS].contains(&choice.state.as_str()) {
             return Err(format!("this file is broken: a state is {}", choice.state));
+        }
+        if choice.state == NAMED_LOSS && choice.offer().is_none() {
+            return Err(format!("this file is broken: {} in {} has a loss without a name", choice.side, choice.test));
         }
         if choices.insert((choice.test.as_str(), choice.side.as_str()), choice).is_some() {
             return Err(format!("this file is broken: {} in {} stands there twice", choice.side, choice.test));
@@ -97,6 +133,7 @@ fn follow(bytes: &[u8], units: &[Unit]) -> Result<Table> {
         for entry in &unit.functions {
             let measured = entry.measured.as_ref();
             let found = measured.and_then(|m| choices.get(&(m.test.as_str(), m.side.as_str())).copied());
+            let mut offer = None;
             let (on, why) = match (measured, found) {
                 (None, _) => (false, "no test has measured this call".to_string()),
                 (Some(m), None) => (false, format!("there is no result yet of the test {}", m.test)),
@@ -106,7 +143,10 @@ fn follow(bytes: &[u8], units: &[Unit]) -> Result<Table> {
                 (_, Some(choice)) if choice.plain.is_empty() && choice.tool_hash != unit.source.hash => {
                     (false, format!("the test measured another version than {}", unit.version))
                 }
-                (_, Some(choice)) => choice.answer(),
+                (_, Some(choice)) => {
+                    offer = choice.offer();
+                    choice.answer()
+                }
             };
             switches.push(Switch {
                 id: unit.id(entry),
@@ -116,6 +156,7 @@ fn follow(bytes: &[u8], units: &[Unit]) -> Result<Table> {
                 test: measured.map_or("-", |m| m.test.as_str()).into(),
                 examples: found.map_or(0, |choice| choice.examples).to_string(),
                 why,
+                offer,
             });
         }
     }

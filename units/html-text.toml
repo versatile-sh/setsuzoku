@@ -1,0 +1,18 @@
+unit = "html-text"
+version = "1"
+licence = "none: it only calls your own perl"
+home = "https://www.perl.org"
+
+[[needs]]
+program = "perl"
+starts = "\nThis is perl 5,"
+
+[[function]]
+name = "page"
+what = "a web page without its tags, by one line of Perl"
+way = "filter"
+command = ["cat"]
+endings = [".html"]
+output = { kind = "html", least = 1, most = 1000000 }
+call = ["{perl}", "-0777", "-pe", 's/<(script|style)\b.*?<\/\1>//gs; s/<[^>]*>//g; s/\n\s*\n+/\n/g']
+measured = { test = "html-to-markdown", side = "strip-tags", plain = "HTML without its tags, by one line of Perl" }
