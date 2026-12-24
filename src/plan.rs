@@ -14,6 +14,8 @@ pub enum Way {
     Session,
     /// The tool holds a map of the project for one kind of question.
     Question,
+    /// Claude Code starts without some of its built-in tools.
+    Start,
     /// The tool shortens a text that a person hands over. No plan holds one, because no command starts it.
     Paste,
 }
@@ -26,6 +28,15 @@ pub enum Kind {
     Text,
     /// Only a person can say this, so no plan holds it.
     JavaScript,
+}
+
+/// When a text that came back counts as the original.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Same {
+    /// Every byte, without the white space at the very end.
+    Bytes,
+    /// The same JSON in the same spelling and order. Only the white space outside of strings may differ.
+    Json,
 }
 
 /// A file as it was when the plan was made. Any difference makes the function unusable.
@@ -54,6 +65,14 @@ pub struct Function {
     pub stamps: Vec<Stamp>,
     pub env: Vec<(Vec<u8>, Vec<u8>)>,
     pub call: Vec<Vec<u8>>,
+    /// Makes the original again from the short text alone. Where it does not, the original stays.
+    pub back: Option<(Same, Vec<Vec<u8>>)>,
+    /// A file whose text is what the function says at the start of a session, in place of a call.
+    pub text: Option<Vec<u8>>,
+    /// The built-in tools that a start leaves out.
+    pub without: Vec<Vec<u8>>,
+    /// When it is not empty, a start has only these built-in tools. `without` names the known ones that go.
+    pub keeps: Vec<Vec<u8>>,
 }
 
 /// What a session works with: only functions that are on, installed and unchanged.
@@ -110,6 +129,7 @@ pub fn parse(text: &[u8]) -> Option<Plan> {
                     b"filter" => Way::Filter,
                     b"session" => Way::Session,
                     b"question" => Way::Question,
+                    b"start" => Way::Start,
                     _ => return None,
                 },
                 wait_ms: number(wait)?,
@@ -122,6 +142,10 @@ pub fn parse(text: &[u8]) -> Option<Plan> {
                 stamps: Vec::new(),
                 env: Vec::new(),
                 call: Vec::new(),
+                back: None,
+                text: None,
+                without: Vec::new(),
+                keeps: Vec::new(),
             });
             continue;
         }
@@ -132,6 +156,21 @@ pub fn parse(text: &[u8]) -> Option<Plan> {
             b"endings" if function.endings.is_empty() => function.endings = words(rest)?,
             b"phrases" if function.phrases.is_empty() => function.phrases = words(rest)?,
             b"call" if function.call.is_empty() => function.call = words(rest)?,
+            b"back" if function.back.is_none() => {
+                let (same, call) = rest.split_first()?;
+                let same = match *same {
+                    b"bytes" => Same::Bytes,
+                    b"json" => Same::Json,
+                    _ => return None,
+                };
+                function.back = Some((same, words(call)?));
+            }
+            b"keeps" if function.keeps.is_empty() => function.keeps = words(rest)?,
+            b"without" if function.without.is_empty() => function.without = words(rest)?,
+            b"text" if function.text.is_none() => {
+                let [path] = rest else { return None };
+                function.text = Some(path.to_vec());
+            }
             b"output" if function.output.is_none() => {
                 let [kind, least, most] = rest else { return None };
                 let kind = match *kind {
@@ -177,12 +216,25 @@ fn is_whole(function: &Function) -> bool {
     let shaped = match function.way {
         Way::Instead => !function.command.is_empty() && !function.exits.is_empty() && function.output.is_none(),
         Way::Filter => !function.command.is_empty() && function.output.is_some(),
-        Way::Session => function.command.is_empty(),
+        Way::Session => function.command.is_empty() && (function.text.is_none() || function.env.is_empty()),
         Way::Question => function.command.is_empty() && !function.phrases.is_empty(),
+        Way::Start => {
+            let nothing = function.output.is_none() && function.exits.is_empty() && function.env.is_empty();
+            function.command.is_empty() && !function.without.is_empty() && nothing
+        }
         Way::Paste => false,
     };
     let asks = function.way == Way::Question;
-    shaped && function.call.is_empty() == asks && (asks || function.phrases.is_empty()) && !function.stamps.is_empty()
+    let starts = function.way == Way::Start;
+    let speaks = function.way == Way::Session && function.text.is_some();
+    let is_kept = |path: &Vec<u8>| speaks && function.stamps.iter().any(|stamp| stamp.path == *path);
+    shaped
+        && function.call.is_empty() == (asks || speaks || starts)
+        && (starts || function.without.is_empty() && function.keeps.is_empty())
+        && (asks || function.phrases.is_empty())
+        && function.back.as_ref().is_none_or(|(same, _)| function.way == Way::Filter && same.suits(function.output))
+        && function.text.as_ref().is_none_or(is_kept)
+        && !function.stamps.is_empty()
 }
 
 /// Whether a function was made for this command.
@@ -262,6 +314,39 @@ pub fn is_kind(kind: Kind, output: &[u8]) -> bool {
             head.starts_with("<!doctype html") || head.starts_with("<html")
         }
     }
+}
+
+impl Same {
+    /// JSON can only be compared where the original is JSON.
+    pub fn suits(self, output: Option<(Kind, u64, u64)>) -> bool {
+        self == Same::Bytes || matches!(output, Some((Kind::Json, ..)))
+    }
+
+    /// Whether `returned` holds everything that `original` holds.
+    pub fn holds(self, original: &[u8], returned: &[u8]) -> bool {
+        match self {
+            Same::Bytes => original.trim_ascii_end() == returned.trim_ascii_end(),
+            Same::Json => {
+                is_kind(Kind::Json, original) && is_kind(Kind::Json, returned) && dense(original).eq(dense(returned))
+            }
+        }
+    }
+}
+
+/// The bytes of a valid JSON text without the white space outside of its strings.
+fn dense(json: &[u8]) -> impl Iterator<Item = u8> {
+    let (mut inside, mut escaped) = (false, false);
+    json.iter().copied().filter(move |byte| {
+        let was_inside = inside;
+        if escaped {
+            escaped = false;
+        } else if inside && *byte == b'\\' {
+            escaped = true;
+        } else if *byte == b'"' {
+            inside = !inside;
+        }
+        was_inside || !matches!(byte, b' ' | b'\t' | b'\n' | b'\r')
+    })
 }
 
 /// The file that the call of the tool names, or nothing when the call names none.

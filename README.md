@@ -83,24 +83,31 @@ Many tools promise to save tokens for AI coding agents; some do it only for one 
 
 </details>
 
-**Every way that we tested, and why it is on or off:**
+<!-- made: counts -->
+**2** on · **5** ask you first · **9** wait for a last proof · **31** left alone
+<!-- /made -->
+
+<details>
+<summary><b>Every way that we tested, and why it is on or off</b></summary>
 
 <!-- made: short -->
 | Today | Why | Which |
 | --- | --- | --- |
-| **On** | proven | `jq.pasted-json`, `rtk.wc` |
-| **Asks you first** | it leaves something out, and whole jobs were still cheaper and as good | `esbuild.pasted-js`, `html-text.page`, `html-text.pasted-page`, `html-to-markdown.page`, `html-to-markdown.pasted-page` |
-| **Waits for a last proof** | proven on the command, and not in whole jobs | `find-short.names`, `git-short.log`, `git-short.show`, `git-short.status`, `grep-short.tree`, `jq.json-compact`, `ls-short.tree` |
-|  | it won in whole jobs, and our way of calling it is not tested yet | `graphify.how-reaches`, `graphify.what-breaks` |
-| **Left alone** | it loses something | `ast-grep.outline`, `esbuild.js-minify`, `esbuild.js-whitespace`, `rtk.find`, `rtk.git-diff`, `rtk.git-log`, `rtk.git-show`, `rtk.ls`, `agent-sessions.one-sentence`, yek 0.26.0 |
-|  | no saving is proven | `caveman.caveman` (whole jobs cost 3% more), `difftastic.git-diff` (56% more to read), `difftastic.git-diff-inline` (34% more to read), `graphify.who-calls`, `ponytail.rules` (3% off whole jobs can be luck), `rtk.diff` (the output is as long), `rtk.grep` (15% less to read can be luck), `rtk.read` (the output is as long), codemod 2.2.1 (whole jobs cost 4% more), comby 1.9.0 (whole jobs cost 18% more), yq 4.55.1 (42% more to read) |
-|  | a simpler way is as good | `rtk.git-status`, `toon.json`, `toon.pasted-json` |
-|  | its win could be luck | `git-short.diff` |
-|  | not tested | `caveman.megacave`, `caveman.ultracave`, `rtk.git-branch` |
-|  | another way is on for the same command | `wc-short.lines` |
+| **On** | proven | jq on pasted JSON; rtk for `wc -l` |
+| **Asks you first** | it leaves something out, and whole jobs were still cheaper and as good | esbuild on pasted JavaScript; a web page as plain text; a pasted web page as plain text; html-to-markdown on a web page; html-to-markdown on a pasted web page |
+| **Waits for a last proof** | proven on the command, and not in whole jobs | `find` with short paths; a short `git log`; a short `git show`; a short `git status`; `git grep` for `grep -rn`; jq on a JSON file; a short `ls -R` |
+|  | it won in whole jobs, and our way of calling it is not tested yet | Graphify for "how does this reach that?"; Graphify for "what breaks when this changes?" |
+| **Left alone** | it loses something | ast-grep on a Python file; esbuild on a JavaScript file; esbuild on a JavaScript file (only spacing and comments); rtk for `find`; rtk for `git diff`; rtk for `git log`; rtk for `git show`; rtk for `ls`; the sentence "Follow YAGNI principles, and prefer one-liner solutions"; yek 0.26.0 to read a whole folder |
+|  | no saving is proven | the skill caveman (whole jobs cost 3% more); difftastic for `git diff` in two columns (56% more to read); difftastic for `git diff` in one column (34% more to read); Graphify for "who calls this?"; the skill ponytail (3% off whole jobs can be luck); rtk for `diff` (the output is as long); rtk for `grep` (15% less to read can be luck); rtk for `cat` (the output is as long); codemod 2.2.1 to make the same change in many places (whole jobs cost 4% more); comby 1.9.0 to make the same change in many places (whole jobs cost 18% more); yq 4.55.1 to read a JSON file (42% more to read) |
+|  | a simpler way is as good | rtk for `git status`; TOON for a JSON file; TOON for pasted JSON |
+|  | its win could be luck | a short `git diff` |
+|  | not tested | the skill megacave; the skill ultracave; Claude Code with only Bash, Edit, Read and Write; Claude Code without four tools that our tests never needed; rtk for `git branch` |
+|  | another way is on for the same command | a short `wc -l` |
 <!-- /made -->
 
-In brackets stands what the test measured. `setsuzoku list` says the same for the tools that you have. [All results, also the bad ones](docs/TABLES.md).
+In brackets stands what the test measured. `setsuzoku list` says the same for the tools that you have, with the short names that the commands need. [All results, also the bad ones](docs/TABLES.md).
+
+</details>
 
 <details>
 <summary><b>What “proven” means, and what these numbers hold for</b></summary>
@@ -261,6 +268,8 @@ setsuzoku removal --yes  # takes it back, byte for byte
 
 Your command always runs first, unchanged, under your own rules. If a tool is proven for it, Claude then reads the shorter text of the tool. So no new question about permission comes up. Commands with a pipe, a variable or a star are left alone. A running session keeps its choices; a change counts from the next one.
 
+**Start Claude Code without tools that you do not need:** Claude Code sends the description of each built-in tool with every session. `setsuzoku claude` starts it with your words as they are, and can leave some of these tools out: four that our tests never needed, or all but four. Both are off until a recording proves them, and until then the command is plain `claude`. A tool that you name on the command line always stays. If you like it: `alias claude='setsuzoku claude'`.
+
 **See what it does:**
 
 | Command | What it shows |
@@ -308,7 +317,7 @@ Your command always runs first, unchanged, under your own rules. If a tool is pr
   <img src="docs/assets/section-add-a-tool-light.svg" alt="Add a tool" width="100%">
 </picture>
 
-A tool is one text file in `units/`. It says where the tool comes from, its SHA-256, its licence, and for each function the command, the flags and the call. [`units/jq.toml`](units/jq.toml) is a short example. The line `measured` names the test in the benchmark, and without a test the tool stays off.
+A tool is one text file in `units/`. It says where the tool comes from, its SHA-256, its licence, and for each function the command, the flags and the call. [`units/jq.toml`](units/jq.toml) is a short example. The line `title` is the name for people. The line `measured` names the test in the benchmark, and without a test the tool stays off. A function for the start of a session can name a file with its words, `text = "FILE"`, in place of a call. A function that reads a text can name a call that makes the original again, `back = [...]`; Setsuzoku runs it each time, and when one byte differs you get the original. For JSON, `same = "json"` lets the spacing differ and nothing else.
 
 <p align="center">
   <picture>

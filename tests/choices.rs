@@ -2,7 +2,7 @@
 
 mod common;
 
-use common::{Home, NAME, PROGRAM, Tool, text};
+use common::{Home, NAME, NOTHING, PROGRAM, Tool, text};
 use serde_json::{Value, json};
 use std::process::Command;
 
@@ -1087,10 +1087,14 @@ fn every_way_that_was_tested_has_one_state_and_one_reason() {
     assert_eq!(states.iter().map(|s| s.1).sum::<usize>(), rows("switch") + rows("sentence") + rows("tested"));
     assert_eq!(states[0].1, table.lines().filter(|l| l.starts_with("switch\t") && l.contains("\ton\t")).count());
     let short = home.say(&["table", "short", text(&place)]);
-    assert!(std::fs::read_to_string(folder.join("README.md")).unwrap().contains(&short));
+    let readme = std::fs::read_to_string(folder.join("README.md")).unwrap();
+    let (counts, all) = short.split_once("\n\n").unwrap();
+    assert!(readme.contains(counts) && readme.contains(all), "the README has to hold this list:\n{short}");
+    let numbers: Vec<usize> = counts.split("**").filter_map(|word| word.parse().ok()).collect();
+    assert_eq!(numbers, states.iter().map(|s| s.1).collect::<Vec<_>>());
     assert!(!short.contains("says why"), "a reason without words:\n{short}");
-    for (id, why) in [("caveman.caveman", "no saving is proven"), ("ast-grep.outline", "it loses something")] {
-        assert!(short.lines().any(|l| l.contains(id) && l.contains(why)), "{id}\n{short}");
+    for (name, why) in [("the skill caveman (", "no saving is proven"), ("ast-grep on a", "it loses something")] {
+        assert!(short.lines().any(|l| l.contains(name) && l.contains(why)), "{name}\n{short}");
     }
 }
 
@@ -1170,4 +1174,146 @@ fn an_update_tells_the_new_verdict_about_a_tool_that_is_not_here() {
         assert!(home.say(&["tested"]).contains(verdict));
         assert!(!home.say(&["list"]).contains("absent"), "it is told apart, and is no function");
     }
+}
+
+/// A `claude` that prints its words, each with its end marked, and a unit that leaves two tools out.
+fn starting() -> Home {
+    let home = Home::new();
+    home.command("claude", "printf '%s|' \"$@\"; exit 7");
+    let unit = "unit = \"lean\"\nversion = \"1\"\nlicence = \"MIT\"\nhome = \"https://example.invalid\"\n\
+                [[function]]\nname = \"f\"\nwhat = \"invented\"\n\
+                way = \"start\"\nwithout = [\"Workflow\", \"ScheduleWakeup\"]\n";
+    home.say(&["unit", "add", text(&home.write("units/lean.toml", unit))]);
+    home
+}
+
+#[test]
+fn claude_starts_with_the_words_of_the_person_and_without_the_tools_that_are_off() {
+    use std::ffi::OsStr;
+    use std::os::unix::ffi::OsStrExt;
+    let home = starting();
+    let odd = OsStr::from_bytes(b"\xff a\nb\t'\"");
+    let start = |words: &[&OsStr]| {
+        let done = home.start(PROGRAM).arg("claude").args(words).output().unwrap();
+        assert_eq!((done.status.code(), done.stderr.as_slice()), (Some(7), NOTHING));
+        done.stdout
+    };
+    let given = [OsStr::new("-p"), odd, OsStr::new(""), OsStr::new("--")];
+    let same = [b"-p|", odd.as_bytes(), b"||--|"].concat();
+    assert_eq!(start(&given), same, "off until it is switched on");
+
+    let said = home.say(&["switch", "lean.f", "on"]);
+    assert!(said.contains("only when you start Claude Code with"), "{said}");
+    let without = |tools: &str| format!("--disallowedTools={tools}|");
+    let both = without("Workflow,ScheduleWakeup");
+    assert_eq!(start(&given), [both.as_bytes(), &same].concat());
+    let asked = [OsStr::new("--allowedTools"), OsStr::new("Workflow")];
+    assert_eq!(start(&asked), format!("{}--allowedTools|Workflow|", without("ScheduleWakeup")).as_bytes());
+    let own = [OsStr::new("--settings"), OsStr::new("mine.json")];
+    assert_eq!(start(&own), b"--settings|mine.json|", "the settings of the person stand alone");
+
+    home.say(&["off"]);
+    assert_eq!(start(&given), same);
+    home.say(&["on"]);
+    home.write("store/plan", "broken");
+    assert_eq!(start(&given), same);
+}
+
+#[test]
+fn a_claude_that_starts_this_program_is_not_started() {
+    let home = starting();
+    home.command("claude", &format!("exec {NAME} claude \"$@\""));
+    let done = home.ask(&["claude", "-p", "x"]);
+    assert_eq!(done.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&done.stderr).contains("An alias does not do that"));
+}
+
+#[test]
+fn a_start_that_does_more_than_leaving_tools_out_is_refused() {
+    let home = Home::new();
+    for more in [
+        "",
+        "keeps = [\"Bash\"]",
+        "without = [\"Bash(git *)\"]",
+        "without = [\"\"]",
+        "without = [\"A\"]\nenv = { B = \"c\" }",
+    ] {
+        let unit = format!(
+            "unit = \"lean\"\nversion = \"1\"\nlicence = \"MIT\"\nhome = \"https://example.invalid\"\n\
+             [[function]]\nname = \"f\"\nwhat = \"invented\"\nway = \"start\"\n{more}\n"
+        );
+        let said = home.refused(&["unit", "add", text(&home.write("units/lean.toml", unit))]);
+        assert!(said.contains("names the built-in tools that it leaves out"), "{more}: {said}");
+    }
+}
+
+#[test]
+fn every_way_has_a_name_that_a_stranger_understands() {
+    let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let today: Value = serde_json::from_slice(&std::fs::read(folder.join("tables/today.json")).unwrap()).unwrap();
+    let entries = today["states"].as_array().unwrap().iter().flat_map(|state| state["entries"].as_array().unwrap());
+    let mut names: Vec<&str> = entries
+        .map(|entry| {
+            assert_ne!(entry["name"], entry["id"], "it needs a line `title` in its unit");
+            entry["name"].as_str().unwrap()
+        })
+        .collect();
+    let count = names.len();
+    names.sort_unstable();
+    names.dedup();
+    assert_eq!(names.len(), count, "two ways have the same name");
+}
+
+#[test]
+fn claude_starts_in_one_way_only() {
+    let home = Home::new();
+    let place = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("units/claude-short.toml");
+    home.command("claude", "printf '%s|' \"$@\"");
+    home.say(&["unit", "add", text(&place)]);
+    let [few, four] = ["claude-short.unused-tools", "claude-short.four-tools"];
+    let few_tools = "--disallowedTools=Workflow,ScheduleWakeup,ReportFindings,ListAgents|-p|";
+    assert_eq!(home.say(&["claude", "-p"]), "-p|");
+    home.say(&["switch", few, "on"]);
+    assert_eq!(home.say(&["claude", "-p"]), few_tools);
+    assert!(home.say(&["switch", four, "on"]).contains(&format!("{few} is off now")));
+    assert_eq!(home.say(&["claude", "-p"]), "--tools=Bash,Edit,Read,Write|-p|");
+    assert!(home.say(&["switch", few, "on"]).contains(&format!("{four} is off now")));
+    assert_eq!(home.say(&["claude", "-p"]), few_tools);
+}
+
+#[test]
+fn a_start_that_gives_something_up_asks_first_even_when_it_won() {
+    let home = Home::new();
+    let place = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("units/claude-short.toml");
+    home.command("claude", "printf '%s|' \"$@\"");
+    let unit = std::fs::read_to_string(place).unwrap();
+    let measured = |side: &str| {
+        format!("measured = {{ test = \"starts\", side = \"{side}\", plain = \"{side}\" }}\nway = \"start\"")
+    };
+    let unit = unit.replacen("way = \"start\"", &measured("few"), 1);
+    let at = unit.rfind("\nway = \"start\"").unwrap() + 1;
+    let unit = unit[..at].to_string() + &unit[at..].replacen("way = \"start\"", &measured("four"), 1);
+    home.write("units/claude-short.toml", &unit);
+    home.say(&["unit", "add", text(&home.path("units/claude-short.toml"))]);
+    let won = |side: &str| {
+        let mut one = winning(side, "-", side, -9.0);
+        for (field, value) in [("test", "starts"), ("metric", "cost in dollars"), ("state", "on"), ("reason", "proven")]
+        {
+            one[field] = value.into();
+        }
+        one
+    };
+    let source = json!({"schema": "ai-tool-bench-best/1", "version": "one", "kind": "invented", "from": "a test",
+        "choices": [], "plain": [won("few"), won("four")]});
+    let source = home.write("best.json", source.to_string());
+    let said = home.say(&["table", "make", text(&source), "--units", text(&home.path("units"))]);
+    home.say(&["table", "use", text(&home.write("one.tsv", said)), "--invented"]);
+    assert!(home.say(&["claude"]).starts_with("--disallowedTools="), "{}", home.say(&["list"]));
+    let waiting = home.say(&["waiting"]);
+    assert!(waiting.contains("helpers, skills, web pages"), "{waiting}");
+    assert!(home.refused(&["switch", "claude-short.four-tools", "on"]).contains("needs your yes in words"));
+    let loss = unit.lines().find_map(|line| line.strip_prefix("loss = \"")).unwrap().trim_end_matches('"');
+    let said = home.say(&["accept", &format!("claude-short.four-tools: {loss}")]);
+    assert!(said.contains("claude-short.unused-tools is off now"), "{said}");
+    assert_eq!(home.say(&["claude"]), "--tools=Bash,Edit,Read,Write|");
 }

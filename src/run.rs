@@ -23,7 +23,7 @@ pub fn command(plan: Option<&Plan>, words: &[&[u8]]) -> ! {
         match function.way {
             Way::Instead => instead(function, words),
             Way::Filter => filter(function, words),
-            Way::Session | Way::Question | Way::Paste => {}
+            Way::Session | Way::Question | Way::Start | Way::Paste => {}
         }
     }
     become_command(words)
@@ -47,8 +47,11 @@ pub fn stamp(path: &[u8]) -> Option<Stamp> {
     })
 }
 
-/// Runs the start function of a session and gives back what it printed, or nothing when it failed.
+/// The words of the start function of a session: its text, or what its tool printed. Nothing when that failed.
 pub fn at_start(function: &Function, input: &[u8]) -> Option<Vec<u8>> {
+    if let Some(place) = &function.text {
+        return std::fs::read(OsStr::from_bytes(place)).ok();
+    }
     let done = capture(function, &plan::fill(function, &[]), Some(input), false)?;
     (done.exit == Exit::Code(0) && done.error.is_empty()).then_some(done.output)
 }
@@ -57,7 +60,7 @@ pub fn at_start(function: &Function, input: &[u8]) -> Option<Vec<u8>> {
 pub fn afterwards(function: &Function, words: &[&[u8]], output: &[u8]) -> Option<Vec<u8>> {
     let call = plan::fill(function, words);
     let done = match function.way {
-        Way::Session | Way::Question | Way::Paste => return None,
+        Way::Session | Way::Question | Way::Start | Way::Paste => return None,
         Way::Instead => capture(function, &call, None, false)?,
         Way::Filter if !plan::fits(function, output) => return None,
         Way::Filter => {
@@ -72,14 +75,23 @@ pub fn afterwards(function: &Function, words: &[&[u8]], output: &[u8]) -> Option
     let Exit::Code(code) = done.exit else { return None };
     let worked = code == 0 || function.way == Way::Instead && function.exits.contains(&code);
     let text = done.output.trim_ascii_end();
-    (worked && done.error.is_empty() && !text.is_empty() && text.len() < output.len()).then(|| text.to_vec())
+    let shorter = worked && done.error.is_empty() && !text.is_empty() && text.len() < output.len();
+    (shorter && comes_back(function, text, output)).then(|| text.to_vec())
+}
+
+/// Whether the way back makes the original from the short text alone. A function without one never promised that.
+fn comes_back(function: &Function, short: &[u8], original: &[u8]) -> bool {
+    let Some((same, call)) = &function.back else { return true };
+    capture(function, call, Some(short), false)
+        .is_some_and(|done| done.exit == Exit::Code(0) && done.error.is_empty() && same.holds(original, &done.output))
 }
 
 /// What the tool made of a text that a person hands over, or nothing when the text has to stay as it is.
 pub fn handed_over(function: &Function, text: &[u8]) -> Option<Vec<u8>> {
     let done = capture(function, &plan::fill(function, &[]), Some(text), false)?;
     let worked = done.exit == Exit::Code(0) && done.error.is_empty();
-    (worked && !done.output.trim_ascii().is_empty() && done.output.len() < text.len()).then_some(done.output)
+    let shorter = worked && !done.output.trim_ascii().is_empty() && done.output.len() < text.len();
+    (shorter && comes_back(function, &done.output, text)).then_some(done.output)
 }
 
 fn instead(function: &Function, words: &[&[u8]]) {
@@ -134,6 +146,7 @@ fn filter(function: &Function, words: &[&[u8]]) {
             && done.error.is_empty()
             && !done.output.is_empty()
             && done.output.len() < held.len()
+            && comes_back(function, &done.output, &held)
         {
             write_all(1, &done.output);
             leave(0)

@@ -17,6 +17,7 @@ starts = "GNU bash"
 
 [[function]]
 name = "tree"
+title = '`git grep` for `grep -rn`'
 what = "matches in a folder, with each file name once; only when git finds exactly the same lines"
 way = "instead"
 command = ["grep", "-rn"]

@@ -9,6 +9,7 @@ starts = "\nThis is perl 5,"
 
 [[function]]
 name = "page"
+title = 'a web page as plain text'
 what = "a web page without its tags, by one line of Perl"
 way = "filter"
 command = ["cat"]
@@ -19,6 +20,7 @@ measured = { test = "html-to-markdown", side = "strip-tags", plain = "HTML witho
 
 [[function]]
 name = "pasted-page"
+title = 'a pasted web page as plain text'
 what = "a web page that you hand over, without its tags"
 way = "paste"
 output = { kind = "html", least = 1000, most = 1000000 }

@@ -11,6 +11,7 @@ hash = "a2030b4b2751ae86be87c8943ae8d136c0ca4756b5ebf47e9fd23f5a5f386826"
 
 [[function]]
 name = "outline"
+title = 'ast-grep on a Python file'
 what = "the outline of a Python file in place of its text"
 way = "instead"
 command = ["cat"]

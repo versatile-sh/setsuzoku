@@ -48,6 +48,10 @@ impl Status {
         self.function.as_ref().is_some_and(|f| f.way == Way::Question)
     }
 
+    pub fn is_for_start(&self) -> bool {
+        self.function.as_ref().is_some_and(|f| f.way == Way::Start)
+    }
+
     pub fn is_for_paste(&self) -> bool {
         self.function.as_ref().is_some_and(|f| f.way == Way::Paste)
     }
@@ -434,7 +438,7 @@ fn overlap(a: &Function, b: &Function) -> bool {
         let unit = |f: &Function| f.id.split(|b| *b == b'.').next().map(<[u8]>::to_vec);
         return a.way == b.way && unit(a) != unit(b);
     }
-    if a.way == Way::Session || b.way == Way::Session {
+    if [a.way, b.way].iter().any(|way| matches!(way, Way::Session | Way::Start)) {
         return a.way == b.way;
     }
     if a.way == Way::Paste || b.way == Way::Paste {
@@ -466,6 +470,7 @@ pub fn print(table: &str, functions: &[Function]) -> Vec<u8> {
             Way::Filter => b"filter",
             Way::Session => b"session",
             Way::Question => b"question",
+            Way::Start => b"start",
             Way::Paste => continue,
         };
         line("function", &[&f.id, way, f.wait_ms.to_string().as_bytes()]);
@@ -475,10 +480,22 @@ pub fn print(table: &str, functions: &[Function]) -> Vec<u8> {
             ("endings", &f.endings),
             ("phrases", &f.phrases),
             ("call", &f.call),
+            ("without", &f.without),
+            ("keeps", &f.keeps),
         ] {
             if !words.is_empty() {
                 line(name, &words.iter().map(Vec::as_slice).collect::<Vec<_>>());
             }
+        }
+        if let Some((same, words)) = &f.back {
+            let same: &[u8] = match same {
+                plan::Same::Bytes => b"bytes",
+                plan::Same::Json => b"json",
+            };
+            line("back", &[&[same], words.iter().map(Vec::as_slice).collect::<Vec<_>>().as_slice()].concat());
+        }
+        if let Some(path) = &f.text {
+            line("text", &[path]);
         }
         if let Some((kind, least, most)) = f.output {
             let kind: &[u8] = match kind {

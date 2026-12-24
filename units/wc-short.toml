@@ -13,6 +13,7 @@ starts = "GNU bash"
 
 [[function]]
 name = "lines"
+title = 'a short `wc -l`'
 what = "the number of lines of one file, without its name"
 way = "instead"
 command = ["wc", "-l"]

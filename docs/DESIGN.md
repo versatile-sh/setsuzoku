@@ -17,7 +17,7 @@ State: 24 December 2026.
 - The program is a wrapper. It looks at one command, asks a local table whether a tool is proven for it, and then calls that tool unchanged. In every other case nothing changes.
 - The table is made by a program from one file of the benchmark, `best.json`. The rule for on and off is in the benchmark and nowhere else.
 - A tool is a text file plus the unchanged original program. The table is a text file that only says on or off. Neither needs a new build.
-- <!-- made: today -->Today the table switches on 2 (`jq.pasted-json`, `rtk.wc`) of 40 functions. 8 more are proven shorter on their command and wait for whole jobs or for `policy commands`. 5 made whole jobs cheaper, leave something out and wait for a yes.<!-- /made --> `table today` writes these numbers, and a test compares them with this page.
+- <!-- made: today -->Today the table switches on 2 (`jq.pasted-json`, `rtk.wc`) of 42 functions. 8 more are proven shorter on their command and wait for whole jobs or for `policy commands`. 5 made whole jobs cheaper, leave something out and wait for a yes.<!-- /made --> `table today` writes these numbers, and a test compares them with this page.
 - "Best in every case" is a claim that nobody can promise in advance. Our own checks show ways in which it fails. This page says what has to be measured before we may say it.
 
 <a id="parts"></a>
@@ -36,6 +36,7 @@ State: 24 December 2026.
 | `src/run.rs` | how to start programs and hand on bytes, exit codes and signals | tables and tools |
 | `src/evidence.rs` | how to turn `best.json` into a table | the rule for on and off |
 | `src/claude.rs` | the hooks and the settings of Claude Code | everything about tools |
+| `src/start.rs` | which built-in tools a start leaves out, and which ones the person named | everything else about Claude Code |
 | `src/question.rs` | how to recognise a kind of question by its words | files, processes and tools |
 | `src/map.rs` | how to make and keep [the map of a project](GRAPHIFY.md) and how to hand it to Claude | which tool makes the map |
 
@@ -117,6 +118,12 @@ The first form of this program changed the command before it ran. It lost for a 
 
 `bench/claude.sh` checks all of this with the real program (2.1.355, in a container without network, with a scripted model, so no model was asked). It also shows:
 
+- **Built-in tools can only be left out at the start.** A hook cannot do it (tried with Claude Code 2.1.355). So there is a command of its own, `setsuzoku claude`, and nobody has to use it. It puts one word before the words of the person, `--disallowedTools=...` or `--tools=...`. We tried this with Claude Code 2.1.355 and a model that is only played:
+  - As one word with `=` it never swallows the request that comes next. It adds up with `--disallowedTools` and with the settings of the person.
+  - A second `--tools` adds up too, so the person would get more tools than asked for. So nothing is added when the person gives `--tools`. The same with `--settings`, `--agent` and `--agents`, because the file behind them may ask for a tool.
+  - `claude mcp list`, `claude --version` and five other commands answer the same with it.
+  - A name that Claude Code does not know changes nothing, so a new version cannot break the start.
+  - **Fewer tools can make the start longer.** Without `Skill` alone, `Workflow` brings its whole guide. When `ToolSearch` goes, every tool that waited for it is described at once, so naming seven tools to leave out saved almost nothing. Naming the four that stay does it. So `bench/claude.sh` counts the first request for both ways and fails when it is not shorter.
 - The beginning of the talk (system text and tools) is the same with and without the setup, so the setup does not disturb the stored beginning that makes later requests cheaper.
 - A new table in the middle of a session changes nothing in that session.
 - After `cd`, the tool works in the new folder.
@@ -265,7 +272,7 @@ Three of them need care, because the plain change can lose something. Their call
 | Way | Why, or why not |
 | --- | --- |
 | **Print it, and the person puts it into the instructions** | chosen: it is the place that was measured, and a table cannot speak to an agent |
-| Let the hook say it at the start of a session | another place than the measured one. And whoever changes a table could then give orders to the agent |
+| Let the hook say it at the start of a session | another place than the measured one. And whoever changes a table could then give orders to the agent. A unit may do it with `text`, because its file has a fixed hash and the person installs it |
 | Write it into `CLAUDE.md` during `setup` | the measured place, but the file belongs to the person, and taking a line out again can go wrong |
 
 The second way becomes possible when a test has a side that does exactly this, and when tables are signed.

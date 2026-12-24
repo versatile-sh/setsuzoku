@@ -11,6 +11,7 @@ hash = "27b9c1fe038a95682eed241265a3cacb781227730f106104b617e10067d38ff4"
 
 [[function]]
 name = "git-diff-inline"
+title = 'difftastic for `git diff` in one column'
 what = "git diff that follows the grammar of the code, one column"
 way = "instead"
 command = ["git", "diff"]
@@ -23,6 +24,7 @@ measured = { test = "difftastic-diff", side = "difft-inline" }
 
 [[function]]
 name = "git-diff"
+title = 'difftastic for `git diff` in two columns'
 what = "git diff that follows the grammar of the code, two columns"
 way = "instead"
 command = ["git", "diff"]

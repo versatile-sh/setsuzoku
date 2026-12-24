@@ -3,7 +3,7 @@
 
 use crate::table::{Change, Offer, Sentence, Switch, Table, Tested, Win};
 use crate::text::{Doing, Result};
-use crate::unit::Unit;
+use crate::unit::{Entry, Unit};
 use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -120,6 +120,20 @@ impl Choice {
             jobs: saving.jobs.clone(),
             recording: saving.title.clone(),
             proof: saving.test.clone(),
+        })
+    }
+
+    /// A way that won, and whose description names what a person gives up. It asks first all the same.
+    fn offer_of(&self, entry: &Entry) -> Option<Offer> {
+        let change = self.change_pct.filter(|_| self.state == "on" && !entry.loss.is_empty())?;
+        Some(Offer {
+            function: entry.title.clone(),
+            loss: entry.loss.clone(),
+            change: changed(change, self.total_change_pct?),
+            examples: self.examples.to_string(),
+            jobs: format!("the jobs of the test {}", self.test),
+            recording: self.test.clone(),
+            proof: self.test.clone(),
         })
     }
 
@@ -249,6 +263,10 @@ fn follow(bytes: &[u8], whole: Option<String>, units: &[Unit]) -> Result<Table> 
                         (true, true) => (true, choice.why.clone()),
                     }
                 }
+                (_, Some(choice)) if choice.offer_of(entry).is_some() => {
+                    (reason, offer) = ("named-loss", choice.offer_of(entry));
+                    (false, format!("Won with a named loss: {}. {}", entry.loss, choice.why))
+                }
                 (_, Some(choice)) => {
                     reason = &choice.reason;
                     offer = choice.offer();
@@ -260,6 +278,7 @@ fn follow(bytes: &[u8], whole: Option<String>, units: &[Unit]) -> Result<Table> 
             };
             switches.push(Switch {
                 id: unit.id(entry),
+                title: Some(entry.title.clone()).filter(|title| !title.is_empty()),
                 unit_version: unit.version.clone(),
                 source: unit.source.hash.clone(),
                 on,

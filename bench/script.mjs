@@ -16,6 +16,11 @@ if (what === "script") {
     const { system, tools } = seen[0].body;
     const text = JSON.stringify({ system, tools });
     console.log(text.replace(/cch=[0-9a-f]+/g, "").replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, "SESSION"));
+  } else if (what === "tools") {
+    console.log(seen[0].body.tools.map((tool) => tool.name).join("\n"));
+  } else if (what === "size") {
+    const { system, tools, messages } = seen[0].body;
+    console.log(JSON.stringify({ system, tools, messages }).length);
   } else if (what === "heard") {
     console.log(JSON.stringify(seen.at(-1).body.messages).split(rest[1]).length - 1);
   } else {

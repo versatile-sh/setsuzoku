@@ -13,6 +13,7 @@ starts = "GNU bash"
 
 [[function]]
 name = "names"
+title = '`find` with short paths'
 what = "found files without the folder that the command names already; only with one starting folder"
 way = "instead"
 command = ["find"]

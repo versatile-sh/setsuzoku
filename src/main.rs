@@ -13,6 +13,7 @@ mod question;
 mod run;
 mod shell;
 mod short;
+mod start;
 mod store;
 mod table;
 mod text;
@@ -36,6 +37,10 @@ See
   sentences                   the proven sentences for your own instructions, and nothing else; you put them there
   tested                      what the benchmark says about tools that are not installed here; nothing calls them
   log                         the changes so far
+
+Start Claude Code
+  claude [WORDS]              starts claude with your words as they are. If a function for it is on, some built-in tools are
+                              left out. A tool that you name stays, and with --settings, --tools or --agents nothing is left out
 
 Text that you hand over
   paste [FILE]                prints a web page, JSON or JavaScript shorter, if whole jobs with such a pasted text were proven
@@ -113,6 +118,11 @@ pub unsafe extern "C" fn main(count: i32, words: *const *const libc::c_char) -> 
             run::write_all(1, &[chosen.unwrap_or(b"pass through"), b"\n"].concat());
         }
         [b"copy"] => copy(),
+        [b"claude", words @ ..] => {
+            let Err(why) = start::claude(words);
+            run::write_all(2, format!("{NAME}: {why}\n").as_bytes());
+            return 1;
+        }
         [b"paste", options @ ..] => {
             let options: Option<Vec<&str>> = options.iter().map(|w| std::str::from_utf8(w).ok()).collect();
             return i32::from(paste::person(&options.unwrap_or(vec!["--"])));
@@ -189,6 +199,8 @@ fn person(words: &[&str]) -> Result<String> {
 /// Handed over text has no session, so a choice about it counts at once.
 const AT_ONCE: &str = "It counts from the next `paste` on.\n";
 const TWO_MORE: &str = "Questions need two more hooks in Claude Code. The command `setup` shows them.\n";
+const BY_START: &str =
+    concat!("It works only when you start Claude Code with `", env!("CARGO_PKG_NAME"), " claude`.\n");
 const NEXT: &str = "It counts from the next session on. A session that runs now keeps its choices.\n";
 
 fn heading(store: &Store, state: &State) -> Result<String> {
@@ -383,7 +395,8 @@ fn install(store: &Store, table: &Table, invented: bool) -> Result<String> {
 
 fn switch(store: &Store, id: &str, wish: &str) -> Result<String> {
     let mut state = store.state()?;
-    let found = store.status(&state)?.into_iter().find(|s| s.id == id).ok_or_else(|| unknown(id))?;
+    let all = store.status(&state)?;
+    let found = all.iter().find(|s| s.id == id).ok_or_else(|| unknown(id))?;
     if let (true, "on", Some(offer)) = (found.asks(), wish, &found.offer) {
         return Err(format!("{id} leaves something out, so it needs your yes in words:\n  {}", offer.yes(id)));
     }
@@ -391,8 +404,9 @@ fn switch(store: &Store, id: &str, wish: &str) -> Result<String> {
         "auto" => state.by_hand.remove(id),
         other => state.by_hand.insert(id.into(), other == "on"),
     };
+    let others = if wish == "on" { one_start(&all, &mut state, id) } else { String::new() };
     store.enter(&state, &format!("switch {id} {wish}"))?;
-    stands(store, &state, id)
+    Ok(stands(store, &state, id)? + &others)
 }
 
 /// Says how much proof a way needs before it is on. Losses that a person accepted and switches by hand stay.
@@ -427,7 +441,11 @@ fn stands(store: &Store, state: &State, id: &str) -> Result<String> {
             Some(offer) if s.on && state.accepted.contains_key(id) => format!("you accepted that {}.", offer.loss),
             _ => s.why.clone(),
         };
-        let hooks = if s.on && s.is_for_questions() { TWO_MORE } else { "" };
+        let hooks = match s.on {
+            true if s.is_for_questions() => TWO_MORE,
+            true if s.is_for_start() => BY_START,
+            _ => "",
+        };
         format!("{} is {word}: {why}\n{}{hooks}", s.id, if s.is_for_paste() { AT_ONCE } else { NEXT })
     }))
 }
@@ -490,8 +508,24 @@ fn accept(store: &Store, line: &str) -> Result<String> {
     }
     state.by_hand.remove(id);
     state.accepted.insert(id.into(), said.into());
+    let others = one_start(&all, &mut state, id);
     store.enter(&state, &format!("accept {id}"))?;
-    stands(store, &state, id)
+    Ok(stands(store, &state, id)? + &others)
+}
+
+/// Claude Code starts in one way only, so a start that a person turns on takes the place of the other one.
+fn one_start(all: &[Status], state: &mut State, id: &str) -> String {
+    let starts = |s: &&Status| s.is_for_start();
+    if !all.iter().filter(starts).any(|s| s.id == id) {
+        return String::new();
+    }
+    let mut text = String::new();
+    for other in all.iter().filter(starts).filter(|s| s.on && s.id != id) {
+        state.by_hand.insert(other.id.clone(), false);
+        state.accepted.remove(&other.id);
+        text += &format!("{} is off now, because Claude Code starts in one way only.\n", other.id);
+    }
+    text
 }
 
 fn refuse(store: &Store, id: &str) -> Result<String> {

@@ -83,6 +83,20 @@ fn chooses_nothing_from_a_broken_plan() {
         change("call\t/a/tool\t{command}\n", ""),
         change("flags\t", "colour\t"),
         change("session\t1000", "session\t1000\ncommand\tx"),
+        change("session\t1000", "session\t1000\ntext\t/bin/sh"),
+        change("session\t1000", "session\t1000\nwithout\tWorkflow"),
+        change("session\t1000", "start\t1000"),
+        change("session\t1000", "start\t1000\nwithout\tWorkflow"),
+        change("session\t1000", "session\t1000\nback\tbytes\t/b/tool"),
+        change("call\t/a/tool\t{command}", "text\t/bin/sh"),
+        change("call\t/a/tool\t{command}", "call\t/a/tool\t{command}\nback\tbytes\t/a/tool"),
+        change("output\tjson\t10\t100", "output\tjson\t10\t100\nback\tjson"),
+        change("output\tjson\t10\t100", "output\tjson\t10\t100\nback\t/a/tool"),
+        change("output\tjson\t10\t100", "output\ttext\t10\t100\nback\tjson\t/a/tool"),
+        change("output\tjson\t10\t100", "output\tjson\t10\t100\nback\tjson\t/a/tool\nback\tjson\t/a/tool"),
+        good.replace("call\t/b/tool\nfunction", "text\t/bin/other\nfunction"),
+        good.replace("call\t/b/tool\nfunction", "text\t/bin/sh\nenv\tA\tb\nfunction"),
+        good.replace("call\t/b/tool\nfunction", "text\t/bin/sh\ntext\t/bin/sh\nfunction"),
     ];
     let lines: Vec<&str> = good.lines().collect();
     broken.extend((0..lines.len()).map(|n| lines[..n].join("\n") + "\n"));

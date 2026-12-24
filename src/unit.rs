@@ -1,6 +1,7 @@
 //! A tool as data: where it comes from, its licence, and one entry for each function that can be switched.
 
-use crate::plan::{Function, Kind, Way};
+use crate::plan::{Function, Kind, Same, Way};
+use crate::table::START;
 use crate::text::{Doing, Result, hash, is_field, is_hash};
 use crate::{run, text};
 use serde::Deserialize;
@@ -99,6 +100,9 @@ pub struct Need {
 #[serde(deny_unknown_fields)]
 pub struct Entry {
     pub name: String,
+    /// What people read in place of the id, such as: rtk for `find`.
+    #[serde(default)]
+    pub title: String,
     pub what: String,
     pub way: String,
     #[serde(default)]
@@ -119,6 +123,24 @@ pub struct Entry {
     pub env: std::collections::BTreeMap<String, String>,
     #[serde(default)]
     pub call: Vec<String>,
+    /// Makes the original again. It gets the short text on its standard input, and nothing else.
+    #[serde(default)]
+    pub back: Vec<String>,
+    /// How the original and the text that came back are compared: `bytes`, which is the normal state, or `json`.
+    #[serde(default)]
+    pub same: Option<String>,
+    /// A file of the unit with the words for the start of a session, in place of a call.
+    #[serde(default)]
+    pub text: String,
+    /// The built-in tools of Claude Code that a start leaves out.
+    #[serde(default)]
+    pub without: Vec<String>,
+    /// When it is not empty, a start has only these built-in tools.
+    #[serde(default)]
+    pub keeps: Vec<String>,
+    /// What a person gives up. With it a way asks first, also after a win.
+    #[serde(default)]
+    pub loss: String,
     #[serde(default = "ten_seconds")]
     pub wait_ms: u64,
     #[serde(default)]
@@ -127,6 +149,9 @@ pub struct Entry {
     #[serde(default)]
     pub waits: String,
 }
+
+/// Claude Code hands on at most so many letters of what a hook says.
+const LONGEST_TEXT: usize = 10_000;
 
 fn nowhere() -> Source {
     Source { kind: "none".into(), url: String::new(), hash: "-".into() }
@@ -180,7 +205,7 @@ impl Unit {
             let words = |entry: &Entry| entry.call.iter().chain(entry.env.values()).any(|w| w.contains("{unit}"));
             if self.source.hash != "-"
                 || !self.files.is_empty()
-                || self.needs.is_empty()
+                || self.needs.is_empty() && self.functions.iter().any(|entry| entry.way != "start")
                 || self.functions.iter().any(words)
             {
                 return Err("a unit without a download names the programs that it needs, and no file of its own".into());
@@ -221,6 +246,9 @@ impl Unit {
         }
         for entry in &self.functions {
             entry.check().doing(&entry.name)?;
+            if !entry.text.is_empty() && !self.files.contains(&entry.text) {
+                return Err(format!("{}: the text is one of the files of the unit", entry.name));
+            }
             if entry.way()? == Way::Question && self.map.is_none() {
                 return Err(format!("{}: a function for questions needs a map", entry.name));
             }
@@ -383,12 +411,12 @@ impl Unit {
         if is_field(&word) { Ok(word) } else { Err(format!("{word}: a word cannot hold a tab or a new line")) }
     }
 
-    /// Turns an entry into what a plan holds. A function for questions names its manifest first, which holds the rest.
+    /// Turns an entry into what a plan holds. A function without a file of its own names its manifest first.
     pub fn function(&self, entry: &Entry, folder: &Path, needed: &[PathBuf]) -> Result<Function> {
         let fill = |word: &String| self.filled(word, folder, needed).map(String::into_bytes);
         let plain = |words: &[String]| words.iter().map(|w| w.clone().into_bytes()).collect::<Vec<_>>();
         let mut stamps = Vec::new();
-        let manifest = (entry.way()? == Way::Question).then(|| folder.with_file_name("unit.toml"));
+        let manifest = matches!(entry.way()?, Way::Question | Way::Start).then(|| folder.with_file_name("unit.toml"));
         let files = self.files.iter().filter(|f| !f.ends_with('/')).map(|f| folder.join(f));
         for file in manifest.into_iter().chain(files).chain(needed.iter().cloned()) {
             stamps.push(run::stamp(file.as_os_str().as_bytes()).ok_or(format!("{} is missing", file.display()))?);
@@ -401,11 +429,18 @@ impl Unit {
             flags: plain(&entry.flags),
             endings: plain(&entry.endings),
             phrases: plain(&entry.phrases),
+            without: plain(&entry.without),
+            keeps: plain(&entry.keeps),
             output: entry.kind()?,
             exits: entry.exits.clone(),
             stamps,
             env: entry.env.iter().map(|(k, v)| Ok((k.clone().into_bytes(), fill(v)?))).collect::<Result<_>>()?,
             call: entry.call.iter().map(fill).collect::<Result<_>>()?,
+            back: match entry.back.iter().map(fill).collect::<Result<Vec<_>>>()? {
+                call if call.is_empty() => None,
+                call => Some((entry.same()?, call)),
+            },
+            text: (!entry.text.is_empty()).then(|| spoken(&folder.join(&entry.text))).transpose()?,
         })
     }
 }
@@ -415,6 +450,9 @@ impl Entry {
     pub fn taken(&self) -> String {
         if self.is_for_paste() {
             return self.output.as_ref().map_or(String::new(), |o| format!("pasted {}", o.kind));
+        }
+        if self.way == "start" {
+            return START.into();
         }
         let ending = self.endings.first().map(|e| format!(" FILE{e}"));
         self.command.join(" ") + &ending.unwrap_or_default()
@@ -431,8 +469,17 @@ impl Entry {
             "filter" => Ok(Way::Filter),
             "session" => Ok(Way::Session),
             "question" => Ok(Way::Question),
+            "start" => Ok(Way::Start),
             "paste" => Ok(Way::Paste),
-            other => Err(format!("{other}: a function works instead, filter, session, question or paste")),
+            other => Err(format!("{other}: a function works instead, filter, session, question, start or paste")),
+        }
+    }
+
+    fn same(&self) -> Result<Same> {
+        match self.same.as_deref() {
+            None | Some("bytes") => Ok(Same::Bytes),
+            Some("json") => Ok(Same::Json),
+            Some(other) => Err(format!("{other}: a text that comes back is compared as bytes or as json")),
         }
     }
 
@@ -451,14 +498,48 @@ impl Entry {
     fn check(&self) -> Result<()> {
         let way = self.way()?;
         let kind = self.kind()?;
-        let words =
-            self.command.iter().chain(&self.flags).chain(&self.endings).chain(&self.call).chain(self.env.values());
+        let words = self
+            .command
+            .iter()
+            .chain(&self.flags)
+            .chain(&self.endings)
+            .chain(&self.call)
+            .chain(&self.back)
+            .chain(self.env.values());
         let asks = way == Way::Question;
-        if words.chain(&self.phrases).any(|w| w.is_empty() || !is_field(w)) || self.call.is_empty() != asks {
+        let starts = way == Way::Start;
+        let speaks = way == Way::Session && !self.text.is_empty();
+        if words.chain(&self.phrases).any(|w| w.is_empty() || !is_field(w))
+            || self.call.is_empty() != (asks || speaks || starts)
+        {
             return Err("a word cannot be empty or hold a tab or a new line".into());
+        }
+        if [&self.title, &self.loss].iter().any(|text| !is_field(text) || text.contains('|')) {
+            return Err("a title and a loss are one line without a tab or a bar".into());
         }
         if self.env.keys().any(|k| k.is_empty() || k.contains(['=', '\t', '\n'])) {
             return Err("a variable needs a plain name".into());
+        }
+        if !self.text.is_empty() && (!speaks || !self.env.is_empty()) {
+            return Err("only a session function speaks a text, and then it calls nothing".into());
+        }
+        let taken = ["{command}", "{rest}", "{file}"];
+        if !self.back.is_empty() && !matches!(way, Way::Filter | Way::Paste) {
+            return Err("only a function that reads a text can give it back".into());
+        }
+        if self.back.is_empty() && self.same.is_some() || !self.same()?.suits(kind) {
+            return Err("only JSON that comes back can be compared as json".into());
+        }
+        if self.back.iter().any(|word| taken.iter().any(|t| word.contains(t))) {
+            return Err("the way back gets the short text alone, and not the command or the file".into());
+        }
+        let is_start = self.command.is_empty() && kind.is_none() && self.env.is_empty() && self.exits.is_empty();
+        if self.without.is_empty() == starts
+            || !self.without.iter().chain(&self.keeps).all(|t| is_name(t))
+            || !starts && !self.keeps.is_empty()
+            || starts && !is_start
+        {
+            return Err("a function for the start names the built-in tools that it leaves out, and nothing else".into());
         }
         match way {
             Way::Instead if !self.only_reads => {
@@ -475,7 +556,7 @@ impl Entry {
             }
             _ if !asks && !self.phrases.is_empty() => Err("only a function for questions has phrases".into()),
             Way::Session if !self.command.is_empty() || kind.is_some() => Err("a session function has no command".into()),
-            Way::Paste if !self.command.is_empty() || self.call.iter().any(|w| ["{command}", "{rest}", "{file}"].contains(&w.as_str())) => {
+            Way::Paste if !self.command.is_empty() || self.call.iter().any(|w| taken.contains(&w.as_str())) => {
                 Err("a function for text that is handed over has no command, and its tool reads the standard input".into())
             }
             Way::Paste if matches!(kind, None | Some((Kind::Text, ..))) => {
@@ -503,6 +584,15 @@ impl Map {
             Err("the rules of a map are one of the files of the unit".into())
         }
     }
+}
+
+/// The place of a text for the start of a session, when it is one that Claude Code hands on whole.
+fn spoken(place: &Path) -> Result<Vec<u8>> {
+    let text = std::fs::read_to_string(place).doing(format!("cannot read {}", place.display()))?;
+    if text.trim().is_empty() || text.chars().count() > LONGEST_TEXT {
+        return Err(format!("{}: a text for a session has 1 to {LONGEST_TEXT} letters", place.display()));
+    }
+    Ok(place.as_os_str().as_encoded_bytes().to_vec())
 }
 
 /// The last word of an address, which names the file.

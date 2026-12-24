@@ -8,7 +8,9 @@ const ON: &str = "On";
 const ASKS: &str = "Asks you first";
 const WAITS: &str = "Waits for a last proof";
 const ALONE: &str = "Left alone";
-const STATES: [&str; 4] = [ON, ASKS, WAITS, ALONE];
+/// Each state, and its words after a number that is not 1.
+const STATES: [(&str, &str); 4] =
+    [(ON, "on"), (ASKS, "ask you first"), (WAITS, "wait for a last proof"), (ALONE, "left alone")];
 
 pub const TAKEN: &str = "another way is on for the same command";
 
@@ -47,6 +49,8 @@ struct State {
 #[derive(Serialize)]
 struct Entry {
     id: String,
+    /// What people read in place of the id.
+    name: String,
     /// The command, the kind of text or the kind of work.
     #[serde(rename = "for", skip_serializing_if = "Option::is_none")]
     about: Option<String>,
@@ -78,18 +82,45 @@ pub fn of(table: &Table) -> Short {
             })
         });
         let about = s.win.as_ref().map(|win| win.command.clone()).or(s.offer.as_ref().map(|o| o.function.clone()));
-        entries.push((state, Entry { id: s.id.clone(), about, why, measured: gain.or_else(|| measured(&s.why)) }));
+        entries.push((
+            state,
+            Entry {
+                id: s.id.clone(),
+                name: s.title.clone().unwrap_or(s.id.clone()),
+                about,
+                why,
+                measured: gain.or_else(|| measured(&s.why)),
+            },
+        ));
     }
     for s in &table.sentences {
         let (state, why) = words(if s.on { "proven" } else { "no-quality" });
-        entries.push((state, Entry { id: s.id.clone(), about: None, why, measured: measured(&s.why) }));
+        entries.push((
+            state,
+            Entry {
+                id: s.id.clone(),
+                name: format!("the sentence \"{}\"", s.text.trim_end_matches('.')),
+                about: None,
+                why,
+                measured: measured(&s.why),
+            },
+        ));
     }
     for t in &table.tested {
         let (_, why) = words(&t.reason);
         let about = Some(t.function.clone());
-        entries.push((ALONE, Entry { id: t.tool.clone(), about, why, measured: measured(&t.why) }));
+        entries.push((
+            ALONE,
+            Entry {
+                id: t.tool.clone(),
+                name: format!("{} to {}", t.tool, t.function),
+                about,
+                why,
+                measured: measured(&t.why),
+            },
+        ));
     }
-    let mut states: Vec<State> = STATES.iter().map(|state| State { state, entries: Vec::new() }).collect();
+    let mut states: Vec<State> = STATES.iter().map(|(state, _)| State { state, entries: Vec::new() }).collect();
     for (state, entry) in entries {
         states.iter_mut().find(|one| one.state == state).expect("one of the four").entries.push(entry);
     }
@@ -107,8 +138,14 @@ fn measured(why: &str) -> Option<String> {
 }
 
 impl Short {
+    /// One line with the number of each state, an empty line, and then the whole list.
     pub fn markdown(&self) -> String {
-        let mut text = String::from("| Today | Why | Which |\n| --- | --- | --- |\n");
+        let count = |(s, (one, many)): (&State, (&str, &str))| match s.entries.len() {
+            1 => format!("**1** {}", one.to_lowercase()),
+            number => format!("**{number}** {many}"),
+        };
+        let counts: Vec<String> = self.states.iter().zip(STATES).map(count).collect();
+        let mut text = counts.join(" · ") + "\n\n| Today | Why | Which |\n| --- | --- | --- |\n";
         for state in &self.states {
             let mut reasons: Vec<&str> = REASONS.iter().map(|(.., why)| *why).chain([TAKEN]).collect();
             reasons.extend(state.entries.iter().map(|e| e.why).filter(|why| !REASONS.iter().any(|r| r.2 == *why)));
@@ -118,7 +155,7 @@ impl Short {
                 let which: Vec<String> =
                     state.entries.iter().filter(|e| e.why == why).map(|e| e.markdown(state.state == ALONE)).collect();
                 if !which.is_empty() {
-                    let _ = writeln!(text, "| {} | {why} | {} |", std::mem::take(&mut name), which.join(", "));
+                    let _ = writeln!(text, "| {} | {why} | {} |", std::mem::take(&mut name), which.join("; "));
                 }
             }
         }
@@ -132,10 +169,9 @@ impl Short {
 
 impl Entry {
     fn markdown(&self, with_number: bool) -> String {
-        let id = if self.id.contains(' ') { self.id.clone() } else { format!("`{}`", self.id) };
         match &self.measured {
-            Some(measured) if with_number && self.why != TAKEN => format!("{id} ({measured})"),
-            _ => id,
+            Some(measured) if with_number && self.why != TAKEN => format!("{} ({measured})", self.name),
+            _ => self.name.clone(),
         }
     }
 }

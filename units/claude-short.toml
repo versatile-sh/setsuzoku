@@ -1,0 +1,23 @@
+unit = "claude-short"
+version = "1"
+licence = "none: it only starts your own claude"
+home = "https://code.claude.com/docs/en/cli-reference"
+
+[[function]]
+name = "unused-tools"
+title = 'Claude Code without four tools that our tests never needed'
+what = "Claude Code without Workflow, ScheduleWakeup, ReportFindings and ListAgents"
+way = "start"
+without = ["Workflow", "ScheduleWakeup", "ReportFindings", "ListAgents"]
+
+[[function]]
+name = "four-tools"
+title = 'Claude Code with only Bash, Edit, Read and Write'
+what = "Claude Code with only four built-in tools: no helpers, no skills, no web and no search for tools"
+way = "start"
+keeps = ["Bash", "Edit", "Read", "Write"]
+without = [
+    "Agent", "Skill", "ToolSearch", "Workflow", "ScheduleWakeup", "ReportFindings", "ListAgents", "WebFetch", "WebSearch",
+    "NotebookEdit", "Monitor", "SendMessage", "TaskStop", "CronCreate", "CronDelete", "CronList", "EnterWorktree", "ExitWorktree",
+]
+loss = "helpers, skills, web pages and the search for more tools are gone, and the tools of MCP servers are all described at the start"

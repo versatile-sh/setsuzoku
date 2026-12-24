@@ -11,6 +11,7 @@ hash = "9573bb2233aab0f9ea7647d5cca9726113cc1768de61d66b17267f4db84488f6"
 
 [[function]]
 name = "js-whitespace"
+title = 'esbuild on a JavaScript file (only spacing and comments)'
 what = "a JavaScript file without spacing and comments"
 way = "filter"
 command = ["cat"]
@@ -21,6 +22,7 @@ measured = { test = "esbuild-minify", side = "minify-whitespace" }
 
 [[function]]
 name = "js-minify"
+title = 'esbuild on a JavaScript file'
 what = "a JavaScript file made as small as possible"
 way = "filter"
 command = ["cat"]
@@ -31,6 +33,7 @@ measured = { test = "esbuild-minify", side = "minify" }
 
 [[function]]
 name = "pasted-js"
+title = 'esbuild on pasted JavaScript'
 what = "JavaScript that you hand over, made as small as possible: without comments, and with other names inside functions"
 way = "paste"
 output = { kind = "javascript", least = 1000, most = 400000 }
