@@ -17,7 +17,7 @@ command = ["cat"]
 endings = [".js"]
 output = { kind = "text", least = 1, most = 200000 }
 call = ["{unit}/package/bin/esbuild", "--minify-whitespace", "--log-level=warning"]
-measured = { test = "esbuild-minify", side = "minify-whitespace", input = "esbuild" }
+measured = { test = "esbuild-minify", side = "minify-whitespace" }
 
 [[function]]
 name = "js-minify"
@@ -27,4 +27,4 @@ command = ["cat"]
 endings = [".js"]
 output = { kind = "text", least = 1, most = 200000 }
 call = ["{unit}/package/bin/esbuild", "--minify", "--log-level=warning"]
-measured = { test = "esbuild-minify", side = "minify", input = "esbuild" }
+measured = { test = "esbuild-minify", side = "minify" }

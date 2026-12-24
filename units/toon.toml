@@ -18,4 +18,4 @@ command = ["cat"]
 endings = [".json"]
 output = { kind = "json", least = 1500, most = 30000 }
 call = ["{node}", "{unit}/package/bin/toon.mjs", "{file}"]
-measured = { test = "toon-json", side = "toon", input = "toon" }
+measured = { test = "toon-json", side = "toon" }

@@ -88,14 +88,6 @@ pub struct Output {
 pub struct Measured {
     pub test: String,
     pub side: String,
-    /// The name of the tool among the inputs of the test.
-    pub input: String,
-    /// Only these families of the test belong to the function. Empty means all of them.
-    #[serde(default)]
-    pub families: Vec<String>,
-    /// A second test, with jobs that nobody used to choose this function.
-    #[serde(default)]
-    pub confirmed_in: Option<String>,
 }
 
 impl Unit {

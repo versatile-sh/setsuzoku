@@ -18,4 +18,4 @@ endings = [".py"]
 only_reads = true
 exits = [0]
 call = ["{unit}/package/ast-grep", "outline", "{file}"]
-measured = { test = "ast-grep-outline", side = "outline", input = "astgrep" }
+measured = { test = "ast-grep-outline", side = "outline" }

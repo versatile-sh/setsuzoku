@@ -19,7 +19,7 @@ only_reads = true
 exits = [0]
 env = { DO_NOT_TRACK = "1" }
 call = ["{unit}/rtk", "{command}"]
-measured = { test = "rtk-commands", side = "rtk", input = "rtk", families = ["git-log"] }
+measured = { test = "rtk-git-log", side = "rtk" }
 
 [[function]]
 name = "git-diff"
@@ -31,7 +31,7 @@ only_reads = true
 exits = [0]
 env = { DO_NOT_TRACK = "1" }
 call = ["{unit}/rtk", "{command}"]
-measured = { test = "rtk-commands", side = "rtk", input = "rtk", families = ["git-diff"] }
+measured = { test = "rtk-git-diff", side = "rtk" }
 
 [[function]]
 name = "git-show"
@@ -43,7 +43,7 @@ only_reads = true
 exits = [0]
 env = { DO_NOT_TRACK = "1" }
 call = ["{unit}/rtk", "{command}"]
-measured = { test = "rtk-commands", side = "rtk", input = "rtk", families = ["git-show"] }
+measured = { test = "rtk-git-show", side = "rtk" }
 
 [[function]]
 name = "git-status"
@@ -54,7 +54,7 @@ only_reads = true
 exits = [0]
 env = { DO_NOT_TRACK = "1" }
 call = ["{unit}/rtk", "{command}"]
-measured = { test = "rtk-commands", side = "rtk", input = "rtk", families = ["git-status"] }
+measured = { test = "rtk-git-status", side = "rtk" }
 
 [[function]]
 name = "git-branch"
@@ -65,7 +65,7 @@ only_reads = true
 exits = [0]
 env = { DO_NOT_TRACK = "1" }
 call = ["{unit}/rtk", "{command}"]
-measured = { test = "rtk-commands", side = "rtk", input = "rtk", families = ["git-branch"] }
+measured = { test = "rtk-git-branch", side = "rtk" }
 
 [[function]]
 name = "grep"
@@ -77,7 +77,7 @@ only_reads = true
 exits = [0, 1]
 env = { DO_NOT_TRACK = "1" }
 call = ["{unit}/rtk", "{command}"]
-measured = { test = "rtk-commands", side = "rtk", input = "rtk", families = ["grep"] }
+measured = { test = "rtk-grep", side = "rtk" }
 
 [[function]]
 name = "ls"
@@ -89,7 +89,7 @@ only_reads = true
 exits = [0]
 env = { DO_NOT_TRACK = "1" }
 call = ["{unit}/rtk", "{command}"]
-measured = { test = "rtk-commands", side = "rtk", input = "rtk", families = ["ls"] }
+measured = { test = "rtk-ls", side = "rtk" }
 
 [[function]]
 name = "find"
@@ -101,7 +101,7 @@ only_reads = true
 exits = [0]
 env = { DO_NOT_TRACK = "1" }
 call = ["{unit}/rtk", "{command}"]
-measured = { test = "rtk-commands", side = "rtk", input = "rtk", families = ["find"] }
+measured = { test = "rtk-find", side = "rtk" }
 
 [[function]]
 name = "read"
@@ -112,7 +112,7 @@ only_reads = true
 exits = [0]
 env = { DO_NOT_TRACK = "1" }
 call = ["{unit}/rtk", "read", "{file}"]
-measured = { test = "rtk-commands", side = "rtk", input = "rtk", families = ["read"] }
+measured = { test = "rtk-read", side = "rtk" }
 
 [[function]]
 name = "diff"
@@ -123,7 +123,7 @@ only_reads = true
 exits = [0, 1]
 env = { DO_NOT_TRACK = "1" }
 call = ["{unit}/rtk", "{command}"]
-measured = { test = "rtk-commands", side = "rtk", input = "rtk", families = ["diff"] }
+measured = { test = "rtk-diff", side = "rtk" }
 
 [[function]]
 name = "wc"
@@ -134,4 +134,4 @@ only_reads = true
 exits = [0]
 env = { DO_NOT_TRACK = "1" }
 call = ["{unit}/rtk", "{command}"]
-measured = { test = "rtk-commands", side = "rtk", input = "rtk", families = ["wc"] }
+measured = { test = "rtk-wc", side = "rtk" }

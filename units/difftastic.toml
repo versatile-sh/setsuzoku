@@ -19,7 +19,7 @@ only_reads = true
 exits = [0]
 env = { GIT_EXTERNAL_DIFF = "{unit}/difft --display=inline --color=never" }
 call = ["{command}"]
-measured = { test = "difftastic-diff", side = "difft-inline", input = "difft" }
+measured = { test = "difftastic-diff", side = "difft-inline" }
 
 [[function]]
 name = "git-diff"
@@ -31,4 +31,4 @@ only_reads = true
 exits = [0]
 env = { GIT_EXTERNAL_DIFF = "{unit}/difft --color=never" }
 call = ["{command}"]
-measured = { test = "difftastic-diff", side = "difft-default", input = "difft" }
+measured = { test = "difftastic-diff", side = "difft-default" }

@@ -17,4 +17,4 @@ command = ["cat"]
 endings = [".html"]
 output = { kind = "html", least = 1, most = 1000000 }
 call = ["{unit}/html2markdown"]
-measured = { test = "html-to-markdown", side = "html2markdown", input = "h2m" }
+measured = { test = "html-to-markdown", side = "html2markdown" }

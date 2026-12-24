@@ -34,6 +34,8 @@ Tools
   unit remove NAME            take a tool away
 
 Choices
+  update SOURCE [--look]      make the table again from new results of ai-tool-bench, show what changes, and use it;
+                              SOURCE is the folder with the results or the file best.json; --look changes nothing
   table use FILE [--invented] use this table from the next session on
   table compare FILE          what this table would change
   switch FUNCTION on|off|auto overrule the table for one function
@@ -48,7 +50,7 @@ Claude Code
 For programs
   run [--plan HASH] -- COMMAND
   hook before|start
-  table make --results DIR --units DIR --version NAME [--from TEXT]
+  table make SOURCE --units DIR
   decide PLAN -- COMMAND      the decision alone
   copy                        the copying alone
 ";
@@ -120,7 +122,10 @@ fn person(words: &[&str]) -> Result<String> {
             let state = store.state()?;
             difference(&store, &state, &Table::load(Path::new(place))?)
         }
-        ["table", "make", rest @ ..] => make_table(rest),
+        ["update", place] => update(&store, place, false, false),
+        ["update", place, "--look"] => update(&store, place, true, false),
+        ["update", place, "--invented"] => update(&store, place, false, true),
+        ["table", "make", source, "--units", units] => make_table(source, units),
         ["switch", id, wish @ ("on" | "off" | "auto")] => switch(&store, id, wish),
         ["renew"] => store.refresh().map(|()| format!("The installed programs were checked again.\n{NEXT}")),
         ["back"] => Ok(format!("Undone: {}.\n{NEXT}", store.back()?)),
@@ -229,13 +234,37 @@ fn difference(store: &Store, state: &State, table: &Table) -> Result<String> {
 }
 
 fn use_table(store: &Store, place: &str, invented: bool) -> Result<String> {
-    let table = Table::load(Path::new(place))?;
+    install(store, &Table::load(Path::new(place))?, invented)
+}
+
+/// Makes the table from new results and uses it. A running session keeps the plan that it started with.
+fn update(store: &Store, place: &str, look: bool, invented: bool) -> Result<String> {
+    let units: Vec<_> = store.units().into_iter().filter_map(|(_, unit)| unit.ok()).collect();
+    if units.is_empty() {
+        return Err("no tool is installed, so there is nothing to choose".into());
+    }
+    let table = evidence::make_table(Path::new(place), &units)?;
+    let state = store.state()?;
+    if store.table(&state)?.as_ref() == Some(&table) {
+        return Ok(format!("Table {} is in use already. Nothing changed.\n", table.version));
+    }
+    if look {
+        return Ok(format!(
+            "Table {}, not in use:\n{}Nothing was written.\n",
+            table.version,
+            difference(store, &state, &table)?
+        ));
+    }
+    install(store, &table, invented)
+}
+
+fn install(store: &Store, table: &Table, invented: bool) -> Result<String> {
     if table.invented && !invented {
         return Err("this table is invented and proves nothing. For a demonstration, add --invented".into());
     }
     let mut state = store.state()?;
-    let text = difference(store, &state, &table)?;
-    state.table = Some(store.keep_table(&table)?);
+    let text = difference(store, &state, table)?;
+    state.table = Some(store.keep_table(table)?);
     store.enter(&state, &format!("table {}", table.version))?;
     Ok(format!("Table {} is in use.\n{text}{NEXT}", table.version))
 }
@@ -255,22 +284,13 @@ fn switch(store: &Store, id: &str, wish: &str) -> Result<String> {
     Ok(format!("{now}{NEXT}"))
 }
 
-fn make_table(words: &[&str]) -> Result<String> {
-    let mut given = std::collections::BTreeMap::new();
-    for pair in words.chunks(2) {
-        let [name @ ("--results" | "--units" | "--version" | "--from"), value] = pair else {
-            return Err("table make needs --results DIR --units DIR --version NAME, and may have --from TEXT".into());
-        };
-        given.insert(*name, *value);
-    }
-    let one = |name: &str| given.get(name).copied().ok_or(format!("{name} is missing"));
-    let folder = std::fs::read_dir(one("--units")?).doing("cannot read the units")?;
+fn make_table(source: &str, units: &str) -> Result<String> {
+    let folder = std::fs::read_dir(units).doing("cannot read the units")?;
     let mut places: Vec<_> =
         folder.flatten().map(|f| f.path()).filter(|p| p.extension() == Some("toml".as_ref())).collect();
     places.sort();
     let units = places.iter().map(|p| unit::Unit::read(p)).collect::<Result<Vec<_>>>()?;
-    let from = given.get("--from").copied().unwrap_or("ai-tool-bench");
-    evidence::make_table(Path::new(one("--results")?), &units, one("--version")?, from)?.print()
+    evidence::make_table(Path::new(source), &units)?.print()
 }
 
 fn setup(store: &Store, options: &[&str]) -> Result<String> {

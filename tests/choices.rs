@@ -396,65 +396,120 @@ fn a_setup_without_a_settings_file_leaves_none_behind() {
     }
 }
 
-fn result(model: &str, families: usize, prefix: &str, state: &str, robust: bool, quality: &str) -> Value {
-    let compare = |arm: &str, against: &str, state: &str, verdict: &str| {
-        json!({"arm": arm, "against": against, "state": state,
-            "outcomes": {"job done": {"verdict": quality, "candidate": {"passed": 9, "total": 10}}},
-            "metrics": {"tokens": {"verdict": verdict, "independent": families, "geomean_change_pct": -20.0, "stress": {"robust": robust}}}})
-    };
-    let verdict = if state == "saves-quality-held" { "improves" } else { "unclear" };
-    json!({"id": "x", "harness": {"model": model, "board": "Whole jobs"},
-        "arms": [{"name": "none", "role": "baseline"}, {"name": "does-nothing", "role": "control"}, {"name": "tool", "role": "candidate"}],
-        "inputs": {"tool": {"sha256": "a".repeat(64)}},
-        "items": (0..families).map(|n| json!({"id": n.to_string(), "family": format!("{prefix}{n}")})).collect::<Vec<_>>(),
-        "comparisons": [compare("tool", "none", state, verdict), compare("tool", "does-nothing", state, verdict)]})
+const TESTED: &str = "way = \"instead\"\ncommand = [\"show\"]\nonly_reads = true\nexits = [0]\ncall = [\"{unit}/tool\"]
+measured = { test = \"first\", side = \"tool\" }";
+
+fn tested() -> (Home, String) {
+    let home = Home::new();
+    home.command("show", "echo original");
+    let tool = Tool { name: "alpha", script: "echo alpha", entry: TESTED };
+    home.install(&tool, "1.0");
+    let (_, script) = home.manifest(&tool, "1.0");
+    let hash = common::sum(&std::fs::read(script).unwrap());
+    (home, hash)
+}
+
+fn in_session(home: &Home, session: &str) -> String {
+    rewritten(home, session, "show").map_or_else(|| "original\n".into(), |line| shell(home, &line))
+}
+
+/// Walks through the same three releases for both kinds of source: no proof yet, proof, proof lost.
+fn follows_the_results(home: &Home, source: &str, extra: &[&str], release: impl Fn(&str)) {
+    let update = |more: &[&str]| home.say(&[&["update", source], extra, more].concat());
+    release("candidate");
+    assert!(update(&[]).contains("No switch changes."));
+    start(home, "one");
+
+    release("proven");
+    if extra.is_empty() {
+        let look = home.say(&["update", source, "--look"]);
+        assert!(look.contains("on  alpha.f") && look.contains("Nothing was written."), "{look}");
+        assert_eq!(answers(home, &["show"]), "original\n");
+    }
+    let gained = update(&[]);
+    assert!(
+        gained.contains("on  alpha.f\n    before: ") && gained.contains("counts from the next session on"),
+        "{gained}"
+    );
+    start(home, "two");
+    assert!(update(&[]).contains("Nothing changed."));
+
+    release("lost");
+    let lost = update(&[]);
+    assert!(
+        lost.contains("off alpha.f\n    before: ") && lost.contains("now:    quality is not proven to hold"),
+        "{lost}"
+    );
+    start(home, "three");
+
+    let seen = ["one", "two", "three"].map(|s| in_session(home, s));
+    assert_eq!(seen, ["original\n", "alpha\n", "original\n"], "each session keeps what it started with");
+    assert_eq!(home.say(&["log"]).lines().count(), 3, "an update without news leaves no trace");
+    home.say(&["back"]);
+    assert_eq!(answers(home, &["show"]), "alpha\n");
+}
+
+fn best(hash: &str, state: &str, why: &str) -> Value {
+    json!({"schema": "ai-tool-bench-best/1", "version": format!("v-{why}"), "kind": "invented", "from": "a test", "choices": [
+        {"test": "first", "side": "tool", "function": "f", "tool_hash": hash, "examples": 9, "state": state, "why": why},
+        {"test": "first", "side": "other", "tool_hash": "x", "examples": 9, "state": "on", "why": "another tool"}]})
 }
 
 #[test]
-fn only_a_confirmed_win_with_a_model_is_on() {
-    let home = Home::new();
-    let unit = format!(
-        "unit = \"u\"\nversion = \"1\"\nlicence = \"MIT\"\nhome = \"h\"\nfiles = [\"t\"]\n[source]\nkind = \"file\"\n\
-         url = \"https://example.invalid/t\"\nhash = \"{}\"\n[[function]]\nname = \"f\"\nwhat = \"w\"\n{}\n\
-         measured = {{ test = \"first\", side = \"tool\", input = \"tool\", confirmed_in = \"second\" }}\n",
-        "a".repeat(64),
-        SHOW.entry
-    );
-    let good = "saves-quality-held";
-    let row = |first: &Value, second: Option<&Value>, unit: &str| {
-        let _ = std::fs::remove_dir_all(home.path("results"));
-        home.write("results/first.json", first.to_string());
-        if let Some(second) = second {
-            home.write("results/second.json", second.to_string());
-        }
-        home.write("described/u.toml", unit);
-        let (results, units) = (home.path("results"), home.path("described"));
-        let table =
-            home.say(&["table", "make", "--results", text(&results), "--units", text(&units), "--version", "v"]);
-        table.lines().find(|l| l.starts_with("switch")).unwrap().split('\t').map(str::to_string).collect::<Vec<_>>()
-    };
-    let first = result("some model", 9, "a", good, true, "held");
-    let second = result("some model", 9, "b", good, true, "held");
-    let on = row(&first, Some(&second), &unit);
-    assert_eq!((on[4].as_str(), on[6].as_str()), ("on", "9"), "{on:?}");
-
-    let bad = [
-        (first.clone(), None, "the test second is not in this release"),
-        (first.clone(), Some(first.clone()), "both tests use a0"),
-        (first.clone(), Some(result("some model", 9, "b", "saving-not-proven", true, "held")), "no saving is proven"),
-        (result("none", 9, "a", good, true, "held"), Some(second.clone()), "only a candidate"),
-        (result("some model", 9, "a", good, true, "unclear"), Some(second.clone()), "quality is not proven to hold"),
-        (result("some model", 9, "a", good, false, "held"), Some(second.clone()), "fragile"),
-        (result("some model", 5, "a", good, true, "held"), Some(second.clone()), "only 5 independent examples"),
-    ];
-    for (one, two, why) in &bad {
-        let line = row(one, two.as_ref(), &unit);
-        assert!(line[4] == "off" && line[7].contains(why), "{why}: {line:?}");
+fn an_update_follows_the_file_of_the_benchmark() {
+    let (home, hash) = tested();
+    let place = home.path("results/best.json");
+    home.write("results/first.json", "{}");
+    for source in ["results", "results/best.json"] {
+        let _ = std::fs::remove_dir_all(home.path("store/states"));
+        let _ = std::fs::remove_file(home.path("store/log"));
+        let _ = std::fs::remove_dir_all(home.path("store/sessions"));
+        home.say(&["renew"]);
+        follows_the_results(&home, text(&home.path(source)), &["--invented"], |state| {
+            let choice = match state {
+                "candidate" => best(&hash, "off", "only a candidate"),
+                "proven" => best(&hash, "on", "proven"),
+                _ => best(&hash, "off", "quality is not proven to hold"),
+            };
+            std::fs::write(&place, choice.to_string()).unwrap();
+        });
     }
-    let other = row(&first, Some(&second), &unit.replace(&"a".repeat(64), &"b".repeat(64)));
-    assert!(other[7].contains("another version"), "{other:?}");
-    let plain = row(&first, Some(&second), &unit.replace(", confirmed_in = \"second\"", ""));
-    assert!(plain[4] == "off" && plain[7].contains("not confirmed with jobs that were not used"), "{plain:?}");
+}
+
+#[test]
+fn a_file_that_is_wrong_changes_nothing() {
+    let (home, hash) = tested();
+    let place = home.path("best.json");
+    let update = ["update", text(&place), "--invented"];
+    let good = best(&hash, "on", "proven");
+    std::fs::write(&place, good.to_string()).unwrap();
+    assert!(home.refused(&update[..2]).contains("this table is invented"));
+    home.say(&update);
+    assert_eq!(answers(&home, &["show"]), "alpha\n");
+    let twice = {
+        let mut twice = good.clone();
+        let first = twice["choices"][0].clone();
+        twice["choices"].as_array_mut().unwrap().push(first);
+        twice.to_string()
+    };
+    let good = good.to_string();
+    let broken = [
+        good[..good.len() - 1].to_string(),
+        good.replace("best/1", "best/2"),
+        good.replace("\"invented\"", "\"certain\""),
+        good.replace("\"state\":\"on\"", "\"state\":\"maybe\""),
+        good.replace("another tool", "a\\tb").replace("\"proven\"", "\"a\\nswitch\""),
+        twice,
+        String::new(),
+    ];
+    for bytes in broken {
+        std::fs::write(&place, &bytes).unwrap();
+        home.refused(&update);
+        assert_eq!(answers(&home, &["show"]), "alpha\n", "{bytes}");
+    }
+    std::fs::write(&place, best(&"0".repeat(64), "on", "proven").to_string()).unwrap();
+    assert!(home.say(&update).contains("now:    the test measured another version than 1.0"));
+    assert_eq!(answers(&home, &["show"]), "original\n");
 }
 
 #[test]
