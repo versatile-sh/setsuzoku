@@ -201,6 +201,11 @@ fn a_filter_leaves_everything_else_alone() {
     let mixed =
         |start: &str| home.start("sh").args(["-c", &format!("{start} show 2>&1"), "sh", PROGRAM]).output().unwrap();
     same(&mixed("\"$1\" run --"), &mixed(""), "errors between the output");
+    let text = Home::with(&tool("echo filtered", &FILTER.replace("json", "text")));
+    text.command("show", "echo some output; echo note >&2");
+    assert_eq!(text.run(&["show"]).stdout, b"filtered\n");
+    let done = text.start("sh").args(["-c", "\"$1\" run -- show 2>&1", "sh", PROGRAM]).output().unwrap();
+    assert_eq!(done.stdout, b"some output\nnote\n", "text and errors in one place cannot be told apart");
 }
 
 #[test]

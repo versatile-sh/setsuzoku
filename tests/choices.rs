@@ -143,9 +143,9 @@ fn everything_broken_ends_in_pass_through() {
     let place = home.path("store/plans").join(&name);
     let plan = std::fs::read(&place).unwrap();
     assert_eq!(answers(&home, &["show"]), "alpha\n");
-    let mut other = plan.clone();
-    other[40] ^= 1;
-    for bytes in [&other[..], &plan[..plan.len() - 1], b""] {
+    let other = String::from_utf8(plan.clone()).unwrap().replace("\t10000\n", "\t10001\n");
+    assert_ne!(other.as_bytes(), plan);
+    for bytes in [other.as_bytes(), &plan[..plan.len() - 1], b""] {
         std::fs::write(&place, bytes).unwrap();
         assert_eq!(answers(&home, &["show"]), "original\n");
     }
@@ -303,6 +303,18 @@ fn the_hook_never_causes_a_new_question() {
             "tool_input": {"command": "show"}});
         !home.hook("before", &input.to_string()).is_empty()
     };
+    let started = |flag: &str| {
+        let input = json!({"session_id": "s", "tool_name": "Bash", "permission_mode": "bypassPermissions", "tool_input": {"command": "show"}});
+        let line = "printf %s \"$2\" | { \"$1\" hook before; true; }";
+        !home
+            .start("sh")
+            .args(["-c", line, "sh", PROGRAM, &input.to_string(), flag])
+            .output()
+            .unwrap()
+            .stdout
+            .is_empty()
+    };
+    assert!(started("--verbose") && !started("--disallowedTools") && !started("--settings=x"));
     let modes = ["default", "acceptEdits", "plan", "auto", "dontAsk", ""];
     assert!(ask("bypassPermissions") && !modes.iter().any(|m| ask(m)));
     home.write("home/.claude/settings.json", json!({"permissions": {"allow": ["Bash(show:*)", "Read"]}}).to_string());

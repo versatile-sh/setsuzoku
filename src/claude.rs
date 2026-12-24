@@ -62,6 +62,9 @@ fn stays_within_the_rules(program: &[u8], news: &Value) -> bool {
     for folder in project.into_iter().chain(news["cwd"].as_str().map(PathBuf::from)) {
         files.extend(["settings.json", "settings.local.json"].map(|f| folder.join(".claude").join(f)));
     }
+    if started_with_rules() {
+        return false;
+    }
     let mut free = news["permission_mode"] == "bypassPermissions";
     for file in files {
         let Ok(bytes) = std::fs::read(file) else { continue };
@@ -74,6 +77,13 @@ fn stays_within_the_rules(program: &[u8], news: &Value) -> bool {
         free |= rules("allow").iter().any(|rule| rule == "Bash" || rule == "Bash(*)");
     }
     free
+}
+
+/// Whether Claude Code got rules on its command line, which no hook is told about.
+fn started_with_rules() -> bool {
+    let line = std::fs::read(format!("/proc/{}/cmdline", std::os::unix::process::parent_id())).unwrap_or_default();
+    let told = ["--disallowed", "--settings", "--managed-settings"];
+    line.is_empty() || line.split(|b| *b == 0).any(|word| told.iter().any(|t| word.starts_with(t.as_bytes())))
 }
 
 fn names(rule: &str, program: &str) -> bool {
