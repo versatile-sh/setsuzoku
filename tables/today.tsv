@@ -22,6 +22,9 @@ switch	git-short.show	1	-	off	rtk-git-show	13	candidate	It wins on this command:
 win	git-short.show	git show	git show -U0 --format	-22.4	-14.7
 switch	git-short.status	1	-	off	rtk-git-status	11	candidate	It wins on this command: 23% less to read, a typical output 30% less, in 11 independent examples, and nothing is lost. Nobody has proven an effect on a whole job. All such ways together take at most 2.2% off a usual one.
 win	git-short.status	git status	git status -sb	-29.7	-22.8
+switch	graphify.how-reaches	0.9.133	ad28346253898d79d75c36bd7a9ec8090482e5a01dc3683bcc3076f43a20b662	off	graphify-sessions	15	own-way	Graphify won in whole jobs; our way of calling it is not tested yet
+switch	graphify.what-breaks	0.9.133	ad28346253898d79d75c36bd7a9ec8090482e5a01dc3683bcc3076f43a20b662	off	graphify-sessions	15	own-way	Graphify won in whole jobs; our way of calling it is not tested yet
+switch	graphify.who-calls	0.9.133	ad28346253898d79d75c36bd7a9ec8090482e5a01dc3683bcc3076f43a20b662	off	graphify-sessions	15	no-saving	for this kind of question alone no saving is proven: who calls it
 switch	grep-short.tree	1	-	off	rtk-grep	13	candidate	It wins on this command: 34% less to read, a typical output 35% less, in 13 independent examples, and nothing is lost. Nobody has proven an effect on a whole job. All such ways together take at most 2.2% off a usual one.
 win	grep-short.tree	grep -rn	git grep -n --heading	-34.7	-33.8
 switch	html-text.page	1	-	off	html-to-markdown	7	named-loss	Won with a named loss: 567 of 568 link addresses, 4 of 48 titles and 37 of 1,002 paragraph starts are missing. Whole jobs with Claude cost 45.7% less in 11 independent examples, and their quality held. That is recorded for these jobs only: 11 questions about one page of documentation each, in five wordings. The recording is "Working from a page that html-to-markdown made shorter: the page is pasted".
@@ -58,7 +61,6 @@ win	wc-short.lines	wc -l	wc -l < file	-65.9	-27.7
 sentence	agent-sessions.one-sentence	off	agent-sessions	16	The output is smaller, but something is lost.	Follow YAGNI principles, and prefer one-liner solutions.
 tested	agent-rewrite-codemod.codemod	codemod 2.2.1	make the same change in many places	not	no-saving	No saving against no-tool is proven.
 tested	agent-rewrite-comby.comby	comby 1.9.0	make the same change in many places	not	no-saving	No saving against no-tool is proven.
-tested	graphify-sessions.graphify	graphify 0.9.133	ask how a code base hangs together	won	proven	14.7% less than no-tool in 15 independent examples, and nothing is lost. Whole jobs with Claude show no proven loss in quality, price or time.
 tested	toon-json.yaml	yq 4.55.1	read a JSON file	not	no-saving	No saving against raw is proven.
 tested	yek-packer.yek	yek 0.26.0	read a whole folder	not	no-quality	The output is smaller, but something is lost.
-end	58
+end	60

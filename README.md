@@ -119,6 +119,8 @@ For these commands a way is proven shorter and loses nothing:
 
 Everything else stays untouched. [All results, also the bad ones](docs/TABLES.md), are on a page of their own.
 
+**Graphify** won in whole jobs; our way of calling it is not tested yet, so it is off. [What it does and what it costs](docs/GRAPHIFY.md).
+
 </details>
 
 <a id="install"></a>

@@ -322,3 +322,29 @@ fn the_kind_of_question_decides_and_an_untested_way_waits() {
     assert!(all.contains("1 of 2 functions are on.") && all.contains("on  mapper.who-calls"), "{all}");
     assert!(home.say(&["policy", "commands"]).contains("No switch changes."), "commands are no questions");
 }
+
+#[test]
+fn the_phrases_of_graphify_know_the_two_kinds() {
+    let home = Home::new();
+    let place = Path::new(env!("CARGO_MANIFEST_DIR")).join("units/graphify.toml");
+    let manifest: toml::Value = toml::from_str(&std::fs::read_to_string(place).unwrap()).unwrap();
+    let mut plan = String::from("choice-plan\t1\ntable\ttest\n");
+    for function in manifest["function"].as_array().unwrap() {
+        let name = function["name"].as_str().unwrap();
+        let words: Vec<&str> = function["phrases"].as_array().unwrap().iter().map(|p| p.as_str().unwrap()).collect();
+        plan += &format!("function\t{name}\tquestion\t0\nphrases\t{}\nfile\t/x\t0\t0\t0\t0\n", words.join("\t"));
+    }
+    let plan = home.write("plan", plan + "end\t3\n");
+    for (prompt, wanted) in [
+        ("I want to change `load_config`. Which functions call it, and who calls those?", "what-breaks"),
+        ("List the callers of Cache::get and the callers of those callers.", "what-breaks"),
+        ("How does handleRequest reach writeRow? Name the functions in between.", "how-reaches"),
+        ("Show me the call chain from main() to flush_all.", "how-reaches"),
+        ("Who calls load_config?", "who-calls"),
+        ("Rename load_config to read_config everywhere.", "pass through"),
+        ("Who calls the callers of our company?", "pass through"),
+        ("Why does tests/cache.rs fail?", "pass through"),
+    ] {
+        assert_eq!(home.say(&["decide", text(&plan), "--question", prompt]).trim_end(), wanted, "{prompt}");
+    }
+}
