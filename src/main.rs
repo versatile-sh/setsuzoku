@@ -5,9 +5,11 @@
 mod claude;
 mod clipboard;
 mod evidence;
+mod map;
 mod page;
 mod paste;
 mod plan;
+mod question;
 mod run;
 mod shell;
 mod store;
@@ -64,11 +66,14 @@ Claude Code
 
 For programs
   run [--plan HASH] -- COMMAND
-  hook after|start
+  hook after|start|asked|before
+  map make MANIFEST PROJECT   makes the map of a project, in the background
+  map ask NAME WORDS          a question to the map, from the shell of Claude
   table make SOURCE --units DIR
   table page FILE             the tables of the README, from a table of choices
   table today FILE            the numbers of docs/DESIGN.md, from a table of choices
   decide PLAN -- COMMAND      the decision alone
+  decide PLAN --question TEXT the same for a question
   copy                        the copying alone
 ";
 
@@ -93,6 +98,16 @@ pub unsafe extern "C" fn main(count: i32, words: *const *const libc::c_char) -> 
         [b"decide", place, b"--", command @ ..] => {
             let plan = std::fs::read(OsStr::from_bytes(place)).ok().and_then(|b| plan::parse(&b));
             let chosen = plan.as_ref().and_then(|p| Some(p.functions[plan::decide(p, command)?].id.as_slice()));
+            run::write_all(1, &[chosen.unwrap_or(b"pass through"), b"\n"].concat());
+        }
+        [b"map", b"ask", name, words @ ..] => match Store::open() {
+            Ok(store) => map::command(&store, name, words),
+            Err(_) => return 1,
+        },
+        [b"decide", place, b"--question", prompt] => {
+            let plan = std::fs::read(OsStr::from_bytes(place)).ok().and_then(|b| plan::parse(&b));
+            let prompt = String::from_utf8_lossy(prompt);
+            let chosen = plan.as_ref().and_then(|p| Some(plan::asked(p, &prompt)?.id.as_slice()));
             run::write_all(1, &[chosen.unwrap_or(b"pass through"), b"\n"].concat());
         }
         [b"copy"] => copy(),
@@ -157,6 +172,7 @@ fn person(words: &[&str]) -> Result<String> {
         ["back"] => Ok(format!("Undone: {}.\n{NEXT}", store.back()?)),
         ["off"] => store.set_off(true).map(|()| "Everything is off, also in sessions that run now.\n".into()),
         ["on"] => store.set_off(false).map(|()| "The switches count again.\n".into()),
+        ["map", "make", manifest, project] => map::make(&store, manifest, project).map(|()| String::new()),
         ["table", "page", place] => Ok(page::print(&Table::load(Path::new(place))?)),
         ["table", "today", place] => Ok(page::today(&Table::load(Path::new(place))?)),
         ["policy", name @ ("commands" | "proven")] => policy(&store, name),
@@ -168,6 +184,7 @@ fn person(words: &[&str]) -> Result<String> {
 
 /// Handed over text has no session, so a choice about it counts at once.
 const AT_ONCE: &str = "It counts from the next `paste` on.\n";
+const TWO_MORE: &str = "Questions need two more hooks in Claude Code. The command `setup` shows them.\n";
 const NEXT: &str = "It counts from the next session on. A session that runs now keeps its choices.\n";
 
 fn heading(store: &Store, state: &State) -> Result<String> {
@@ -223,6 +240,9 @@ fn list(store: &Store) -> Result<String> {
             s.text,
             s.why
         );
+    }
+    for problem in map::problems(store) {
+        text += &format!("\n{problem}\n");
     }
     Ok(text)
 }
@@ -403,7 +423,8 @@ fn stands(store: &Store, state: &State, id: &str) -> Result<String> {
             Some(offer) if s.on && state.accepted.contains_key(id) => format!("you accepted that {}.", offer.loss),
             _ => s.why.clone(),
         };
-        format!("{} is {word}: {why}\n{}", s.id, if s.is_for_paste() { AT_ONCE } else { NEXT })
+        let hooks = if s.on && s.is_for_questions() { TWO_MORE } else { "" };
+        format!("{} is {word}: {why}\n{}{hooks}", s.id, if s.is_for_paste() { AT_ONCE } else { NEXT })
     }))
 }
 
@@ -491,8 +512,9 @@ fn setup(store: &Store, options: &[&str]) -> Result<String> {
     if options.iter().any(|o| !["--yes", "--anyway"].contains(o)) {
         return Err("setup knows --yes and --anyway".into());
     }
-    let on = store.status(&store.state()?)?.iter().filter(|s| s.on).count();
-    let change = claude::setup()?;
+    let all = store.status(&store.state()?)?;
+    let on = all.iter().filter(|s| s.on).count();
+    let change = claude::setup(all.iter().any(|s| s.on && s.is_for_questions()))?;
     if change.is_nothing() {
         return Ok("The setup is already there.\n".into());
     }

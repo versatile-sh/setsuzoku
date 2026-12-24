@@ -220,6 +220,15 @@ fn follow(bytes: &[u8], whole: Option<String>, units: &[Unit]) -> Result<Table> 
                 (_, Some(choice)) if choice.plain.is_empty() && !choice.speaks_of(unit) => {
                     (false, format!("the test measured another version than {}", unit.version))
                 }
+                (Some(m), Some(choice)) if !m.kind.is_empty() => {
+                    let on = choice.kinds.iter().any(|kind| kind.name == m.kind && kind.state == "on");
+                    reason = if on && !entry.waits.is_empty() { "own-way" } else { "no-saving" };
+                    match (on, entry.waits.is_empty()) {
+                        (false, _) => (false, format!("for this kind of question alone no saving is proven: {}", m.kind)),
+                        (true, false) => (false, entry.waits.clone()),
+                        (true, true) => (true, choice.why.clone()),
+                    }
+                }
                 (_, Some(choice)) => {
                     reason = &choice.reason;
                     offer = choice.offer();

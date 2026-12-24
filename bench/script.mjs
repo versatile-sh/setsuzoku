@@ -16,6 +16,8 @@ if (what === "script") {
     const { system, tools } = seen[0].body;
     const text = JSON.stringify({ system, tools });
     console.log(text.replace(/cch=[0-9a-f]+/g, "").replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, "SESSION"));
+  } else if (what === "heard") {
+    console.log(JSON.stringify(seen.at(-1).body.messages).split(rest[1]).length - 1);
   } else {
     const results = seen.at(-1).body.messages.flatMap((m) => (Array.isArray(m.content) ? m.content : [])).filter((b) => b.type === "tool_result");
     const content = results[Number(rest[1])]?.content;

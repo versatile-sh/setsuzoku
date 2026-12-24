@@ -4,7 +4,7 @@ use crate::table::{Offer, Switch, Table, Win};
 use crate::text::NAME;
 use std::fmt::Write;
 
-const UNTOUCHED: [(&str, &str); 8] = [
+const UNTOUCHED: [(&str, &str); 9] = [
     ("no-quality", "it loses information"),
     ("no-saving", "it saves nothing that is proven"),
     ("simpler-way", "a plain way does as well"),
@@ -12,6 +12,7 @@ const UNTOUCHED: [(&str, &str); 8] = [
     ("mixed", "only a test of several things at once has measured it"),
     ("first-part", "its test with whole jobs is not complete yet"),
     ("named-loss", "it leaves something out, and whole jobs were still cheaper and as good: it waits for your yes"),
+    ("own-way", "it won in whole jobs, and our way of calling it is not tested yet"),
     ("no-test", "no test has measured it"),
 ];
 

@@ -15,9 +15,10 @@ session() {
     name=$1
     shift
     node /bench/script.mjs script "$@" > "/tmp/log/$name.json"
-    fakemodel "/tmp/log/$name.json" "/tmp/log/$name.log" claude -p "start" --model claude-sonnet-5-6 "${rules[@]}" \
+    fakemodel "/tmp/log/$name.json" "/tmp/log/$name.log" claude -p "${prompt:-start}" --model claude-sonnet-5-6 "${rules[@]}" \
         --output-format json > "/tmp/log/$name.out" 2> "/tmp/log/$name.err" < /dev/null || cat "/tmp/log/$name.err"
 }
+heard() { node /bench/script.mjs heard "/tmp/log/$1.log" "$2"; }
 answer() { node /bench/script.mjs answer "/tmp/log/$1.log" "$2"; }
 check() {
     if [ "$2" = "$3" ]; then echo "ok      $1"; else echo "FAILED  $1"; printf '  wanted: %s\n  got:    %s\n' "$3" "$2"; failed=1; fi
@@ -75,6 +76,36 @@ rules=(--permission-mode bypassPermissions --disallowedTools "Bash(wc:*)")
 session line "wc -l numbers-from-1-to-200"
 check "a rule on the command line that forbids wc still counts" "$(answer line 0)" "Permission to use Bash with command wc -l numbers-from-1-to-200 has been denied."
 rules=(--permission-mode bypassPermissions)
+
+mkdir /tmp/code /tmp/bin
+export PATH="/tmp/bin:$PATH"
+printf '%s\n' '#!/bin/sh' '[ "$1" = --version ] && echo "box 1" && exit' 'exec /bin/sh "$@"' > /tmp/bin/mapper-box
+chmod +x /tmp/bin/mapper-box
+cd /tmp/code
+echo parse_url > main.c
+git init -q . && git add main.c
+"$NAME" unit add /demo/mapper.toml --from /demo > /dev/null
+"$NAME" switch mapper.what-breaks on > /dev/null
+"$NAME" setup --yes > /dev/null
+rules_text="This project has a map at " note_text="the map knows it, search" shell_text="search the code itself"
+
+prompt="Fix parse_url"
+session other "mapper callers parse_url" "cat main.c"
+check "another question hears nothing of the map" "$(heard other "$rules_text") $(heard other "$note_text")" "0 0"
+check "and the map does not answer it" "$(answer other 0 | grep -c "$shell_text\|command not found")" 1
+prompt="Who calls parse_url, and who calls those?"
+session map "mapper callers parse_url" "mapper install" "cat main.c" "cat main.c"
+check "a question that fits gets the rules of the map, once" "$(heard map "$rules_text")" 1
+check "the map answers in the shell of Claude" "$(answer map 0)" "parse_url is called in: main.c"
+check "the map tool can do nothing else there" "$(answer map 1 | tail -n 1)" "Here mapper answers only: callers."
+check "its own notes come, and not more than two" "$(heard map "$note_text")" 2
+check "the project stays as it was" "$(git status --porcelain)" "A  main.c"
+rules=(--permission-mode default)
+session asking "mapper callers parse_url"
+check "in the normal mode Claude Code still asks before the map tool" "$(answer asking 0 | grep -c "requires approval\|haven't granted\|permission")" 1
+rules=(--permission-mode bypassPermissions)
+prompt=start
+cd /tmp/work
 
 "$NAME" removal --yes > /dev/null
 if [ -e /tmp/no-settings ]; then check "removal leaves no settings behind" "$(ls "$HOME/.claude/settings.json" 2>&1 | grep -c 'No such')" 1

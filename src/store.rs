@@ -44,6 +44,10 @@ impl Status {
         !self.on && self.offer.is_some() && self.function.is_some()
     }
 
+    pub fn is_for_questions(&self) -> bool {
+        self.function.as_ref().is_some_and(|f| f.way == Way::Question)
+    }
+
     pub fn is_for_paste(&self) -> bool {
         self.function.as_ref().is_some_and(|f| f.way == Way::Paste)
     }
@@ -119,13 +123,27 @@ impl Store {
     }
 
     fn forget_old_sessions(&self) {
-        let month = std::time::Duration::from_secs(30 * 24 * 60 * 60);
-        for entry in std::fs::read_dir(self.root.join("sessions")).into_iter().flatten().flatten() {
-            let age = entry.metadata().and_then(|m| m.modified()).ok().and_then(|m| m.elapsed().ok());
-            if age.is_some_and(|a| a > month) {
+        let all = ["sessions", "turns"].map(|folder| std::fs::read_dir(self.root.join(folder)));
+        for entry in all.into_iter().flatten().flatten().flatten() {
+            if is_older_than_a_month(&entry.path()) {
                 let _ = std::fs::remove_file(entry.path());
             }
         }
+    }
+
+    /// What a session heard about a map.
+    pub fn turn(&self, session: &str) -> Option<PathBuf> {
+        self.session(session).map(|_| self.root.join("turns").join(session))
+    }
+
+    /// The maps of a unit, one folder for each project.
+    pub fn maps(&self, unit: &str) -> PathBuf {
+        self.root.join("maps").join(unit)
+    }
+
+    /// Stands first on the search path of Claude's shell while a function for questions is on.
+    pub fn commands(&self) -> PathBuf {
+        self.root.join("commands")
     }
 
     /// The states so far with the reason for each, the newest last.
@@ -249,6 +267,9 @@ impl Store {
         let found = self.units().into_iter().find(|(folder, _)| folder.split('@').next() == Some(name));
         let (folder, _) = found.ok_or(format!("{name} is not installed"))?;
         std::fs::remove_dir_all(self.root.join("units").join(folder)).doing("cannot remove the unit")?;
+        if self.maps(name).exists() {
+            std::fs::remove_dir_all(self.maps(name)).doing("cannot remove the maps of the unit")?;
+        }
         self.refresh()
     }
 
@@ -320,6 +341,12 @@ impl Store {
         }
         Ok(text)
     }
+}
+
+pub fn is_older_than_a_month(path: &Path) -> bool {
+    let month = std::time::Duration::from_secs(30 * 24 * 60 * 60);
+    let age = std::fs::metadata(path).and_then(|m| m.modified()).ok().and_then(|m| m.elapsed().ok());
+    age.is_some_and(|age| age > month)
 }
 
 struct Choice {
@@ -403,6 +430,10 @@ fn settle_conflicts(all: &mut [Status]) {
 }
 
 fn overlap(a: &Function, b: &Function) -> bool {
+    if a.way == Way::Question || b.way == Way::Question {
+        let unit = |f: &Function| f.id.split(|b| *b == b'.').next().map(<[u8]>::to_vec);
+        return a.way == b.way && unit(a) != unit(b);
+    }
     if a.way == Way::Session || b.way == Way::Session {
         return a.way == b.way;
     }
@@ -434,11 +465,17 @@ pub fn print(table: &str, functions: &[Function]) -> Vec<u8> {
             Way::Instead => b"instead",
             Way::Filter => b"filter",
             Way::Session => b"session",
+            Way::Question => b"question",
             Way::Paste => continue,
         };
         line("function", &[&f.id, way, f.wait_ms.to_string().as_bytes()]);
-        for (name, words) in [("command", &f.command), ("flags", &f.flags), ("endings", &f.endings), ("call", &f.call)]
-        {
+        for (name, words) in [
+            ("command", &f.command),
+            ("flags", &f.flags),
+            ("endings", &f.endings),
+            ("phrases", &f.phrases),
+            ("call", &f.call),
+        ] {
             if !words.is_empty() {
                 line(name, &words.iter().map(Vec::as_slice).collect::<Vec<_>>());
             }

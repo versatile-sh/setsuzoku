@@ -1,13 +1,21 @@
-//! Everything that knows Claude Code: its two hooks and its settings file.
+//! Everything that knows Claude Code: its hooks and its settings file.
 
 use crate::store::Store;
 use crate::text::{Doing, NAME, Result, hash, write_whole};
-use crate::{plan, run, shell};
+use crate::{map, plan, run, shell};
 use serde_json::{Map, Value, json};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
-const EVENTS: [(&str, &str); 2] = [("PostToolUse", "after"), ("SessionStart", "start")];
+/// The event of Claude Code, the name of our hook, and the tools of Claude that it looks at.
+const EVENTS: [(&str, &str, &str); 4] = [
+    ("PostToolUse", "after", "Bash"),
+    ("SessionStart", "start", ""),
+    ("UserPromptSubmit", "asked", ""),
+    ("PreToolUse", "before", "Bash|Grep|Read|Glob"),
+];
+/// The last two are only for functions that answer questions.
+const USUAL: usize = 2;
 
 /// A command that took longer than this does not run a second time inside a tool.
 const LONGEST_AGAIN_MS: u64 = 1000;
@@ -21,6 +29,8 @@ pub fn hook(which: &str) {
     let answer = match which {
         "after" => after(&store, &news).map(|a| a.to_string().into_bytes()),
         "start" => start(&store, &news, &input),
+        "asked" => map::asked(&store, &news).map(|a| a.to_string().into_bytes()),
+        "before" => map::before(&store, &news, &input).map(|a| a.to_string().into_bytes()),
         _ => None,
     };
     if let Some(answer) = answer {
@@ -31,6 +41,7 @@ pub fn hook(which: &str) {
 /// Fixes the plan of a session at its start, and lets the one start function speak.
 fn start(store: &Store, news: &Value, input: &[u8]) -> Option<Vec<u8>> {
     let plan = store.plan(&store.pin(news["session_id"].as_str()?)?)?;
+    map::start(store, news);
     let function = plan::at_start(&plan)?;
     run::unchanged(function).then(|| run::at_start(function, input)).flatten()
 }
@@ -100,7 +111,7 @@ fn load(path: &Path) -> Result<(Option<Vec<u8>>, Value)> {
 fn ours(entry: &Value) -> bool {
     let all = entry["hooks"].as_array();
     all.into_iter().flatten().any(|h| {
-        h["args"][0] == "hook" && EVENTS.iter().any(|(_, which)| h["args"][1] == *which) && {
+        h["args"][0] == "hook" && EVENTS.iter().any(|(_, which, _)| h["args"][1] == *which) && {
             let command = h["command"].as_str().unwrap_or_default();
             Path::new(command).file_name() == Some(NAME.as_ref())
         }
@@ -109,7 +120,7 @@ fn ours(entry: &Value) -> bool {
 
 fn without_ours(settings: &mut Value) {
     let Some(hooks) = settings["hooks"].as_object_mut() else { return };
-    for (event, _) in EVENTS {
+    for (event, ..) in EVENTS {
         let Some(entries) = hooks.get_mut(event).and_then(Value::as_array_mut) else { continue };
         let before = entries.len();
         entries.retain(|e| !ours(e));
@@ -128,8 +139,8 @@ fn print(settings: &Value) -> Result<Vec<u8>> {
     Ok(text)
 }
 
-/// What setting up would change.
-pub fn setup() -> Result<Change> {
+/// What setting up would change. Hooks for questions come only when a function for questions is on.
+pub fn setup(questions: bool) -> Result<Change> {
     let path = settings_folder().join("settings.json");
     let (now, mut settings) = load(&path)?;
     let own = std::env::current_exe().doing("cannot find this program")?;
@@ -145,10 +156,10 @@ pub fn setup() -> Result<Change> {
             ));
         }
     }
-    for (event, which) in EVENTS {
+    for (event, which, tools) in EVENTS.into_iter().take(if questions { EVENTS.len() } else { USUAL }) {
         let mut entry = json!({"hooks": [{"type": "command", "command": own, "args": ["hook", which], "timeout": 20}]});
-        if event == "PostToolUse" {
-            entry = json!({"matcher": "Bash", "hooks": entry["hooks"]});
+        if !tools.is_empty() {
+            entry = json!({"matcher": tools, "hooks": entry["hooks"]});
         }
         match &mut settings["hooks"][event] {
             Value::Array(entries) => entries.push(entry),
@@ -181,12 +192,7 @@ pub fn removal(store: &Store) -> Result<Change> {
         return Ok(Change { path, then: now.clone(), now, notes: Vec::new() });
     }
     let then = Some(print(&settings)?);
-    Ok(Change {
-        path,
-        now,
-        then,
-        notes: vec!["the file changed since the setup, so only the two hooks go away".into()],
-    })
+    Ok(Change { path, now, then, notes: vec!["the file changed since the setup, so only our hooks go away".into()] })
 }
 
 impl Change {
