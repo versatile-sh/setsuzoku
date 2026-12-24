@@ -1,11 +1,11 @@
 [package]
-name = "renketsu"
+name = "setsuzoku"
 version = "0.0.1"
 edition = "2024"
 rust-version = "1.99"
 license = "MIT"
 description = "Calls the AI tool that a benchmark has proven for a situation, and otherwise changes nothing"
-repository = "https://github.com/versatile-sh/renketsu"
+repository = "https://github.com/versatile-sh/setsuzoku"
 publish = false
 
 [dependencies]

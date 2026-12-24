@@ -1,5 +1,5 @@
 name: A command or a text came back wrong
-description: Something is missing or different, or a command failed that works without Renketsu
+description: Something is missing or different, or a command failed that works without Setsuzoku
 labels: ["bug"]
 body:
   - type: input
@@ -12,8 +12,8 @@ body:
   - type: textarea
     id: explain
     attributes:
-      label: What Renketsu says about it
-      description: The output of `renketsu explain -- COMMAND` and of `renketsu --version`.
+      label: What Setsuzoku says about it
+      description: The output of `setsuzoku explain -- COMMAND` and of `setsuzoku --version`.
       render: text
     validations:
       required: true
@@ -21,7 +21,7 @@ body:
     id: difference
     attributes:
       label: What you wanted, and what you got
-      description: The output without Renketsu and the output with it, or the smallest part that shows the difference.
+      description: The output without Setsuzoku and the output with it, or the smallest part that shows the difference.
     validations:
       required: true
   - type: input

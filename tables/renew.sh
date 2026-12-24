@@ -9,5 +9,5 @@ cp "$new" tables/today.tsv
 cd docs/assets/src
 npm ci --ignore-scripts --silent
 node pages.mjs
-node build-banners.mjs
+npm run build --silent
 echo "Now run cargo test. It says what a person has to look at: a new switch, or a first minute that is out of date."

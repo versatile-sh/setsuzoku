@@ -3,6 +3,7 @@ set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 name=$(sed -n 's/^name = "\(.*\)"$/\1/p' "$here/Cargo.toml")
 place=$(mktemp -d)
+unset XDG_DATA_HOME "$(echo "$name" | tr '[:lower:]' '[:upper:]')_HOME"
 trap 'rm -rf "$place"' EXIT
 mkdir "$place/home" "$place/release"
 cp "$here/dist/$name-linux-x86_64.tar.gz" "$here/dist/checksums.txt" "$place/release/"

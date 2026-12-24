@@ -563,7 +563,7 @@ const STARTS: &str = "8 of 1,002 paragraph starts are missing";
 fn losing(side: &str, hash: &str, loss: &str, change: f64) -> Value {
     json!({"test": "first", "side": side, "function": "read a page", "tool_hash": hash, "examples": 7, "state": "named_loss",
         "why": "Won with a named loss.", "loss": {"words": loss, "parts": []}, "saving": {"test": "whole", "metric": "cost",
-        "change_pct": change, "examples": 11, "title": "The page is pasted", "jobs": "questions about facts of a page"}})
+        "change_pct": change, "total_change_pct": change - 3.0, "examples": 11, "title": "The page is pasted", "jobs": "questions about facts of a page"}})
 }
 
 /// Two tools for the same command, both with a named loss.
@@ -602,7 +602,7 @@ fn a_named_loss_runs_only_after_a_yes_that_repeats_it() {
     assert_eq!(waiting.matches("\nread a page\n").count(), 1);
     for words in [
         "leaves out  567 of 568 link addresses\n",
-        "-43.4% for a whole job, in 11 independent examples",
+        "price       whole jobs cost 46% less, a typical one 43% less, in 11 independent examples",
         "only for    questions about facts of a page",
         "recorded    The page is pasted",
         "/ai-tool-bench/blob/main/results/whole.md",
@@ -697,6 +697,7 @@ fn a_loss_without_a_name_is_refused() {
         good.replace("\toff\tfirst", "\ton\tfirst"),
         good.replace("loss\talpha.f", "loss\tbeta.f"),
         good.replace("\t-39.5\t", "\tcheap\t"),
+        good.replace("\t-42.5\t", "\tcheap\t"),
         good.replace("end\t3", "end\t2"),
     ] {
         assert_ne!(bad, good);
@@ -778,7 +779,7 @@ fn unit_of(name: &str) -> std::path::PathBuf {
 
 fn winning(side: &str, hash: &str, plain: &str, change: f64) -> Value {
     let mut one = json!({"test": "first", "side": side, "function": "f", "tool_hash": hash, "examples": 13, "state": "off",
-        "reason": "candidate", "change_pct": change, "why": "Missing: whole jobs."});
+        "reason": "candidate", "change_pct": change, "total_change_pct": change / 2.0, "why": "Missing: whole jobs."});
     if !plain.is_empty() {
         one["plain"] = plain.into();
         one["tool_hash"] = "".into();
@@ -811,7 +812,7 @@ fn a_win_on_a_command_waits_until_a_person_asks_for_it() {
         "Policy proven: only a way that was also tested in whole jobs, without harm, is on.",
         &format!("1 of the others win on their command and wait for that proof. `{NAME} policy commands`"),
         "off alpha.f",
-        "It wins on this command: 40.0% shorter in 13 independent examples, and nothing is lost. Nobody has proven an effect on a whole job.\n",
+        "It wins on this command: 20% less to read, a typical output 40% less, in 13 independent examples, and nothing is lost. Nobody has proven an effect on a whole job.\n",
     ] {
         assert!(list.contains(words), "{words} is not in {list}");
     }
@@ -877,7 +878,7 @@ fn a_command_keeps_the_shorter_of_its_ways() {
     release(&home, "five", ways(-68.3, -10.0, -65.9));
     let list = home.say(&["list"]);
     assert!(
-        list.contains("alpha.f is shorter for this command, so it is used. It wins on this command: 65.9% shorter"),
+        list.contains("alpha.f is shorter for this command, so it is used. It wins on this command: 33% less to read, a typical output 66% less, "),
         "{list}"
     );
     home.say(&["unit", "remove", "alpha"]);
@@ -1080,7 +1081,11 @@ fn the_tables_of_the_readme_come_from_the_table_of_choices() {
         .map(|l| l.split('\t').collect())
         .find(|l: &Vec<&str>| l[..2] == ["loss", "html-to-markdown.pasted-page"])
         .unwrap();
-    let minute = format!("Whole jobs cost {}% less with it, and in our tests {}.", &loss[4][1..], loss[3]);
+    let [typical, total] = [loss[4], loss[5]].map(|n| -n.parse::<f64>().unwrap());
+    let minute = format!(
+        "Whole jobs cost {total:.0}% less with it, a typical one {typical:.0}% less, and in our tests {}.",
+        loss[3]
+    );
     assert!(readme.contains(&minute), "run the first minute of the README again, it has to say:\n{minute}");
     for part in page.trim_end().split("\n\n") {
         assert!(pages.contains(part), "the README or docs/TABLES.md has to hold this table:\n{part}");
@@ -1094,14 +1099,13 @@ fn the_numbers_in_the_pictures_come_from_the_table() {
     let table = std::fs::read_to_string(folder.join("tables/today.tsv")).unwrap();
     let of = |kind: &str| table.lines().map(|l| l.split('\t').collect::<Vec<_>>()).find(|l| l[..2] == [kind, "rtk.wc"]);
     let (switch, win) = (of("switch").unwrap(), of("win").unwrap());
-    let shorter = win[4].trim_start_matches('-');
+    let [typical, less] = [win[4], win[5]].map(|change| format!("{:.0}", -change.parse::<f64>().unwrap()));
     let example = &serde_json::from_str::<serde_json::Value>(&words).unwrap()["example"];
     assert_eq!((switch[4], win[2], win[3]), ("on", example["proven"].as_str().unwrap(), "rtk wc -l"));
-    assert_eq!(example["shorter"].to_string(), shorter);
-    let numbers: Vec<&str> = words.split('%').filter_map(|part| part.rsplit([' ', '"']).next()).collect();
-    let (last, all) = numbers.split_last().unwrap();
-    assert!(last.parse::<f64>().is_err() && all.len() > 1);
-    assert!(all.iter().all(|n| *n == shorter), "{all:?} should all be {shorter}");
+    assert_eq!([example["less"].to_string(), example["typical"].to_string()], [less.clone(), typical.clone()]);
+    let mut numbers: Vec<&str> = words.split('%').filter_map(|part| part.rsplit([' ', '"']).next()).collect();
+    assert!(numbers.pop().unwrap().parse::<f64>().is_err() && numbers.contains(&less.as_str()));
+    assert!(numbers.iter().all(|n| [&less, &typical].contains(&&n.to_string())), "{numbers:?}: {less} or {typical}");
 }
 
 #[test]
@@ -1111,7 +1115,7 @@ fn an_update_tells_the_new_verdict_about_a_tool_that_is_not_here() {
         let absent = json!({"test": "jobs", "side": "absent", "function": "change many files", "tool": "absent", "tool_version": "2.0",
             "tool_hash": "f".repeat(64), "examples": 13, "state": state, "reason": reason, "why": format!("the words of {reason}"),
             "loss": {"words": "1 of 9 names are missing"},
-            "saving": {"test": "jobs", "title": "Many files", "jobs": "13 changes", "change_pct": -9.0, "examples": 13}});
+            "saving": {"test": "jobs", "title": "Many files", "jobs": "13 changes", "change_pct": -9.0, "total_change_pct": -8.0, "examples": 13}});
         let choices = [winning("alpha", &alpha, "", -40.0), absent];
         json!({"schema": "ai-tool-bench-best/1", "version": reason, "kind": "invented", "from": "a test", "choices": choices})
     };

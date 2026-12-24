@@ -68,6 +68,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
+      - name: Name the base that the tested merge commit was made on
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: echo "::notice title=base::$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA" --jq '.parents[0].sha')"
       - name: Require success from every gating job
         env:
           TESTS: ${{ needs.test.result }}

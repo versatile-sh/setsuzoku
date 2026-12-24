@@ -1,11 +1,11 @@
 name: A tool is missing
-description: A tool that makes text shorter for an AI and that Renketsu does not know
+description: A tool that makes text shorter for an AI and that Setsuzoku does not know
 labels: ["enhancement"]
 body:
   - type: markdown
     attributes:
       value: |
-        Renketsu calls a tool only after [ai-tool-bench](https://github.com/versatile-sh/ai-tool-bench) has tested it. A tool without a test there starts there.
+        Setsuzoku calls a tool only after [ai-tool-bench](https://github.com/versatile-sh/ai-tool-bench) has tested it. A tool without a test there starts there.
   - type: input
     id: tool
     attributes:
