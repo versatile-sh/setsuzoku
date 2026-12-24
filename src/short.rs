@@ -8,7 +8,9 @@ const ON: &str = "On";
 const ASKS: &str = "Asks you first";
 const WAITS: &str = "Waits for a last proof";
 const ALONE: &str = "Left alone";
-const STATES: [&str; 4] = [ON, ASKS, WAITS, ALONE];
+/// Each state, and its words after a number that is not 1.
+const STATES: [(&str, &str); 4] =
+    [(ON, "on"), (ASKS, "ask you first"), (WAITS, "wait for a last proof"), (ALONE, "left alone")];
 
 pub const TAKEN: &str = "another way is on for the same command";
 
@@ -118,7 +120,7 @@ pub fn of(table: &Table) -> Short {
             },
         ));
     }
-    let mut states: Vec<State> = STATES.iter().map(|state| State { state, entries: Vec::new() }).collect();
+    let mut states: Vec<State> = STATES.iter().map(|(state, _)| State { state, entries: Vec::new() }).collect();
     for (state, entry) in entries {
         states.iter_mut().find(|one| one.state == state).expect("one of the four").entries.push(entry);
     }
@@ -136,8 +138,14 @@ fn measured(why: &str) -> Option<String> {
 }
 
 impl Short {
+    /// One line with the number of each state, an empty line, and then the whole list.
     pub fn markdown(&self) -> String {
-        let mut text = String::from("| Today | Why | Which |\n| --- | --- | --- |\n");
+        let count = |(s, (one, many)): (&State, (&str, &str))| match s.entries.len() {
+            1 => format!("**1** {}", one.to_lowercase()),
+            number => format!("**{number}** {many}"),
+        };
+        let counts: Vec<String> = self.states.iter().zip(STATES).map(count).collect();
+        let mut text = counts.join(" · ") + "\n\n| Today | Why | Which |\n| --- | --- | --- |\n";
         for state in &self.states {
             let mut reasons: Vec<&str> = REASONS.iter().map(|(.., why)| *why).chain([TAKEN]).collect();
             reasons.extend(state.entries.iter().map(|e| e.why).filter(|why| !REASONS.iter().any(|r| r.2 == *why)));

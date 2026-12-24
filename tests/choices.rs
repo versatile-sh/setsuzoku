@@ -1087,7 +1087,11 @@ fn every_way_that_was_tested_has_one_state_and_one_reason() {
     assert_eq!(states.iter().map(|s| s.1).sum::<usize>(), rows("switch") + rows("sentence") + rows("tested"));
     assert_eq!(states[0].1, table.lines().filter(|l| l.starts_with("switch\t") && l.contains("\ton\t")).count());
     let short = home.say(&["table", "short", text(&place)]);
-    assert!(std::fs::read_to_string(folder.join("README.md")).unwrap().contains(&short));
+    let readme = std::fs::read_to_string(folder.join("README.md")).unwrap();
+    let (counts, all) = short.split_once("\n\n").unwrap();
+    assert!(readme.contains(counts) && readme.contains(all), "the README has to hold this list:\n{short}");
+    let numbers: Vec<usize> = counts.split("**").filter_map(|word| word.parse().ok()).collect();
+    assert_eq!(numbers, states.iter().map(|s| s.1).collect::<Vec<_>>());
     assert!(!short.contains("says why"), "a reason without words:\n{short}");
     for (name, why) in [("the skill caveman (", "no saving is proven"), ("ast-grep on a", "it loses something")] {
         assert!(short.lines().any(|l| l.contains(name) && l.contains(why)), "{name}\n{short}");

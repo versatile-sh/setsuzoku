@@ -15,7 +15,7 @@ for (const part of say("page").split("\n\n")) {
   if (!name) throw new Error(`no page has a place for this table:\n${part}`);
   made[name] = part;
 }
-made.short = say("short");
+[made.counts, made.short] = say("short").split("\n\n");
 writeFileSync(`${root}tables/today.json`, `${say("short", "--json")}\n`);
 const most = Number(lines.find(([kind]) => kind === "whole")[1]);
 if (!(most > 0)) throw new Error("the share of a whole job is missing: give the folder results inside a copy of ai-tool-bench");

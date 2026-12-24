@@ -83,7 +83,12 @@ Many tools promise to save tokens for AI coding agents; some do it only for one 
 
 </details>
 
-**Every way that we tested, and why it is on or off:**
+<!-- made: counts -->
+**2** on · **5** ask you first · **9** wait for a last proof · **31** left alone
+<!-- /made -->
+
+<details>
+<summary><b>Every way that we tested, and why it is on or off</b></summary>
 
 <!-- made: short -->
 | Today | Why | Which |
@@ -101,6 +106,8 @@ Many tools promise to save tokens for AI coding agents; some do it only for one 
 <!-- /made -->
 
 In brackets stands what the test measured. `setsuzoku list` says the same for the tools that you have, with the short names that the commands need. [All results, also the bad ones](docs/TABLES.md).
+
+</details>
 
 <details>
 <summary><b>What “proven” means, and what these numbers hold for</b></summary>
