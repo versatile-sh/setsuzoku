@@ -1,0 +1,28 @@
+# Contributing
+
+A command that came back different, a tool that is missing, or a text that got shorter than it should: [open an issue](https://github.com/versatile-sh/renketsu/issues/new/choose), and the form asks for what we need. Everybody here follows the [code of conduct](CODE_OF_CONDUCT.md).
+
+## What belongs here, and what does not
+
+- **Which tool wins is not decided here.** The tables come from [ai-tool-bench](https://github.com/versatile-sh/ai-tool-bench). Do not change a table by hand. If you think that a verdict is wrong, open an issue there.
+- **A new tool is one file** in `units/`. Copy [`units/jq.toml`](units/jq.toml). It names the download, its SHA-256, the licence and the test in the benchmark.
+- **When in doubt, the original output stays.** A change that weakens this will not be taken.
+
+## Requirements
+
+[mise](https://mise.jdx.dev) installs the pinned Rust and Node.js. Semgrep runs from `PATH`. Docker is needed for `build.sh` and for the scripts in `bench/`.
+
+```sh
+mise install
+lefthook install
+```
+
+## Before a pull request
+
+1. `mise run check` passes. It runs rustfmt, clippy, all tests, the lint of the README and Semgrep on new findings. lefthook runs it before every push.
+2. A repair comes with a test that fails without it.
+3. A change of the decision or of the copying of bytes changes [spec/README.md](spec/README.md) and its test files, too.
+
+One concern per commit, and each commit builds. Open the pull request against `main` from a branch of its own.
+
+By sending a change you agree that it is published under the [MIT licence](LICENSE). Send only code that you may give away like this.

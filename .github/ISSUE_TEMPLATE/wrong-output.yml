@@ -1,0 +1,33 @@
+name: A command or a text came back wrong
+description: Something is missing or different, or a command failed that works without Renketsu
+labels: ["bug"]
+body:
+  - type: input
+    id: command
+    attributes:
+      label: The command
+      description: The whole line, as it was typed. Take out anything private.
+    validations:
+      required: true
+  - type: textarea
+    id: explain
+    attributes:
+      label: What Renketsu says about it
+      description: The output of `renketsu explain -- COMMAND` and of `renketsu --version`.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: difference
+    attributes:
+      label: What you wanted, and what you got
+      description: The output without Renketsu and the output with it, or the smallest part that shows the difference.
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Your system
+      placeholder: Ubuntu 24.04, x86-64
+    validations:
+      required: true

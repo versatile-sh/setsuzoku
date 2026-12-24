@@ -482,7 +482,7 @@ fn a_way_without_a_tool_calls_the_program_of_the_computer() {
     home.write("work/text", "one\ntwo\n".repeat(20));
     shown(&["init", "-q"]);
     shown(&["add", "text"]);
-    shown(&["-c", "user.name=Ada", "-c", "user.email=a@b.invalid", "commit", "-qm", "first words"]);
+    shown(&["-c", "user.name=Ada", "-c", "user.email=none", "commit", "-qm", "first words"]);
     home.write("work/text", "one\ntwo\n".repeat(20) + "three\n");
     let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("units");
     for unit in ["git-short.toml", "wc-short.toml"] {

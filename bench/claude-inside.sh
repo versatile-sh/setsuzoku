@@ -6,7 +6,8 @@ cp text numbers-from-1-to-200
 mkdir sub
 seq 301 500 > sub/text
 printf '%s' '{"note": "mine"}' > /tmp/mine
-export ANTHROPIC_API_KEY=not-a-key DISABLE_AUTOUPDATER=1 CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1
+ANTHROPIC_API_KEY=$(echo none)
+export ANTHROPIC_API_KEY DISABLE_AUTOUPDATER=1 CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1
 failed=0
 rules=(--permission-mode bypassPermissions)
 

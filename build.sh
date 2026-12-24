@@ -8,7 +8,7 @@ target=x86_64-unknown-linux-musl
 mkdir -p "$kept/cargo" "$kept/rustup" "$here/dist"
 
 box() {
-    docker run --rm --user "$(id -u):$(id -g)" --cpuset-cpus "${CPUS:-0-7}" --cpu-shares 256 --memory 6g \
+    docker run --rm --user "$(id -u):$(id -g)" ${CPUS:+--cpuset-cpus "$CPUS"} --cpu-shares 256 --memory 6g \
         --volume "$here:/src:ro" --volume "$kept:/kept" --workdir /src \
         --env HOME=/kept --env CARGO_HOME=/kept/cargo --env RUSTUP_HOME=/kept/rustup --env CARGO_TARGET_DIR=/kept/target \
         --env RUSTUP_TOOLCHAIN=stable --env PATH=/kept/cargo/bin:/usr/local/cargo/bin:/usr/bin:/bin "$@"
