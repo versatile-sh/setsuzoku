@@ -17,7 +17,7 @@ command = ["git", "log"]
 flags = ["--", "-n", "--oneline", "--stat"]
 only_reads = true
 exits = [0]
-env = { DO_NOT_TRACK = "1" }
+env = { DO_NOT_TRACK = "1", RTK_DB_PATH = "/dev/null/none", RTK_SUPPRESS_HOOK_WARNING = "1" }
 call = ["{unit}/rtk", "{command}"]
 measured = { test = "rtk-git-log", side = "rtk" }
 
@@ -29,7 +29,7 @@ command = ["git", "diff"]
 flags = ["--", "--stat"]
 only_reads = true
 exits = [0]
-env = { DO_NOT_TRACK = "1" }
+env = { DO_NOT_TRACK = "1", RTK_DB_PATH = "/dev/null/none", RTK_SUPPRESS_HOOK_WARNING = "1" }
 call = ["{unit}/rtk", "{command}"]
 measured = { test = "rtk-git-diff", side = "rtk" }
 
@@ -41,7 +41,7 @@ command = ["git", "show"]
 flags = ["--", "--stat"]
 only_reads = true
 exits = [0]
-env = { DO_NOT_TRACK = "1" }
+env = { DO_NOT_TRACK = "1", RTK_DB_PATH = "/dev/null/none", RTK_SUPPRESS_HOOK_WARNING = "1" }
 call = ["{unit}/rtk", "{command}"]
 measured = { test = "rtk-git-show", side = "rtk" }
 
@@ -52,7 +52,7 @@ way = "instead"
 command = ["git", "status"]
 only_reads = true
 exits = [0]
-env = { DO_NOT_TRACK = "1" }
+env = { DO_NOT_TRACK = "1", RTK_DB_PATH = "/dev/null/none", RTK_SUPPRESS_HOOK_WARNING = "1" }
 call = ["{unit}/rtk", "{command}"]
 measured = { test = "rtk-git-status", side = "rtk" }
 
@@ -63,7 +63,7 @@ way = "instead"
 command = ["git", "branch", "-a"]
 only_reads = true
 exits = [0]
-env = { DO_NOT_TRACK = "1" }
+env = { DO_NOT_TRACK = "1", RTK_DB_PATH = "/dev/null/none", RTK_SUPPRESS_HOOK_WARNING = "1" }
 call = ["{unit}/rtk", "{command}"]
 measured = { test = "rtk-git-branch", side = "rtk" }
 
@@ -75,7 +75,7 @@ command = ["grep"]
 flags = ["-l", "-n"]
 only_reads = true
 exits = [0, 1]
-env = { DO_NOT_TRACK = "1" }
+env = { DO_NOT_TRACK = "1", RTK_DB_PATH = "/dev/null/none", RTK_SUPPRESS_HOOK_WARNING = "1" }
 call = ["{unit}/rtk", "{command}"]
 measured = { test = "rtk-grep", side = "rtk" }
 
@@ -87,7 +87,7 @@ command = ["ls"]
 flags = ["-R"]
 only_reads = true
 exits = [0]
-env = { DO_NOT_TRACK = "1" }
+env = { DO_NOT_TRACK = "1", RTK_DB_PATH = "/dev/null/none", RTK_SUPPRESS_HOOK_WARNING = "1" }
 call = ["{unit}/rtk", "{command}"]
 measured = { test = "rtk-ls", side = "rtk" }
 
@@ -99,7 +99,7 @@ command = ["find"]
 flags = ["-name", "-not", "-path"]
 only_reads = true
 exits = [0]
-env = { DO_NOT_TRACK = "1" }
+env = { DO_NOT_TRACK = "1", RTK_DB_PATH = "/dev/null/none", RTK_SUPPRESS_HOOK_WARNING = "1" }
 call = ["{unit}/rtk", "{command}"]
 measured = { test = "rtk-find", side = "rtk" }
 
@@ -110,7 +110,7 @@ way = "instead"
 command = ["cat"]
 only_reads = true
 exits = [0]
-env = { DO_NOT_TRACK = "1" }
+env = { DO_NOT_TRACK = "1", RTK_DB_PATH = "/dev/null/none", RTK_SUPPRESS_HOOK_WARNING = "1" }
 call = ["{unit}/rtk", "read", "{file}"]
 measured = { test = "rtk-read", side = "rtk" }
 
@@ -121,7 +121,7 @@ way = "instead"
 command = ["diff"]
 only_reads = true
 exits = [0, 1]
-env = { DO_NOT_TRACK = "1" }
+env = { DO_NOT_TRACK = "1", RTK_DB_PATH = "/dev/null/none", RTK_SUPPRESS_HOOK_WARNING = "1" }
 call = ["{unit}/rtk", "{command}"]
 measured = { test = "rtk-diff", side = "rtk" }
 
@@ -132,6 +132,6 @@ way = "instead"
 command = ["wc", "-l"]
 only_reads = true
 exits = [0]
-env = { DO_NOT_TRACK = "1" }
+env = { DO_NOT_TRACK = "1", RTK_DB_PATH = "/dev/null/none", RTK_SUPPRESS_HOOK_WARNING = "1" }
 call = ["{unit}/rtk", "{command}"]
 measured = { test = "rtk-wc", side = "rtk" }

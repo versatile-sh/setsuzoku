@@ -773,6 +773,15 @@ fn a_file_that_is_wrong_changes_nothing() {
 }
 
 #[test]
+fn rtk_says_nothing_beside_its_answer() {
+    let unit =
+        std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("units/rtk.toml")).unwrap();
+    let calls = unit.matches("call = [\"{unit}/rtk\"").count();
+    assert!(calls > 5);
+    assert_eq!(unit.matches("RTK_SUPPRESS_HOOK_WARNING = \"1\"").count(), calls, "its warning would hide every answer");
+}
+
+#[test]
 fn the_table_of_today_switches_nothing_on() {
     let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     let table = std::fs::read_to_string(folder.join("tables/2026-12-24.tsv")).unwrap();
