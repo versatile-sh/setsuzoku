@@ -241,11 +241,21 @@ impl Store {
 
     /// Every installed unit, or the reason why it cannot be used.
     pub fn units(&self) -> Vec<(String, Result<Unit>)> {
+        self.folders(unit::listed)
+    }
+
+    /// The manifest of every installed unit, without a look at its files.
+    #[cfg(screen)]
+    pub fn manifests(&self) -> Vec<(String, Result<Unit>)> {
+        self.folders(|folder| Unit::read(&folder.join("unit.toml")))
+    }
+
+    fn folders(&self, read: impl Fn(&Path) -> Result<Unit>) -> Vec<(String, Result<Unit>)> {
         let folders = std::fs::read_dir(self.root.join("units")).into_iter().flatten().flatten();
         let mut all: Vec<_> = folders
             .map(|e| (e.file_name().to_string_lossy().into_owned(), e.path()))
             .filter(|(name, _)| !name.starts_with('.'))
-            .map(|(name, path)| (name, unit::installed(&path)))
+            .map(|(name, path)| (name, read(&path)))
             .collect();
         all.sort_by(|a, b| a.0.cmp(&b.0));
         all
@@ -289,43 +299,17 @@ impl Store {
     }
 
     pub fn status_with(&self, table: Option<&Table>, state: &State) -> Result<Vec<Status>> {
-        let mut all = Vec::new();
-        let mut of_policy = Vec::new();
-        for (name, unit) in self.units() {
-            let unit = match unit {
-                Ok(unit) => unit,
-                Err(why) => {
-                    all.push(Status {
-                        id: name,
-                        what: String::new(),
-                        on: false,
-                        why,
-                        win: None,
-                        offer: None,
-                        function: None,
-                    });
-                    continue;
-                }
-            };
-            let folder = self.root.join("units").join(&name).join("files");
+        Ok(self.status_of(&self.units(), table, state))
+    }
+
+    /// As `status_with`, for units that were read before.
+    pub fn status_of(&self, units: &[(String, Result<Unit>)], table: Option<&Table>, state: &State) -> Vec<Status> {
+        decide(units, table, state, |name, unit| {
+            let folder = self.root.join("units").join(name).join("files");
             let needed = unit.needed();
-            for entry in &unit.functions {
-                let id = unit.id(entry);
-                let function = needed.clone().and_then(|n| unit.function(entry, &folder, &n));
-                let mut choice = choose(&unit, entry, table, state);
-                if let (true, Err(problem)) = (choice.on, &function) {
-                    (choice.on, choice.why) = (false, format!("cannot run: {problem}"));
-                }
-                let Choice { on, by_policy, why, win, offer } = choice;
-                if on && by_policy {
-                    of_policy.push((all.len(), unit.source.kind == "none"));
-                }
-                all.push(Status { id, what: entry.what.clone(), on, why, win, offer, function: function.ok() });
-            }
-        }
-        keep_the_shorter(&mut all, of_policy);
-        settle_conflicts(&mut all);
-        Ok(all)
+            let function = |entry| needed.clone().and_then(|n| unit.function(entry, &folder, &n));
+            unit.functions.iter().map(function).collect()
+        })
     }
 
     /// Makes the plan again from the state and the installed units.
@@ -339,17 +323,79 @@ impl Store {
         self.current_plan().is_some_and(|name| self.fresh_plan().is_ok_and(|text| hash(&text) != name))
     }
 
+    /// As `is_stale`, for a status that was read before.
+    #[cfg(screen)]
+    pub fn is_stale_for(&self, table: Option<&Table>, status: &[Status]) -> bool {
+        let plan = || plan_of(table, status);
+        self.current_plan().is_some_and(|name| plan().is_ok_and(|text| hash(&text) != name))
+    }
+
     fn fresh_plan(&self) -> Result<Vec<u8>> {
         let state = self.state()?;
-        let version = self.table(&state)?.map_or("none".to_string(), |t| t.version);
-        let on = self.status(&state)?.into_iter().filter(|s| s.on).filter_map(|s| s.function);
-        let on: Vec<Function> = on.filter(|f| f.way != Way::Paste).collect();
-        let text = print(&version, &on);
-        if plan::parse(&text).is_none_or(|p| p.functions != on) {
-            return Err("the plan that was made cannot be read back, so the old one stays".into());
-        }
-        Ok(text)
+        let table = self.table(&state)?;
+        plan_of(table.as_ref(), &self.status_with(table.as_ref(), &state)?)
     }
+}
+
+/// The plan that holds what is on.
+fn plan_of(table: Option<&Table>, status: &[Status]) -> Result<Vec<u8>> {
+    let version = table.map_or("none", |t| &t.version);
+    let on = status.iter().filter(|s| s.on).filter_map(|s| s.function.as_ref());
+    let on: Vec<Function> = on.filter(|f| f.way != Way::Paste).cloned().collect();
+    let text = print(version, &on);
+    if plan::parse(&text).is_none_or(|p| p.functions != on) {
+        return Err("the plan that was made cannot be read back, so the old one stays".into());
+    }
+    Ok(text)
+}
+
+/// What the table and the switches say, before any program is looked at. It tells what a key may still change.
+#[cfg(screen)]
+pub fn promised(units: &[(String, Result<Unit>)], table: Option<&Table>, state: &State) -> Vec<Status> {
+    decide(units, table, state, |_, unit| unit.functions.iter().map(|entry| unit.shape(entry)).collect())
+}
+
+/// The one rule for what is on. `look` gives for each function of a unit what would run, or why it cannot.
+fn decide(
+    units: &[(String, Result<Unit>)],
+    table: Option<&Table>,
+    state: &State,
+    look: impl Fn(&str, &Unit) -> Vec<Result<Function>>,
+) -> Vec<Status> {
+    let mut all = Vec::new();
+    let mut of_policy = Vec::new();
+    for (name, unit) in units {
+        let unit = match unit {
+            Ok(unit) => unit,
+            Err(why) => {
+                all.push(Status {
+                    id: name.clone(),
+                    what: String::new(),
+                    on: false,
+                    why: why.clone(),
+                    win: None,
+                    offer: None,
+                    function: None,
+                });
+                continue;
+            }
+        };
+        for (entry, function) in unit.functions.iter().zip(look(name, unit)) {
+            let id = unit.id(entry);
+            let mut choice = choose(unit, entry, table, state);
+            if let (true, Err(problem)) = (choice.on, &function) {
+                (choice.on, choice.why) = (false, format!("cannot run: {problem}"));
+            }
+            let Choice { on, by_policy, why, win, offer } = choice;
+            if on && by_policy {
+                of_policy.push((all.len(), unit.source.kind == "none"));
+            }
+            all.push(Status { id, what: entry.what.clone(), on, why, win, offer, function: function.ok() });
+        }
+    }
+    keep_the_shorter(&mut all, of_policy);
+    settle_conflicts(&mut all);
+    all
 }
 
 pub fn is_older_than_a_month(path: &Path) -> bool {

@@ -34,6 +34,13 @@ jobs:
       - run: cargo fmt --check
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo test --locked
+      - name: Build without the screen, by its feature and without its folder
+        run: |
+          cargo build --locked --no-default-features
+          mv src/screen "$RUNNER_TEMP/screen"
+          cargo build --locked
+          cargo clippy --locked --all-targets -- -D warnings
+          mv "$RUNNER_TEMP/screen" src/screen
 
   build:
     name: build the file that people install, and try it
