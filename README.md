@@ -308,7 +308,7 @@ Your command always runs first, unchanged, under your own rules. If a tool is pr
   <img src="docs/assets/section-add-a-tool-light.svg" alt="Add a tool" width="100%">
 </picture>
 
-A tool is one text file in `units/`. It says where the tool comes from, its SHA-256, its licence, and for each function the command, the flags and the call. [`units/jq.toml`](units/jq.toml) is a short example. The line `measured` names the test in the benchmark, and without a test the tool stays off.
+A tool is one text file in `units/`. It says where the tool comes from, its SHA-256, its licence, and for each function the command, the flags and the call. [`units/jq.toml`](units/jq.toml) is a short example. The line `measured` names the test in the benchmark, and without a test the tool stays off. A function for the start of a session can name a file with its words, `text = "FILE"`, in place of a call. A function that reads a text can name a call that makes the original again, `back = [...]`; Setsuzoku runs it each time, and when one byte differs you get the original. For JSON, `same = "json"` lets the spacing differ and nothing else.
 
 <p align="center">
   <picture>

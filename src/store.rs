@@ -480,6 +480,16 @@ pub fn print(table: &str, functions: &[Function]) -> Vec<u8> {
                 line(name, &words.iter().map(Vec::as_slice).collect::<Vec<_>>());
             }
         }
+        if let Some((same, words)) = &f.back {
+            let same: &[u8] = match same {
+                plan::Same::Bytes => b"bytes",
+                plan::Same::Json => b"json",
+            };
+            line("back", &[&[same], words.iter().map(Vec::as_slice).collect::<Vec<_>>().as_slice()].concat());
+        }
+        if let Some(path) = &f.text {
+            line("text", &[path]);
+        }
         if let Some((kind, least, most)) = f.output {
             let kind: &[u8] = match kind {
                 plan::Kind::Json => b"json",

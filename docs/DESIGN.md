@@ -265,7 +265,7 @@ Three of them need care, because the plain change can lose something. Their call
 | Way | Why, or why not |
 | --- | --- |
 | **Print it, and the person puts it into the instructions** | chosen: it is the place that was measured, and a table cannot speak to an agent |
-| Let the hook say it at the start of a session | another place than the measured one. And whoever changes a table could then give orders to the agent |
+| Let the hook say it at the start of a session | another place than the measured one. And whoever changes a table could then give orders to the agent. A unit may do it with `text`, because its file has a fixed hash and the person installs it |
 | Write it into `CLAUDE.md` during `setup` | the measured place, but the file belongs to the person, and taking a line out again can go wrong |
 
 The second way becomes possible when a test has a side that does exactly this, and when tables are signed.

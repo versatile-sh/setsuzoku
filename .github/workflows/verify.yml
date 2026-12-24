@@ -43,6 +43,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Take the package of our own flavours away, because the program must build without it
+        run: if [ -d flavors ]; then mv flavors "$RUNNER_TEMP"; fi
       - run: ./build.sh
       - run: ./demo/run.sh
       - name: Install from the built files into an empty home folder
