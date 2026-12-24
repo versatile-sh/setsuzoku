@@ -2,7 +2,21 @@
 
 *Working name.* One wrapper around the tools that promise to save tokens for AI coding agents. For each command it asks a table: is a tool **proven** to help here? If yes, it calls that tool, unchanged. If not, your command runs as if nothing were installed.
 
-**Today the table switches nothing on.** Of 23 functions of nine tools, none is proven to help in the published results of [ai-tool-bench](https://github.com/versatile-sh/ai-tool-bench). So the wrapper changes nothing, and that is the right answer. There is no reason to install it yet.
+## What it takes over today
+
+**None of 23.** The wrapper knows 23 calls of nine tools. The table is made from the results of [ai-tool-bench](https://github.com/versatile-sh/ai-tool-bench), and none of the calls has passed every question there. So today every command passes through untouched, and there is no reason to install this yet.
+
+| Calls | Where they stand |
+| --- | --- |
+| **2 are close:** `jq -c` for a JSON file, `rtk wc -l` | shorter, and no fact is lost. No whole job with Claude has used them yet |
+| 9 lose information | rtk for `find`, `ls`, `git log`, `git diff` and `git show`, the outline of ast-grep, html-to-markdown, both forms of esbuild |
+| 2 only do what a plain way does as well | rtk for `git status` prints the same as `git status -sb`; toon is not proven to beat `jq -c` |
+| 5 save nothing that is proven | rtk for `grep`, `cat` and `diff`, both forms of difftastic |
+| 5 have no test yet | rtk for `git branch -a`, the three texts of caveman, ponytail |
+
+You can switch one on yourself, for example `ai-tool-select switch jq.json-compact on`. The list then says that it was you.
+
+**What happens to every other call:** nothing. The wrapper becomes your command, with the same output, errors and exit code.
 
 ## Try it
 
@@ -24,16 +38,18 @@ ai-tool-select list                              # every function: on or off, an
 ai-tool-select explain -- cat data.json          # what would happen with this command
 ```
 
-`list` answers like this:
-
-```
-0 of 1 functions are on. Every command passes through unchanged.
-
-off jq.json-compact  a JSON file without the spacing
-    only a candidate: tokens -19.3% against raw with quality held, 16 independent examples, but no model was asked whether a job still succeeds
-```
+`list` shows every function, on or off, with the reason from the benchmark.
 
 You have the last word. `switch FUNCTION on|off|auto` overrules the table, `back` undoes the last change, and `off` stops everything at once.
+
+### When there are new results
+
+```sh
+ai-tool-select update PATH/ai-tool-bench/results --look   # what would change, and why
+ai-tool-select update PATH/ai-tool-bench/results          # use it from the next session on
+```
+
+The table is made again from `best.json`, the file in which the benchmark says what is best for what. A tool that won goes on. A tool that lost its proof goes off. Nobody writes a table by hand.
 
 ### Claude Code
 
@@ -43,24 +59,22 @@ ai-tool-select setup --yes    # makes it
 ai-tool-select removal --yes  # takes it back, byte for byte
 ```
 
-It works only on simple Bash commands, and only if Claude Code asks no questions about Bash. A changed command would bring up a question that the original does not. A running session keeps its choices; a change counts from the next one.
+Your command always runs first, unchanged, under your own rules. If a tool is proven for it, Claude then reads the shorter text of the tool. So no new question about permission comes up. Commands with a pipe, a variable or a star are left alone. A running session keeps its choices; a change counts from the next one.
 
 ## What you can rely on
 
 - **Nothing chosen, nothing changed.** The wrapper becomes your command: same output, same errors, same order, same exit code, same signals.
-- **A tool that fails was never there.** If it crashes, takes too long or gives a wrong exit code, your command runs.
+- **A tool that fails was never there.** If it crashes, takes too long, gives a wrong exit code or a text that is not shorter, the original output stays.
 - **A table cannot bring in a program.** It can only say on or off for tools that you installed, in the version that was measured.
 - **Tools stay the originals.** We copy no code and change nothing in them. Each has its own licence; the list is in the [design](docs/DESIGN.md#licences).
 
 ## Add a tool
 
-Write one file in `units/`. It says where the tool comes from, its SHA-256, its licence, and for each function the command, the flags and the call. [`units/jq.toml`](units/jq.toml) is a short example. Then make the table again:
+Write one file in `units/`. It says where the tool comes from, its SHA-256, its licence, and for each function the command, the flags and the call. [`units/jq.toml`](units/jq.toml) is a short example. The line `measured` names the test in the benchmark. The table in this repository is made like this:
 
 ```sh
-ai-tool-select table make --results PATH/ai-tool-bench/results --units units --version 2026-12-24 > tables/2026-12-24.tsv
+ai-tool-select table make PATH/ai-tool-bench/results --units units > tables/2026-12-24.tsv
 ```
-
-Nobody writes a table by hand.
 
 ## Check it yourself
 

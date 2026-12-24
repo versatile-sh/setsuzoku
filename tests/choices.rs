@@ -476,6 +476,24 @@ fn an_update_follows_the_file_of_the_benchmark() {
 }
 
 #[test]
+fn a_proof_for_some_kinds_of_question_is_not_enough_for_a_command() {
+    let (home, hash) = tested();
+    let place = home.path("best.json");
+    for (kinds, state) in [
+        (json!([{"name": "paths", "state": "on"}, {"name": "callers", "state": "off"}]), "off"),
+        (json!([{"name": "paths", "state": "on"}]), "on"),
+        (json!([{"name": "paths", "state": "off"}]), "off"),
+    ] {
+        let mut file = best(&hash, "on", "proven");
+        file["choices"][0]["kinds"] = kinds;
+        std::fs::write(&place, file.to_string()).unwrap();
+        home.say(&["update", text(&place), "--invented"]);
+        let table = home.say(&["list"]);
+        assert_eq!(table.contains("proven only for"), state == "off", "{table}");
+    }
+}
+
+#[test]
 fn a_file_that_is_wrong_changes_nothing() {
     let (home, hash) = tested();
     let place = home.path("best.json");

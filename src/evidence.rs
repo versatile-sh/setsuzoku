@@ -30,6 +30,29 @@ struct Choice {
     examples: u64,
     state: String,
     why: String,
+    #[serde(default)]
+    kinds: Vec<Kind>,
+}
+
+/// One kind of question inside a test; the tool can be proven for one kind and not for another.
+#[derive(Deserialize)]
+struct Kind {
+    name: String,
+    state: String,
+}
+
+impl Choice {
+    /// A command does not say which kind of question it answers, so a proof for some kinds only is not enough here.
+    fn answer(&self) -> (bool, String) {
+        let on = self.state == "on" && !self.function.is_empty();
+        if !on || self.kinds.iter().all(|kind| kind.state == "on") {
+            return (on, self.why.clone());
+        }
+        let won: Vec<&str> =
+            self.kinds.iter().filter(|kind| kind.state == "on").map(|kind| kind.name.as_str()).collect();
+        let won = if won.is_empty() { "the whole test and no kind of question alone".into() } else { won.join(", ") };
+        (false, format!("proven only for {won}, and a command does not say what it is about"))
+    }
 }
 
 /// Makes the table for these units from the file, or from the folder with results that holds it.
@@ -69,7 +92,7 @@ fn follow(bytes: &[u8], units: &[Unit]) -> Result<Table> {
                 (_, Some(choice)) if choice.tool_hash != unit.source.hash => {
                     (false, format!("the test measured another version than {}", unit.version))
                 }
-                (_, Some(choice)) => (choice.state == "on" && !choice.function.is_empty(), choice.why.clone()),
+                (_, Some(choice)) => choice.answer(),
             };
             switches.push(Switch {
                 id: unit.id(entry),

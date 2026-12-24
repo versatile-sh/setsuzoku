@@ -4,9 +4,10 @@ State: 24 December 2026. The name `ai-tool-select` is a working name.
 
 ## In short
 
-- The program is a wrapper. It looks at one command, asks a local table whether a tool is proven for it, and then calls that tool unchanged. In every other case it becomes the original command.
+- The program is a wrapper. It looks at one command, asks a local table whether a tool is proven for it, and then calls that tool unchanged. In every other case nothing changes.
+- The table is made by a program from one file of the benchmark, `best.json`. The rule for on and off is in the benchmark and nowhere else.
 - A tool is a text file plus the unchanged original program. The table is a text file that only says on or off. Neither needs a new build.
-- **Today 0 of 23 functions are on.** No published result of ai-tool-bench proves a win, so the right answer is to change nothing.
+- **Today the table switches on none of 23 functions.** Two are close, `jq -c` and `rtk wc -l`: they pass every question about their output, and no whole job with Claude has used them yet.
 - "Best in every case" is a claim that nobody can promise in advance. Our own checks show ways in which it fails. This page says what has to be measured before we may say it.
 
 ## Parts
@@ -18,6 +19,7 @@ State: 24 December 2026. The name `ai-tool-select` is a working name.
 | Plan | the functions that are on, installed and unchanged | anything else |
 | `src/plan.rs` | how to read a plan and choose | files and processes |
 | `src/run.rs` | how to start programs and hand on bytes, exit codes and signals | tables and tools |
+| `src/evidence.rs` | how to turn `best.json` into a table | the rule for on and off |
 | `src/claude.rs` | the hooks and the settings of Claude Code | everything about tools |
 
 The table names functions such as `rtk.git-log`. A line counts only when the installed tool has the version and the hash that were measured. So a table can never bring in a program. The worst thing a wrong table can do is to switch on a function of a tool that you installed yourself.
@@ -52,30 +54,38 @@ Read for this on 24 December 2026: the page on shims of [mise](https://mise.jdx.
 
 A function works in one of three ways. `instead`: the tool runs in place of the command. `filter`: the command runs, and the tool reads its output. `session`: the tool speaks once, when a session starts.
 
-A filter gets the output only if the command ended with exit code 0 and the output has the kind and size that were measured. If the command takes longer than two seconds, its output flows on unchanged.
+A filter gets the output only if the command ended with exit code 0 and the output has the kind and size that were measured. If the command takes longer than two seconds, its output flows on unchanged. A text that is not shorter than the original is thrown away.
 
-Where the wrapper can be noticed:
+Where the wrapper can be noticed, when it is used on a command line:
 
 - If a tool fails, the user waits for the tool and then for the original.
 - A filter gives the output at the end of the command and not bit by bit, for at most two seconds.
 - When somebody sends a signal to the whole group of processes, a tool can get it twice. Signals from the terminal come once.
-- A changed command is started without the shell, so an alias or a shell function with the same name does not count.
+- A tool is started without the shell, so an alias or a shell function with the same name does not count.
 - A line with a pipe, a variable or a star would need a whole shell. Such lines are left alone. That covers many real commands; how many is not measured.
 - The "kind of request" is not looked at, because no test measures it yet.
 - A file that was changed on purpose without a trace in size, times and number is not noticed in a call. `list` and `renew` read the whole file and notice it.
 
 ## Claude Code
 
-The setup writes two hooks into the settings: one at the start of a session, one before each Bash command. It shows the change first. Taking it back gives the old bytes back. If somebody changed the file since, only our two hooks go away.
+The setup writes two hooks into the settings: one at the start of a session, one **after** each Bash command. It shows the change first. Taking it back gives the old bytes back. If somebody changed the file since, only our two hooks go away.
 
-What we learned from the real program (2.1.357, in a container without network, with a scripted model, so no model was asked):
+The command of the agent always runs first, untouched, under the rules of the user. Then the hook looks at it. If a function is on for this command, the tool runs, and Claude reads the shorter text in place of the original (`updatedToolOutput`). So:
 
-- **A changed command is judged anew.** `wc -l text` needs no permission in the normal mode. The same command behind a wrapper does, and without a person it is refused. So the hook changes a command only if the mode asks no questions (`bypassPermissions`), or if the settings allow all of Bash. A rule to forbid or to ask that may be about the command keeps the wrapper away too. The wrapper never answers a question about permission.
-- **A hook is not told about every rule.** We tried it: with `--disallowedTools "Bash(wc:*)"` the changed `wc` ran, although the user had forbidden it. Now the hook looks at the command line of Claude Code and stays away when it holds such rules. A rule that a person adds while the session runs, or a rule inside a plugin or an agent, stays unseen. **This gap is open**, and it is the main reason to move to the other hook described below.
+- **No new question can come up, and no rule is passed by.** Claude Code judges the original command, because nothing changed it. A forbidden command never runs, and then the hook is not called.
+- **The original is always there.** If the tool fails, takes too long, writes an error or gives a text that is not shorter, the original output stays.
+- A function of the kind `instead` runs the work a second time, inside the tool. That is allowed only for commands that read and change nothing. A command that took more than one second is left alone.
+- A filter that reads the file itself first checks that the file still holds what the command printed.
+- An output that is cut, stored in a file, stopped, an image, or that carries a field we do not know stays as it is.
+- The tool runs as a hook. If the user has Bash in a sandbox, the hook is outside of it, like every hook.
+
+The first form of this program changed the command before it ran. It lost for a reason that we measured: a changed command is judged anew. `wc -l text` needs no permission in the normal mode, and the same command behind a wrapper does. And with `--disallowedTools "Bash(wc:*)"` the changed `wc` ran, although the user had forbidden it. That form could help only users who allow every command, and it had to guess the rules of the others.
+
+`bench/claude.sh` checks all of this with the real program (2.1.355, in a container without network, with a scripted model, so no model was asked). It also shows:
+
 - The beginning of the talk (system text and tools) is the same with and without the setup, so the setup does not disturb the stored beginning that makes later requests cheaper.
 - A new table in the middle of a session changes nothing in that session.
-
-A better place for filters is the hook after a command. There the original command runs with its original permissions, and the hook replaces what the model reads. The documentation of Claude Code describes it (`updatedToolOutput`). It is the first thing to build next.
+- After `cd`, the tool works in the new folder.
 
 ## Is one wrapper "best in every case"?
 
@@ -90,7 +100,7 @@ The idea: if we know the best tool for each thing, a wrapper that picks it must 
 | 8 | -11% | 0% | 34% |
 | 23 | -15% | 0% | 69% |
 
-With 23 functions, a win of 15% can be nothing. In our published results on output size the danger is small, because the tools differ much there. We chose the smallest output in one half of the examples and looked at the other half: the number moved by at most two points, but in up to 24% of the cuts the other half would have chosen another way. For the cost of whole jobs we expect smaller differences and more luck. So **a choice must be confirmed on jobs that nobody used to choose.**
+With 23 functions, a win of 15% can be nothing. In our published results on output size the danger is small, because the tools differ much there. We chose the smallest output in one half of the examples and looked at the other half: the number moved by at most two points, but in up to 24% of the cuts the other half would have chosen another way. For the cost of whole jobs we expect smaller differences and more luck. So **the test has to be stricter the more functions there are.** The benchmark corrects for the number of functions that it tests at once.
 
 **2. Tools disturb each other.** We chained real tools on real files (`bench/together.sh`):
 
@@ -105,32 +115,44 @@ So two gains do not add up, and a pair can lose everything without an error. The
 
 **3. The stored beginning.** A change of the beginning of the talk makes the provider of the model read it again at full price. We checked that the setup does not change it. Text from a tool at the start of a session comes after it, and costs what its own words cost.
 
-**4. The wrapper costs time.** Every simple command pays for the hook, also when nothing is chosen. Numbers are below.
+**4. The wrapper costs time.** Every Bash command pays for the hook, also when nothing is chosen. Numbers are below.
 
 And there is a limit that no test removes: "every case" has no end. The most we could ever say is "not worse than each single tool in each kind of job that we measured, within a margin".
 
 ## The rule for "on"
 
-`ai-tool-select table make` applies it. A function is on only if all of this holds:
+**It is not here.** The benchmark asks eleven questions about each tool in each test, and writes the answers into `results/best.json`: on or off, the first question that failed, and a sentence for people. Its method page has [the list](https://github.com/versatile-sh/ai-tool-bench/blob/main/docs/METHOD.md#when-a-tool-should-be-called). Two rules in two places would drift apart.
 
-1. A test of ai-tool-bench measured this function, in this version, with this hash. A test about many commands does not count for one of them.
-2. Quality is **held** in every measure of the test. "Not proven worse" is not enough.
-3. The saving is proven against no tool, with at least 6 examples that do not resemble each other, and it does not hang on one example.
-4. It is also better than the simplest other way in the test, if that way holds quality too.
-5. A model did whole jobs in the test. Without a model, a function is at most a candidate, and a candidate is off.
-6. A second test with other libraries, which nobody used to choose, says the same.
+This program adds only what the benchmark cannot know:
 
-Today's table, `tables/2026-12-24.tsv`, comes from the published results at commit `94d9a8b`:
+- The hash of the installed tool must be the hash that was measured.
+- A function counts only if its description names the test and the side.
+- Two functions that fit one command are as good as none.
 
-| Functions | Why off |
-| --- | --- |
-| rtk, 11 functions | one independent example for each command, and 6 are needed |
-| esbuild 2, difftastic 2, ast-grep, html-to-markdown | quality is not proven to hold: information is missing |
-| toon | `jq -c` saves too, and toon is not proven better |
-| `jq -c` | a candidate: 19.3% fewer tokens with quality held, but no model was asked |
-| caveman 3, ponytail | the benchmark measures the whole plugin, not only its start text |
+The table of 24 December 2026, made by `table make` from the results of that day:
 
-**What the benchmark needs so that anything can ever be on:** one test for each function, with 6 or more independent examples, and a second set of libraries that stays closed until the choice is made.
+| Reason | Functions | Which |
+| --- | ---: | --- |
+| on | 0 | |
+| shorter, nothing lost, but no whole job with Claude | 2 | `jq.json-compact`, `rtk.wc` |
+| something is lost | 9 | `rtk.find`, `rtk.ls`, `rtk.git-log`, `rtk.git-diff`, `rtk.git-show`, `ast-grep.outline`, `html-to-markdown.page`, `esbuild.js-minify`, `esbuild.js-whitespace` |
+| a simple way is as good | 2 | `rtk.git-status`, `toon.json` |
+| no saving is proven | 5 | `rtk.grep`, `rtk.read`, `rtk.diff`, `difftastic.git-diff`, `difftastic.git-diff-inline` |
+| no test | 5 | `rtk.git-branch`, `caveman.caveman`, `caveman.ultracave`, `caveman.megacave`, `ponytail.rules` |
+
+The added time of a tool is not measured yet, so no row says anything about it.
+
+A test can have kinds of question, such as "who calls this function". The benchmark then says on or off for each kind. A command does not show which kind it belongs to. So this program calls a tool only if it is on for all kinds. A narrower rule, such as "only in a large project", needs a test that has the size of the project as a kind.
+
+## After each new result
+
+```sh
+ai-tool-select update PATH/ai-tool-bench/results
+```
+
+This reads `best.json`, makes the table, prints what goes on and off and why, and installs it. `--look` stops after printing. Without news nothing is written. A session that runs keeps its choices, and the next one gets the new ones. `back` undoes it.
+
+A file that is broken, has another form or holds one row twice changes nothing. A file with invented numbers is refused without `--invented`. `tests/choices.rs` walks through three releases with invented numbers: not proven, proven, proof lost. Three sessions that start in between each keep what they started with.
 
 ## The benchmark of the wrapper (not built)
 
@@ -191,20 +213,20 @@ Not built. Sizes are a guess: small is under 200 lines, medium under 800.
 
 | What | Where it goes | Size |
 | --- | --- | --- |
-| Filters in the hook after a command, which removes the question of permission | `src/claude.rs`; the choice and the filter stay | small |
 | Fetching tables, with a signature | a new step before `table use`, which stays the only way in. From The Update Framework: a version number never goes down, a table has an end date, the last good one stays when anything is wrong | medium, and somebody has to guard a key |
-| Automatic updates | a timer that calls the same step; needs a way to say no | small |
+| Automatic updates | a timer that calls `update`; needs a way to say no | small |
 | Going back over the network | a new table with a higher number and the old content | none, once tables are signed |
-| Against switches that go to and fro | in `table make`: a function goes on only when confirmed. It goes off when quality is lost, or when two releases in a row no longer prove the win | small |
 | The benchmark of the wrapper | in ai-tool-bench, as sides of its test with whole jobs | medium, plus the cost above |
 | Other agents than Claude Code | a file beside `src/claude.rs` | small for each |
+
+## Decided
+
+- One rule, in the benchmark. "Off" counts at once, also in the middle of a session. Every other change waits for the next session.
+- A user may switch on a function that is not proven. The list says "switched on by you".
+- One test for each function in the benchmark. jq is a unit, because it is the simplest way that toon has to beat.
+- Rust first. The parts in Rattle wait until the recordings of the benchmark are done.
 
 ## Decisions for the owner
 
 1. **The name.**
-2. **Permissions.** Today the wrapper acts only where no question can come up. That is safe, and for many users it means never. The way out is the hook after a command.
-3. **One test for each function** in the benchmark, and libraries that stay closed for the choice. Without this the table stays empty.
-4. **May a user switch on a function that is not proven?** Today yes, and the list says "switched on by you".
-5. **Off counts at once,** also in the middle of a session. Every other change waits for the next session.
-6. **jq as a unit.** It is no AI tool, but it is the simplest way that toon has to beat.
-7. **Rattle:** build its compiler after the recordings, or leave it at the finding above.
+2. **Whole jobs with Claude.** A function is on only when Claude did whole jobs with that version of the tool and nothing got worse. Without these sessions every function stays off, and they cost money.

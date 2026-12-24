@@ -1,28 +1,28 @@
 ai-tool-select-table	1
-version	2026-12-24
+version	2852c0c00301
 kind	measured
-from	ai-tool-bench, 94d9a8b, results sha256 18d426d74772599082b03c499a7beee6de9d94b2539c6bac5598ef69b865860f
-switch	ast-grep.outline	0.51.4	a2030b4b2751ae86be87c8943ae8d136c0ca4756b5ebf47e9fd23f5a5f386826	off	ast-grep-outline	16	quality is not proven to hold: information still visible, 641 of 695
+from	results sha256 2852c0c00301b281d8dcb0e2477c92b48bbbc81a936b64931bb0a7aa7b427f73
+switch	ast-grep.outline	0.51.4	a2030b4b2751ae86be87c8943ae8d136c0ca4756b5ebf47e9fd23f5a5f386826	off	ast-grep-outline	16	The output is smaller, but something is lost.
 switch	caveman.caveman	5.1.0	35c0b3066f039a5e49f07faec2585270da15e37f	off	-	0	no test has measured this call
 switch	caveman.megacave	5.1.0	35c0b3066f039a5e49f07faec2585270da15e37f	off	-	0	no test has measured this call
 switch	caveman.ultracave	5.1.0	35c0b3066f039a5e49f07faec2585270da15e37f	off	-	0	no test has measured this call
-switch	difftastic.git-diff	0.72.0	27b9c1fe038a95682eed241265a3cacb781227730f106104b617e10067d38ff4	off	difftastic-diff	40	quality is not proven to hold: information still visible, 1911 of 3013
-switch	difftastic.git-diff-inline	0.72.0	27b9c1fe038a95682eed241265a3cacb781227730f106104b617e10067d38ff4	off	difftastic-diff	40	quality is not proven to hold: information still visible, 3006 of 3013
-switch	esbuild.js-minify	0.28.2	9573bb2233aab0f9ea7647d5cca9726113cc1768de61d66b17267f4db84488f6	off	esbuild-minify	9	quality is not proven to hold: information still visible, 1758 of 2333
-switch	esbuild.js-whitespace	0.28.2	9573bb2233aab0f9ea7647d5cca9726113cc1768de61d66b17267f4db84488f6	off	esbuild-minify	9	quality is not proven to hold: information still visible, 1785 of 2333
-switch	html-to-markdown.page	2.5.3	a6e92fbbfc91d5288888a43c76da73f2d91ee447994892678174252406e11d65	off	html-to-markdown	7	quality is not proven to hold: information still visible, 1671 of 1690
-switch	jq.json-compact	1.8.1	020468de7539ce70ef1bceaf7cde2e8c4f2ca6c3afb84642aabc5c97d9fc2a0d	off	toon-json	16	only a candidate: tokens -19.3% against raw with quality held, 16 independent examples, but no model was asked whether a job still succeeds
+switch	difftastic.git-diff	0.72.0	27b9c1fe038a95682eed241265a3cacb781227730f106104b617e10067d38ff4	off	difftastic-diff	40	No saving against git-diff is proven.
+switch	difftastic.git-diff-inline	0.72.0	27b9c1fe038a95682eed241265a3cacb781227730f106104b617e10067d38ff4	off	difftastic-diff	40	No saving against git-diff is proven.
+switch	esbuild.js-minify	0.28.2	9573bb2233aab0f9ea7647d5cca9726113cc1768de61d66b17267f4db84488f6	off	esbuild-minify	9	The output is smaller, but something is lost.
+switch	esbuild.js-whitespace	0.28.2	9573bb2233aab0f9ea7647d5cca9726113cc1768de61d66b17267f4db84488f6	off	esbuild-minify	9	The output is smaller, but something is lost.
+switch	html-to-markdown.page	2.5.3	a6e92fbbfc91d5288888a43c76da73f2d91ee447994892678174252406e11d65	off	html-to-markdown	7	The output is smaller, but something is lost.
+switch	jq.json-compact	1.8.1	020468de7539ce70ef1bceaf7cde2e8c4f2ca6c3afb84642aabc5c97d9fc2a0d	off	toon-json	16	19.3% less than raw in 16 independent examples, and nothing is lost. Whole jobs with Claude are not tested yet.
 switch	ponytail.rules	5.4.0	4b36f09c2754e7663f93afe1ee8b79b684e59356	off	-	0	no test has measured this call
-switch	rtk.diff	1.4.0	73a40ba6c7a1c4d2dc92f59976dfb043203e52d714d20efc906297a254a7a838	off	rtk-commands	1	no answer for this command alone: 1 of the 12 independent examples in rtk-commands are about it, and 6 are needed
-switch	rtk.find	1.4.0	73a40ba6c7a1c4d2dc92f59976dfb043203e52d714d20efc906297a254a7a838	off	rtk-commands	1	no answer for this command alone: 1 of the 12 independent examples in rtk-commands are about it, and 6 are needed
-switch	rtk.git-branch	1.4.0	73a40ba6c7a1c4d2dc92f59976dfb043203e52d714d20efc906297a254a7a838	off	rtk-commands	1	no answer for this command alone: 1 of the 12 independent examples in rtk-commands are about it, and 6 are needed
-switch	rtk.git-diff	1.4.0	73a40ba6c7a1c4d2dc92f59976dfb043203e52d714d20efc906297a254a7a838	off	rtk-commands	1	no answer for this command alone: 1 of the 12 independent examples in rtk-commands are about it, and 6 are needed
-switch	rtk.git-log	1.4.0	73a40ba6c7a1c4d2dc92f59976dfb043203e52d714d20efc906297a254a7a838	off	rtk-commands	1	no answer for this command alone: 1 of the 12 independent examples in rtk-commands are about it, and 6 are needed
-switch	rtk.git-show	1.4.0	73a40ba6c7a1c4d2dc92f59976dfb043203e52d714d20efc906297a254a7a838	off	rtk-commands	1	no answer for this command alone: 1 of the 12 independent examples in rtk-commands are about it, and 6 are needed
-switch	rtk.git-status	1.4.0	73a40ba6c7a1c4d2dc92f59976dfb043203e52d714d20efc906297a254a7a838	off	rtk-commands	1	no answer for this command alone: 1 of the 12 independent examples in rtk-commands are about it, and 6 are needed
-switch	rtk.grep	1.4.0	73a40ba6c7a1c4d2dc92f59976dfb043203e52d714d20efc906297a254a7a838	off	rtk-commands	1	no answer for this command alone: 1 of the 12 independent examples in rtk-commands are about it, and 6 are needed
-switch	rtk.ls	1.4.0	73a40ba6c7a1c4d2dc92f59976dfb043203e52d714d20efc906297a254a7a838	off	rtk-commands	1	no answer for this command alone: 1 of the 12 independent examples in rtk-commands are about it, and 6 are needed
-switch	rtk.read	1.4.0	73a40ba6c7a1c4d2dc92f59976dfb043203e52d714d20efc906297a254a7a838	off	rtk-commands	1	no answer for this command alone: 1 of the 12 independent examples in rtk-commands are about it, and 6 are needed
-switch	rtk.wc	1.4.0	73a40ba6c7a1c4d2dc92f59976dfb043203e52d714d20efc906297a254a7a838	off	rtk-commands	1	no answer for this command alone: 1 of the 12 independent examples in rtk-commands are about it, and 6 are needed
-switch	toon.json	4.4.0	d1840d9c07b108b97311498052ebb68b68e0414a3a84e6d04f4ea2588fb98064	off	toon-json	16	the simpler way jq-compact saves too, and the test does not prove that this is better
+switch	rtk.diff	1.4.0	73a40ba6c7a1c4d2dc92f59976dfb043203e52d714d20efc906297a254a7a838	off	rtk-diff	10	No saving against raw is proven.
+switch	rtk.find	1.4.0	73a40ba6c7a1c4d2dc92f59976dfb043203e52d714d20efc906297a254a7a838	off	rtk-find	13	The output is smaller, but something is lost.
+switch	rtk.git-branch	1.4.0	73a40ba6c7a1c4d2dc92f59976dfb043203e52d714d20efc906297a254a7a838	off	rtk-git-branch	0	there is no result yet of the test rtk-git-branch
+switch	rtk.git-diff	1.4.0	73a40ba6c7a1c4d2dc92f59976dfb043203e52d714d20efc906297a254a7a838	off	rtk-git-diff	13	The output is smaller, but something is lost.
+switch	rtk.git-log	1.4.0	73a40ba6c7a1c4d2dc92f59976dfb043203e52d714d20efc906297a254a7a838	off	rtk-git-log	13	The output is smaller, but something is lost.
+switch	rtk.git-show	1.4.0	73a40ba6c7a1c4d2dc92f59976dfb043203e52d714d20efc906297a254a7a838	off	rtk-git-show	13	The output is smaller, but something is lost.
+switch	rtk.git-status	1.4.0	73a40ba6c7a1c4d2dc92f59976dfb043203e52d714d20efc906297a254a7a838	off	rtk-git-status	11	It is not proven to be better than the simple way expert-flags.
+switch	rtk.grep	1.4.0	73a40ba6c7a1c4d2dc92f59976dfb043203e52d714d20efc906297a254a7a838	off	rtk-grep	13	No saving against raw is proven.
+switch	rtk.ls	1.4.0	73a40ba6c7a1c4d2dc92f59976dfb043203e52d714d20efc906297a254a7a838	off	rtk-ls	13	The output is smaller, but something is lost.
+switch	rtk.read	1.4.0	73a40ba6c7a1c4d2dc92f59976dfb043203e52d714d20efc906297a254a7a838	off	rtk-read	13	No saving against raw is proven.
+switch	rtk.wc	1.4.0	73a40ba6c7a1c4d2dc92f59976dfb043203e52d714d20efc906297a254a7a838	off	rtk-wc	13	68.3% less than raw in 13 independent examples, and nothing is lost. Whole jobs with Claude are not tested yet.
+switch	toon.json	4.4.0	d1840d9c07b108b97311498052ebb68b68e0414a3a84e6d04f4ea2588fb98064	off	toon-json	16	It is not proven to be better than the simple way jq-compact.
 end	23
