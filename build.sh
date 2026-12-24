@@ -38,7 +38,7 @@ archive=$name-linux-x86_64.tar.gz
 box "$image" sh -euc "
     cp /src/dist/$name /src/dist/LIBRARIES.txt /src/LICENSE /tmp/
     cp -r /src/units /tmp/units
-    cp \$(ls /src/tables/*.tsv | tail -n 1) /tmp/table.tsv
+    cp /src/tables/today.tsv /tmp/table.tsv
     tar --create --sort=name --owner=0 --group=0 --numeric-owner --mtime=@0 --directory /tmp \
         $name LIBRARIES.txt LICENSE table.tsv units | gzip -n" > "$here/dist/$archive"
 (cd "$here/dist" && sha256sum "$archive" > checksums.txt)

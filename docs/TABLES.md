@@ -6,6 +6,7 @@ The [README](../README.md#what-is-on-today) shows what is on, what waits for you
 
 The names are those of `renketsu list`.
 
+<!-- made: untouched -->
 | What stays untouched | Why |
 | --- | --- |
 | `ast-grep.outline`, `esbuild.js-minify`, `esbuild.js-whitespace`, `rtk.find`, `rtk.git-diff`, `rtk.git-log`, `rtk.git-show`, `rtk.ls` | it loses information |
@@ -15,11 +16,13 @@ The names are those of `renketsu list`.
 | `esbuild.pasted-js`, `html-text.page`, `html-text.pasted-page`, `html-to-markdown.page`, `html-to-markdown.pasted-page` | it leaves something out, and whole jobs were still cheaper and as good: it waits for your yes |
 | `caveman.megacave`, `caveman.ultracave`, `rtk.git-branch` | no test has measured it |
 | `wc-short.lines` | another way is on for the same command |
+<!-- /made -->
 
 Every other call stays as it is, too. The program becomes your command, with the same output, errors and exit code.
 
 ## Tested, but this program cannot call it
 
+<!-- made: tested -->
 | Tested, but this program cannot call it | For what | Result |
 | --- | --- | --- |
 | codemod 2.2.1 | make the same change in many places | its test with whole jobs is not complete yet |
@@ -27,3 +30,4 @@ Every other call stays as it is, too. The program becomes your command, with the
 | graphify 0.9.133 | ask how a code base hangs together | its test with whole jobs is not complete yet |
 | yq 4.55.1 | read a JSON file | it saves nothing that is proven |
 | yek 0.26.0 | read a whole folder | it loses information |
+<!-- /made -->

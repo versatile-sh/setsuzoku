@@ -32,24 +32,29 @@ Many tools promise to save tokens for AI coding agents. Some do, some do it only
   <img src="docs/assets/section-what-is-on-today-light.svg" alt="What is on today" width="100%">
 </picture>
 
+<!-- made: on -->
 | On today | Runs in its place | Gain |
 | --- | --- | ---: |
 | JSON that you paste | `jq -c .` | whole job cheaper by **6.7%** |
 | `wc -l` | `rtk wc -l` | output shorter by **68.3%** |
+<!-- /made -->
 
 These need your yes first, because they leave something out. `renketsu waiting` shows the line for it.
 
+<!-- made: waiting -->
 | Text that you paste | Way | Whole job cheaper by | What it leaves out |
 | --- | --- | ---: | --- |
 | a web page | `html-text.pasted-page` | **45.7%** | 567 of 568 link addresses, 4 of 48 titles and 37 of 1,002 paragraph starts |
 | a web page | `html-to-markdown.pasted-page` | **42.0%** | 12 of 568 link addresses and 8 of 1,002 paragraph starts |
 | a JavaScript file | `esbuild.pasted-js` | **24.6%** | 500 of 533 comment starts, 31 of 115 function names, 44 of 1,543 text starts and 6 of 225 member names |
+<!-- /made -->
 
 - The prices come from complete recordings of whole jobs with Claude: one question about one pasted text. A longer talk was not measured, and neither was a job in which Claude changes the text.
 - JavaScript was measured with everything that esbuild shortens: no comments, and short names for local variables. TypeScript was not measured, so it stays as it is.
 
 For these commands a way is proven shorter and loses nothing:
 
+<!-- made: commands -->
 | Command | Runs in its place | Shorter by | If that program is missing |
 | --- | --- | ---: | --- |
 | `find` | `find -printf %P` | **53.2%** | nothing changes |
@@ -59,8 +64,9 @@ For these commands a way is proven shorter and loses nothing:
 | `cat FILE.json` | `jq -c . FILE` | **19.3%** | nothing changes |
 | `git log` | `git log --format` | **17.6%** | nothing changes |
 | `ls -R` | `ls -R in the folder` | **9.0%** | nothing changes |
+<!-- /made -->
 
-- **They wait, and are off.** Nobody has proven yet that a whole job with Claude gets cheaper or stays as good. All such ways together take at most 2.2% off a usual job.
+- **They wait, and are off.** Nobody has proven yet that a whole job with Claude gets cheaper or stays as good. All such ways together take at most <!-- made: most -->2.2%<!-- /made --> off a usual job.
 - **You want them now?** `renketsu policy commands` turns them on, and `renketsu back` takes it back.
 
 **Who gains from this:** people, and agents that write the plain commands. Claude Code mostly does not. In [1,266 recorded sessions](https://github.com/versatile-sh/ai-tool-bench/blob/main/docs/FUNCTIONS.md#how-often-a-wrapper-would-act) it wrote a short form of `git status` by itself, 349 of 349 times. It also joins commands in one line, and there the wrapper does not touch anything. It would have acted in one of these sessions.
@@ -115,7 +121,7 @@ Functions: jq.json-compact, jq.pasted-json
 $ renketsu unit add units/html-to-markdown.toml
 html-to-markdown 2.5.3 is installed, and its hash is right. Licence MIT, https://github.com/JohannesKaufmann/html-to-markdown
 Functions: html-to-markdown.page, html-to-markdown.pasted-page
-$ renketsu table use tables/2026-12-24.tsv
+$ renketsu table use tables/today.tsv
 ```
 
 The last line also prints what this table turns on, and why.
@@ -213,11 +219,10 @@ A tool is one text file in `units/`. It says where the tool comes from, its SHA-
   </picture>
 </p>
 
-Nobody writes a table by hand. The one in this repository, and the tables of this page, are made like this:
+Nobody writes a table by hand. New results make the table, the tables of these pages and the pictures again, with one command:
 
 ```sh
-renketsu table make PATH/ai-tool-bench/results --units units > tables/2026-12-24.tsv
-renketsu table page tables/2026-12-24.tsv
+./tables/renew.sh PATH/ai-tool-bench/results
 ```
 
 <a id="development-and-tests"></a>

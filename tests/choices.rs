@@ -940,7 +940,7 @@ fn a_win_that_is_none_is_refused() {
         let place = home.write("best.json", file.to_string());
         assert!(home.refused(&["update", text(&place), "--invented"]).contains("wins nothing"), "{name}");
     }
-    let good = std::fs::read_to_string(unit_of("../tables/2026-12-24.tsv")).unwrap();
+    let good = std::fs::read_to_string(unit_of("../tables/today.tsv")).unwrap();
     let win = good.lines().find(|l| l.starts_with("win\tgit-short.status")).unwrap();
     let most = good.split_inclusive('\n').find(|l| l.starts_with("whole\t")).unwrap();
     for bad in [
@@ -1029,7 +1029,7 @@ fn rtk_says_nothing_beside_its_answer() {
 #[test]
 fn the_table_of_today_switches_on_only_what_won() {
     let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-    let table = std::fs::read_to_string(folder.join("tables/2026-12-24.tsv")).unwrap();
+    let table = std::fs::read_to_string(folder.join("tables/today.tsv")).unwrap();
     assert!(table.contains("\nkind\tmeasured\n"));
     let of = |kind: &str| -> Vec<Vec<&str>> {
         table.lines().map(|l| l.split('\t').collect::<Vec<_>>()).filter(|l| l[0] == kind).collect()
@@ -1060,7 +1060,7 @@ fn the_table_of_today_switches_on_only_what_won() {
 #[test]
 fn the_numbers_of_the_design_come_from_the_table() {
     let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
-    let today = Home::new().say(&["table", "today", text(&folder.join("tables/2026-12-24.tsv"))]);
+    let today = Home::new().say(&["table", "today", text(&folder.join("tables/today.tsv"))]);
     let design = std::fs::read_to_string(folder.join("docs/DESIGN.md")).unwrap();
     assert!(design.contains(today.trim_end()), "the design has to say this:\n{today}");
 }
@@ -1069,12 +1069,19 @@ fn the_numbers_of_the_design_come_from_the_table() {
 fn the_tables_of_the_readme_come_from_the_table_of_choices() {
     let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     let home = Home::new();
-    let page = home.say(&["table", "page", text(&folder.join("tables/2026-12-24.tsv"))]);
+    let page = home.say(&["table", "page", text(&folder.join("tables/today.tsv"))]);
     let readme = std::fs::read_to_string(folder.join("README.md")).unwrap();
     let pages = readme.clone() + &std::fs::read_to_string(folder.join("docs/TABLES.md")).unwrap();
-    let table = std::fs::read_to_string(folder.join("tables/2026-12-24.tsv")).unwrap();
+    let table = std::fs::read_to_string(folder.join("tables/today.tsv")).unwrap();
     let most = table.lines().find_map(|l| l.strip_prefix("whole\t")).unwrap();
-    assert!(readme.contains(&format!("take at most {most}% off a usual job")));
+    assert!(readme.contains(&format!("take at most <!-- made: most -->{most}%<!-- /made --> off a usual job")));
+    let loss: Vec<&str> = table
+        .lines()
+        .map(|l| l.split('\t').collect())
+        .find(|l: &Vec<&str>| l[..2] == ["loss", "html-to-markdown.pasted-page"])
+        .unwrap();
+    let minute = format!("Whole jobs cost {}% less with it, and in our tests {}.", &loss[4][1..], loss[3]);
+    assert!(readme.contains(&minute), "run the first minute of the README again, it has to say:\n{minute}");
     for part in page.trim_end().split("\n\n") {
         assert!(pages.contains(part), "the README or docs/TABLES.md has to hold this table:\n{part}");
     }
@@ -1084,7 +1091,7 @@ fn the_tables_of_the_readme_come_from_the_table_of_choices() {
 fn the_numbers_in_the_pictures_come_from_the_table() {
     let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     let words = std::fs::read_to_string(folder.join("docs/assets/src/readme.assets.json")).unwrap();
-    let table = std::fs::read_to_string(folder.join("tables/2026-12-24.tsv")).unwrap();
+    let table = std::fs::read_to_string(folder.join("tables/today.tsv")).unwrap();
     let of = |kind: &str| table.lines().map(|l| l.split('\t').collect::<Vec<_>>()).find(|l| l[..2] == [kind, "rtk.wc"]);
     let (switch, win) = (of("switch").unwrap(), of("win").unwrap());
     let shorter = win[4].trim_start_matches('-');

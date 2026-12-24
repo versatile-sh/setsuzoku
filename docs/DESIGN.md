@@ -7,7 +7,7 @@ State: 24 December 2026.
 - The program is a wrapper. It looks at one command, asks a local table whether a tool is proven for it, and then calls that tool unchanged. In every other case nothing changes.
 - The table is made by a program from one file of the benchmark, `best.json`. The rule for on and off is in the benchmark and nowhere else.
 - A tool is a text file plus the unchanged original program. The table is a text file that only says on or off. Neither needs a new build.
-- Today the table switches on 2 (`jq.pasted-json`, `rtk.wc`) of 37 functions. 8 more are proven shorter on their command and wait for whole jobs or for `policy commands`. 5 made whole jobs cheaper, leave something out and wait for a yes. `table today` writes these numbers, and a test compares them with this page.
+- <!-- made: today -->Today the table switches on 2 (`jq.pasted-json`, `rtk.wc`) of 37 functions. 8 more are proven shorter on their command and wait for whole jobs or for `policy commands`. 5 made whole jobs cheaper, leave something out and wait for a yes.<!-- /made --> `table today` writes these numbers, and a test compares them with this page.
 - "Best in every case" is a claim that nobody can promise in advance. Our own checks show ways in which it fails. This page says what has to be measured before we may say it.
 
 ## Parts
@@ -15,7 +15,7 @@ State: 24 December 2026.
 | Part | Knows | Does not know |
 | --- | --- | --- |
 | Unit, `units/*.toml` | where a tool comes from, its hash, its licence, the exact call for each function | whether it is good |
-| Table, `tables/*.tsv` | on or off for each function, with the test, the number of examples and the reason | any command, path or address |
+| Table, `tables/today.tsv` | on or off for each function, with the test, the number of examples and the reason | any command, path or address |
 | Plan | the functions that are on, installed and unchanged | anything else |
 | `src/plan.rs` | how to read a plan and choose | files and processes |
 | `src/run.rs` | how to start programs and hand on bytes, exit codes and signals | tables and tools |
@@ -129,7 +129,7 @@ This program adds only what the benchmark cannot know:
 - A function counts only if its description names the test and the side.
 - One command has one way. [Two policies](#two-policies) says which one.
 
-What this means today stands in the tables of the [README](../README.md#what-is-on-today) and of [the page with all results](TABLES.md). The program writes them: `renketsu table page tables/2026-12-24.tsv`.
+What this means today stands in the tables of the [README](../README.md#what-is-on-today) and of [the page with all results](TABLES.md). `tables/renew.sh PATH/ai-tool-bench/results` writes the table and all these pages again, with the pictures.
 
 The added time is not measured yet, so no row says anything about it.
 
