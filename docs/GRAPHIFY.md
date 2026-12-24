@@ -40,7 +40,7 @@ A function that is off is not named there. If none is on, Claude reads nothing.
 
 1. **Not before Claude asks it.** A project where nobody has such a question gets no map.
 2. **Then in the background.** The question waits for at most three seconds. If the map is not ready, Claude reads "The map is not ready yet, so search the code itself", and the next question can use the map.
-3. **Again when the code has changed.** Before each answer Setsuzoku compares the state of all files that git knows, and of new files. That takes about 0.02 seconds for 261 files. An old map never answers.
+3. **Again when the code has changed.** Before each answer Setsuzoku compares the state of all files that git knows, and of new files. An old map never answers. A project that was only copied or moved to the same place keeps its map, because the files are the same.
 
 **It is always made from nothing.** Graphify can also renew a map. We deleted one file and added one function in two projects: the renewed maps lacked 5 and 54 of the connections that a new map has. Two new maps were the same to the byte. Renewing took as long as making.
 

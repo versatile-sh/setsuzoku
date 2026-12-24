@@ -93,6 +93,8 @@ Where the wrapper can be noticed, when it is used on a command line:
 - The "kind of request" is not looked at, because no test measures it yet.
 - A file that was changed on purpose without a trace in size, times and number is not noticed in a call. `list` and `renew` read the whole file and notice it.
 
+**A change of the files is looked at once per session.** In a call only the size, the times and the number of a file are compared. When they differ, the original runs. The next session reads the files again, and goes on with the tool if every SHA-256 is as it was. So an update of a program on the computer, a move to a new computer or a restored backup switches nothing off for longer than the session that runs.
+
 <a id="claude-code"></a>
 
 <picture>
@@ -117,7 +119,7 @@ The first form of this program changed the command before it ran. It lost for a 
 
 `bench/claude.sh` checks all of this with the real program (2.1.355, in a container without network, with a scripted model, so no model was asked). It also shows:
 
-- **Built-in tools can only be left out at the start.** A hook cannot do it (tried with Claude Code 2.1.355). So there is a command of its own, `setsuzoku claude`, and nobody has to use it. It puts one or two words before the words of the person: `--disallowedTools=...` or `--tools=...`, and `--settings=...` to list built-in skills by name. We tried this with Claude Code 2.1.355 and a model that is only played:
+- **Built-in tools can only be left out at the start.** A hook cannot do it (tried with Claude Code 2.1.355). So there is a command of its own, `setsuzoku claude`, and nobody has to use it. It puts one or two words before the words of the person: `--disallowedTools=...` or `--tools=...`, and `--settings=...` to list built-in skills by name. When a way is on and something of it cannot be done, one line on the screen says so and why, for example "nothing is left out, because you chose --settings". It never starts in the usual way without a word. We tried this with Claude Code 2.1.355 and a model that is only played:
   - As one word with `=` it never swallows the request that comes next. It adds up with `--disallowedTools` and with the settings of the person.
   - A second `--tools` adds up too, so the person would get more tools than asked for. So nothing is added when the person gives `--tools`. The same with `--settings`, `--agent` and `--agents`, because the file behind them may ask for a tool.
   - A skill that is listed by name can still be called, by the person and by Claude. Only its description is gone.

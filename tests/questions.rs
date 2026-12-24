@@ -157,6 +157,24 @@ fn an_old_map_is_never_used_and_the_next_question_makes_a_new_one() {
 }
 
 #[test]
+fn a_copied_project_keeps_its_map() {
+    let one = Session::told();
+    one.home.write("work/new.c", "parse_url\n");
+    let said = one.asks();
+    let [work, copy] = ["work", "copy"].map(|name| one.home.path(name));
+    let index = std::fs::read(work.join(".git/index")).unwrap();
+    for (from, to) in [(&work, &copy), (&copy, &work)] {
+        assert!(std::process::Command::new("cp").arg("-a").args([from, to]).status().unwrap().success());
+        std::fs::remove_dir_all(from).unwrap();
+    }
+    assert_eq!((one.shell(ASK), one.made()), ((Some(0), said), 1), "the same files need no new map");
+    assert!(std::fs::read(work.join(".git/index")).unwrap() == index, "nothing is written into the project");
+    one.home.write("work/main.c", "parse_uri\n");
+    one.asks();
+    assert_eq!(one.made(), 2, "the same length and other words");
+}
+
+#[test]
 fn a_map_counts_only_when_the_code_stood_still() {
     let one = Session::told();
     one.home.write("work/.git/slow", "4");
@@ -194,13 +212,14 @@ fn a_map_that_cannot_be_made_is_told_and_tried_again_only_after_a_change() {
 fn a_map_that_takes_too_long_is_given_up() {
     let one = Session::new();
     let place = one.home.path("store/units/mapper@1.0/unit.toml");
-    let kept = std::fs::read_to_string(&place).unwrap();
+    let kept = std::fs::read_to_string(demo("mapper.toml")).unwrap();
     let slow = kept.replace("make_seconds = 20", "make_seconds = 1");
     let slow = slow.replace("\"{unit}/tool/mapper\"", "\"-c\", \"sleep 1; exit 124\"");
     assert_ne!(kept, slow);
-    std::fs::write(&place, slow).unwrap();
-    assert_eq!(one.begins(), "", "the description of the tool changed");
-    one.home.say(&["renew"]);
+    std::fs::write(&place, &slow).unwrap();
+    assert_eq!(one.begins(), "", "somebody changed the description of the tool");
+    let slow = one.home.write("slow.toml", slow);
+    one.home.say(&["unit", "add", text(&slow), "--from", text(&demo(""))]);
     let next = one.next();
     assert_eq!((next.begins(), next.shell(ASK).1), (WORDS.into(), LATE.into()));
     let list = next.home.say(&["list"]);
@@ -307,4 +326,7 @@ fn the_words_about_graphify_are_these() {
          so its callers and theirs (`graphify callers NAME --depth 2`), and how one function reaches another \
          (`graphify chain FROM TO`). For everything else search as usual."
     );
+    let page = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/GRAPHIFY.md")).unwrap();
+    let told = format!("{}, and {}", says("what-breaks"), says("how-reaches"));
+    assert!(page.contains(&words.replace("{questions}", &told)), "the page quotes other words");
 }

@@ -215,7 +215,7 @@ fn heading(store: &Store, state: &State) -> Result<String> {
     }
     if store.is_stale() {
         text += &format!(
-            "A program changed since the last look, so its functions pass through. `{NAME} renew` looks again.\n"
+            "A program changed since the last look. The next session looks again, and `{NAME} renew` does it now.\n"
         );
     }
     Ok(text)
@@ -318,10 +318,10 @@ fn add(store: &Store, manifest: &str, from: Option<&Path>) -> Result<String> {
 }
 
 fn difference(store: &Store, state: &State, table: &Table) -> Result<String> {
-    let old = store.status(state)?;
+    let used = store.table_to_replace(state);
+    let old = store.status_with(used.as_ref(), state)?;
     let new = store.status_with(Some(table), state)?;
     let mut text = changes(&old, &new);
-    let used = store.table(state)?;
     let was =
         |id: &str, words: &str| used.iter().flat_map(|t| &t.sentences).any(|s| s.on && s.id == id && s.text == words);
     for s in table.sentences.iter().filter(|s| s.on && !was(&s.id, &s.text)) {
@@ -361,7 +361,7 @@ fn update(store: &Store, place: &str, look: bool, invented: bool) -> Result<Stri
         return Err("no tool is installed, so there is nothing to choose".into());
     }
     let state = store.state()?;
-    if store.table(&state)?.as_ref() == Some(&table) {
+    if store.table_to_replace(&state).as_ref() == Some(&table) {
         return Ok(format!("Table {} is in use already. Nothing changed.\n", table.version));
     }
     if look {

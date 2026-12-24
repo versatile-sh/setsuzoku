@@ -71,15 +71,17 @@ impl Place {
     }
 
     /// What a map belongs to: the version of the tool, the project, and the state of all files that git knows, and of new ones.
+    /// `git status` reads a file whose time or number alone changed, so a copied project keeps its map.
     fn state(&self) -> Option<String> {
         let mut all = format!("{}\t{}\n", self.version, self.project.display()).into_bytes();
         all.extend(git(&self.project, &["ls-files", "-s", "-z"])?);
-        let mut changed = git(&self.project, &["diff-files", "--name-only", "-z"])?;
-        changed.extend(git(&self.project, &["ls-files", "--others", "--exclude-standard", "-z"])?);
-        for name in changed.split(|b| *b == 0).filter(|name| !name.is_empty()) {
+        let status = ["status", "--porcelain", "--untracked-files=all", "--no-renames", "-z"];
+        let changed = git(&self.project, &status)?;
+        let changed = changed.split(|b| *b == 0).filter_map(|line| line.split_at_checked(3));
+        for (_, name) in changed.filter(|(mark, _)| mark[1] != b' ') {
             all.extend(name);
             let about = std::fs::symlink_metadata(self.project.join(OsStr::from_bytes(name))).ok();
-            let about = about.map(|a| [a.size() as i64, a.mtime(), a.mtime_nsec(), a.ino() as i64]);
+            let about = about.map(|a| [a.size() as i64, a.mtime(), a.mtime_nsec()]);
             all.extend(format!("\t{about:?}\n").bytes());
         }
         Some(hash(&all))

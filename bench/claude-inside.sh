@@ -118,9 +118,11 @@ start=("$NAME" claude)
 session tools-off "echo done"
 check "the start command alone is plain claude" "$(tools tools-off)" "$(tools tools-plain)"
 "$NAME" switch claude-short.gentle on > /dev/null
+data="$HOME/.local/share/$NAME"
+cp -a "$data" /tmp/moved && mv "$data" /tmp/before-the-move && mv /tmp/moved "$data"
 session tools-unused "echo done"
 gone="Workflow\|ScheduleWakeup\|ReportFindings\|ListAgents"
-check "switched on, only four tools are missing" "$(tools tools-unused)" "$(tools tools-plain | tr ' ' '\n' | grep -vx "$gone" | tr '\n' ' ')"
+check "switched on, only four tools are missing, also after a move of the home folder" "$(tools tools-unused)" "$(tools tools-plain | tr ' ' '\n' | grep -vx "$gone" | tr '\n' ' ')"
 check "and the first request is shorter" "$(less tools-unused)" shorter
 check "a built-in skill is there by name only" "$(skill tools-plain simplify) $(skill tools-unused simplify)" "described named"
 mkdir -p .claude/skills/simplify

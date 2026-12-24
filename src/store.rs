@@ -99,11 +99,16 @@ impl Store {
         }
     }
 
-    /// Keeps the plan that a session started with. A session that is already known keeps its own.
+    /// Keeps the plan that a session started with. A session that is already known keeps its own. When a file changed since
+    /// the plan was made, every hash is checked again first, so a moved home folder or an update switches nothing off.
     pub fn pin(&self, session: &str) -> Option<String> {
         let place = self.session(session)?;
         if let Ok(kept) = std::fs::read_to_string(&place) {
             return Some(kept);
+        }
+        let is_new = |plan: &Plan| plan.functions.iter().all(crate::run::unchanged);
+        if !self.current_plan().and_then(|name| self.plan(&name)).is_none_or(|plan| is_new(&plan)) {
+            let _ = self.refresh();
         }
         let plan = self.current_plan().unwrap_or_default();
         write_whole(&place, plan.as_bytes()).ok()?;
@@ -180,8 +185,18 @@ impl Store {
 
     pub fn table(&self, state: &State) -> Result<Option<Table>> {
         let Some(name) = &state.table else { return Ok(None) };
-        let bytes = self.kept("tables", name)?;
-        Table::parse(&String::from_utf8_lossy(&bytes)).map(Some)
+        let read = self.kept("tables", name).and_then(|bytes| Table::parse(&String::from_utf8_lossy(&bytes)));
+        read.map(Some).map_err(|why| {
+            format!(
+                "the table in use cannot be read, maybe because another version of {NAME} made it: {why}\n\
+                 `{NAME} update` or `{NAME} table use` puts a new one in its place"
+            )
+        })
+    }
+
+    /// The table in use, or nothing when it cannot be read. For the commands that put a new one in its place.
+    pub fn table_to_replace(&self, state: &State) -> Option<Table> {
+        self.table(state).ok().flatten()
     }
 
     pub fn keep_table(&self, table: &Table) -> Result<String> {
@@ -319,7 +334,7 @@ impl Store {
         write_whole(&self.root.join("plan"), name.as_bytes())
     }
 
-    /// Whether a program changed since the plan was made. Its functions pass through until the plan is made again.
+    /// Whether a program changed since the plan was made. Its functions pass through until the next session starts.
     pub fn is_stale(&self) -> bool {
         self.current_plan().is_some_and(|name| self.fresh_plan().is_ok_and(|text| hash(&text) != name))
     }

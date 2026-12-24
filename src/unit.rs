@@ -635,16 +635,21 @@ pub fn quiet(command: &mut Command) -> Result<String> {
 pub fn installed(folder: &Path) -> Result<Unit> {
     let unit = Unit::read(&folder.join("unit.toml"))?;
     let kept = std::fs::read_to_string(folder.join("lock")).doing("the unit has no list of hashes")?;
-    if unit.lock(&folder.join("files"))? != kept {
+    if locked(&unit, folder)? != kept {
         return Err(format!("the files of {} changed since it was added", unit.folder()));
     }
     Ok(unit)
 }
 
+/// The hash of the description, and that of each file that a call uses.
+fn locked(unit: &Unit, folder: &Path) -> Result<String> {
+    let about = std::fs::read(folder.join("unit.toml")).doing("the unit has no description")?;
+    Ok(format!("{}\tunit.toml\n{}", hash(&about), unit.lock(&folder.join("files"))?))
+}
+
 /// Writes the manifest and the hashes beside the files.
 pub fn seal(manifest: &Path, unit: &Unit, folder: &Path) -> Result<()> {
-    let lock = unit.lock(&folder.join("files"))?;
-    text::write_whole(&folder.join("lock"), lock.as_bytes())?;
     let bytes = std::fs::read(manifest).doing("cannot read the manifest")?;
-    text::write_whole(&folder.join("unit.toml"), &bytes)
+    text::write_whole(&folder.join("unit.toml"), &bytes)?;
+    text::write_whole(&folder.join("lock"), locked(unit, folder)?.as_bytes())
 }
