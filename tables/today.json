@@ -1,0 +1,249 @@
+{
+  "from": "results sha256 3b88522e1b7f3595d1d0ece839a53a153fcd5c6b2dbb36856bc57852af5f3de1",
+  "states": [
+    {
+      "state": "On",
+      "entries": [
+        {
+          "id": "jq.pasted-json",
+          "for": "pasted json",
+          "why": "proven",
+          "measured": "Whole jobs cost 8% less, a typical one 7% less"
+        },
+        {
+          "id": "rtk.wc",
+          "for": "wc -l",
+          "why": "proven",
+          "measured": "36% less to read, a typical output 68% less"
+        }
+      ]
+    },
+    {
+      "state": "Asks you first",
+      "entries": [
+        {
+          "id": "esbuild.pasted-js",
+          "for": "read a JavaScript file, pasted",
+          "why": "it leaves something out, and whole jobs were still cheaper and as good",
+          "measured": "Whole jobs cost 25% less, a typical one 25% less"
+        },
+        {
+          "id": "html-text.page",
+          "for": "read a web page",
+          "why": "it leaves something out, and whole jobs were still cheaper and as good",
+          "measured": "Whole jobs cost 49% less, a typical one 46% less"
+        },
+        {
+          "id": "html-text.pasted-page",
+          "for": "read a web page, pasted",
+          "why": "it leaves something out, and whole jobs were still cheaper and as good",
+          "measured": "Whole jobs cost 49% less, a typical one 46% less"
+        },
+        {
+          "id": "html-to-markdown.page",
+          "for": "read a web page",
+          "why": "it leaves something out, and whole jobs were still cheaper and as good",
+          "measured": "Whole jobs cost 45% less, a typical one 42% less"
+        },
+        {
+          "id": "html-to-markdown.pasted-page",
+          "for": "read a web page, pasted",
+          "why": "it leaves something out, and whole jobs were still cheaper and as good",
+          "measured": "Whole jobs cost 45% less, a typical one 42% less"
+        }
+      ]
+    },
+    {
+      "state": "Waits for a last proof",
+      "entries": [
+        {
+          "id": "find-short.names",
+          "for": "find",
+          "why": "proven on the command, and not in whole jobs",
+          "measured": "53% less to read, a typical output 53% less"
+        },
+        {
+          "id": "git-short.log",
+          "for": "git log",
+          "why": "proven on the command, and not in whole jobs",
+          "measured": "16% less to read, a typical output 18% less"
+        },
+        {
+          "id": "git-short.show",
+          "for": "git show",
+          "why": "proven on the command, and not in whole jobs",
+          "measured": "15% less to read, a typical output 22% less"
+        },
+        {
+          "id": "git-short.status",
+          "for": "git status",
+          "why": "proven on the command, and not in whole jobs",
+          "measured": "23% less to read, a typical output 30% less"
+        },
+        {
+          "id": "graphify.how-reaches",
+          "why": "it won in whole jobs, and our way of calling it is not tested yet"
+        },
+        {
+          "id": "graphify.what-breaks",
+          "why": "it won in whole jobs, and our way of calling it is not tested yet"
+        },
+        {
+          "id": "grep-short.tree",
+          "for": "grep -rn",
+          "why": "proven on the command, and not in whole jobs",
+          "measured": "34% less to read, a typical output 35% less"
+        },
+        {
+          "id": "jq.json-compact",
+          "for": "cat FILE.json",
+          "why": "proven on the command, and not in whole jobs",
+          "measured": "16% less to read, a typical output 19% less"
+        },
+        {
+          "id": "ls-short.tree",
+          "for": "ls -R",
+          "why": "proven on the command, and not in whole jobs",
+          "measured": "2% less to read, a typical output 9% less"
+        }
+      ]
+    },
+    {
+      "state": "Left alone",
+      "entries": [
+        {
+          "id": "ast-grep.outline",
+          "why": "it loses something"
+        },
+        {
+          "id": "caveman.caveman",
+          "why": "no saving is proven",
+          "measured": "whole jobs cost 3% more"
+        },
+        {
+          "id": "caveman.megacave",
+          "why": "not tested"
+        },
+        {
+          "id": "caveman.ultracave",
+          "why": "not tested"
+        },
+        {
+          "id": "difftastic.git-diff",
+          "why": "no saving is proven",
+          "measured": "56% more to read"
+        },
+        {
+          "id": "difftastic.git-diff-inline",
+          "why": "no saving is proven",
+          "measured": "34% more to read"
+        },
+        {
+          "id": "esbuild.js-minify",
+          "why": "it loses something"
+        },
+        {
+          "id": "esbuild.js-whitespace",
+          "why": "it loses something"
+        },
+        {
+          "id": "git-short.diff",
+          "why": "its win could be luck"
+        },
+        {
+          "id": "graphify.who-calls",
+          "why": "no saving is proven"
+        },
+        {
+          "id": "ponytail.rules",
+          "why": "no saving is proven",
+          "measured": "3% off whole jobs can be luck"
+        },
+        {
+          "id": "rtk.diff",
+          "why": "no saving is proven",
+          "measured": "the output is as long"
+        },
+        {
+          "id": "rtk.find",
+          "why": "it loses something"
+        },
+        {
+          "id": "rtk.git-branch",
+          "why": "not tested"
+        },
+        {
+          "id": "rtk.git-diff",
+          "why": "it loses something"
+        },
+        {
+          "id": "rtk.git-log",
+          "why": "it loses something"
+        },
+        {
+          "id": "rtk.git-show",
+          "why": "it loses something"
+        },
+        {
+          "id": "rtk.git-status",
+          "why": "a simpler way is as good"
+        },
+        {
+          "id": "rtk.grep",
+          "why": "no saving is proven",
+          "measured": "15% less to read can be luck"
+        },
+        {
+          "id": "rtk.ls",
+          "why": "it loses something"
+        },
+        {
+          "id": "rtk.read",
+          "why": "no saving is proven",
+          "measured": "the output is as long"
+        },
+        {
+          "id": "toon.json",
+          "why": "a simpler way is as good"
+        },
+        {
+          "id": "toon.pasted-json",
+          "why": "a simpler way is as good"
+        },
+        {
+          "id": "wc-short.lines",
+          "for": "wc -l",
+          "why": "another way is on for the same command",
+          "measured": "28% less to read, a typical output 66% less"
+        },
+        {
+          "id": "agent-sessions.one-sentence",
+          "why": "it loses something"
+        },
+        {
+          "id": "codemod 2.2.1",
+          "for": "make the same change in many places",
+          "why": "no saving is proven",
+          "measured": "whole jobs cost 4% more"
+        },
+        {
+          "id": "comby 1.9.0",
+          "for": "make the same change in many places",
+          "why": "no saving is proven",
+          "measured": "whole jobs cost 18% more"
+        },
+        {
+          "id": "yq 4.55.1",
+          "for": "read a JSON file",
+          "why": "no saving is proven",
+          "measured": "42% more to read"
+        },
+        {
+          "id": "yek 0.26.0",
+          "for": "read a whole folder",
+          "why": "it loses something"
+        }
+      ]
+    }
+  ]
+}

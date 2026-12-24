@@ -1,0 +1,17 @@
+#!/bin/sh
+set -eu
+project=$1 map=$2
+shift 2
+case $1 in
+    make)
+        [ ! -e "$project/.git/broken" ] || { echo "it is broken" >&2; exit 3; }
+        [ ! -e "$project/.git/slow" ] || sleep "$(cat "$project/.git/slow")"
+        echo made >> "$project/.git/made"
+        ls "$project" > "$map/map.txt"
+        ;;
+    callers) echo "$2 is called in: $(tr '\n' ' ' < "$map/map.txt")" ;;
+    note)
+        cat > /dev/null
+        printf '{"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": "the map knows it, %s"}}\n' "$2"
+        ;;
+esac

@@ -1,6 +1,8 @@
 //! The part that decides. It reads no file and starts no program.
 //! Its rules are in `spec/README.md`, and a second program follows the same rules.
 
+use crate::question;
+
 /// How a function is used.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Way {
@@ -10,6 +12,8 @@ pub enum Way {
     Filter,
     /// The tool speaks once, when a session starts.
     Session,
+    /// The tool holds a map of the project for one kind of question.
+    Question,
     /// The tool shortens a text that a person hands over. No plan holds one, because no command starts it.
     Paste,
 }
@@ -43,6 +47,8 @@ pub struct Function {
     pub command: Vec<Vec<u8>>,
     pub flags: Vec<Vec<u8>>,
     pub endings: Vec<Vec<u8>>,
+    /// What a question of this kind says. See `question::fits`.
+    pub phrases: Vec<Vec<u8>>,
     pub output: Option<(Kind, u64, u64)>,
     pub exits: Vec<u8>,
     pub stamps: Vec<Stamp>,
@@ -103,12 +109,14 @@ pub fn parse(text: &[u8]) -> Option<Plan> {
                     b"instead" => Way::Instead,
                     b"filter" => Way::Filter,
                     b"session" => Way::Session,
+                    b"question" => Way::Question,
                     _ => return None,
                 },
                 wait_ms: number(wait)?,
                 command: Vec::new(),
                 flags: Vec::new(),
                 endings: Vec::new(),
+                phrases: Vec::new(),
                 output: None,
                 exits: Vec::new(),
                 stamps: Vec::new(),
@@ -122,6 +130,7 @@ pub fn parse(text: &[u8]) -> Option<Plan> {
             b"command" if function.command.is_empty() => function.command = words(rest)?,
             b"flags" if function.flags.is_empty() => function.flags = words(rest)?,
             b"endings" if function.endings.is_empty() => function.endings = words(rest)?,
+            b"phrases" if function.phrases.is_empty() => function.phrases = words(rest)?,
             b"call" if function.call.is_empty() => function.call = words(rest)?,
             b"output" if function.output.is_none() => {
                 let [kind, least, most] = rest else { return None };
@@ -169,9 +178,11 @@ fn is_whole(function: &Function) -> bool {
         Way::Instead => !function.command.is_empty() && !function.exits.is_empty() && function.output.is_none(),
         Way::Filter => !function.command.is_empty() && function.output.is_some(),
         Way::Session => function.command.is_empty(),
+        Way::Question => function.command.is_empty() && !function.phrases.is_empty(),
         Way::Paste => false,
     };
-    shaped && !function.call.is_empty() && !function.stamps.is_empty()
+    let asks = function.way == Way::Question;
+    shaped && function.call.is_empty() == asks && (asks || function.phrases.is_empty()) && !function.stamps.is_empty()
 }
 
 /// Whether a function was made for this command.
@@ -220,6 +231,11 @@ pub fn at_start(plan: &Plan) -> Option<&Function> {
         (Some(only), None) => Some(only),
         _ => None,
     }
+}
+
+/// The first function that was made for this question, or nothing.
+pub fn asked<'a>(plan: &'a Plan, prompt: &str) -> Option<&'a Function> {
+    plan.functions.iter().find(|f| f.way == Way::Question && question::fits(&f.phrases, prompt))
 }
 
 /// Whether an output has the kind and the size that a filter was measured with.

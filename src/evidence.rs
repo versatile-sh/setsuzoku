@@ -11,6 +11,8 @@ use std::path::Path;
 const FORM: &str = "ai-tool-bench-best/1";
 const NAMED_LOSS: &str = "named_loss";
 const CANDIDATE: &str = "candidate";
+/// The beginning of a reason that goes on with what was measured.
+pub const NO_SAVING: &str = "No saving is proven: ";
 
 /// It holds names and states, never a command. Fields that are not listed here are for people.
 #[derive(Deserialize)]
@@ -55,6 +57,8 @@ struct Choice {
     change_pct: Option<f64>,
     #[serde(default)]
     total_change_pct: Option<f64>,
+    #[serde(default)]
+    metric: String,
     why: String,
     #[serde(default)]
     kinds: Vec<Kind>,
@@ -125,6 +129,22 @@ impl Choice {
         Some(Win { command, runs, change: changed(change, self.total_change_pct?) })
     }
 
+    /// The reason of the benchmark. Where no saving is proven, it says what the test measured.
+    fn reason(&self) -> String {
+        let Some(total) = self.total_change_pct.filter(|_| self.reason == "no-saving") else { return self.why.clone() };
+        let percent = total.abs().round();
+        let jobs = self.metric.starts_with("cost");
+        let words = match (percent == 0.0, total > 0.0) {
+            (true, _) if jobs => "whole jobs cost the same".to_string(),
+            (true, _) => "the output is as long".to_string(),
+            (_, true) if jobs => format!("whole jobs cost {percent}% more"),
+            (_, true) => format!("{percent}% more to read"),
+            (_, false) if jobs => format!("{percent}% off whole jobs can be luck"),
+            (_, false) => format!("{percent}% less to read can be luck"),
+        };
+        format!("{NO_SAVING}{words}.")
+    }
+
     /// A command does not say which kind of question it answers, so a proof for some kinds only is not enough here.
     fn answer(&self, win: Option<&Win>, whole: Option<&str>) -> (bool, String) {
         if let Some(win) = win {
@@ -142,7 +162,7 @@ impl Choice {
         }
         let on = self.state == "on" && !self.function.is_empty();
         if !on || self.kinds.iter().all(|kind| kind.state == "on") {
-            return (on, self.why.clone());
+            return (on, self.reason());
         }
         let won: Vec<&str> =
             self.kinds.iter().filter(|kind| kind.state == "on").map(|kind| kind.name.as_str()).collect();
@@ -220,6 +240,15 @@ fn follow(bytes: &[u8], whole: Option<String>, units: &[Unit]) -> Result<Table> 
                 (_, Some(choice)) if choice.plain.is_empty() && !choice.speaks_of(unit) => {
                     (false, format!("the test measured another version than {}", unit.version))
                 }
+                (Some(m), Some(choice)) if !m.kind.is_empty() => {
+                    let on = choice.kinds.iter().any(|kind| kind.name == m.kind && kind.state == "on");
+                    reason = if on && !entry.waits.is_empty() { "own-way" } else { "no-saving" };
+                    match (on, entry.waits.is_empty()) {
+                        (false, _) => (false, format!("for this kind of question alone no saving is proven: {}", m.kind)),
+                        (true, false) => (false, entry.waits.clone()),
+                        (true, true) => (true, choice.why.clone()),
+                    }
+                }
                 (_, Some(choice)) => {
                     reason = &choice.reason;
                     offer = choice.offer();
@@ -267,7 +296,7 @@ fn follow(bytes: &[u8], whole: Option<String>, units: &[Unit]) -> Result<Table> 
             function: choice.function.clone(),
             won: choice.state == "on",
             reason: choice.reason.clone(),
-            why: choice.why.clone(),
+            why: choice.reason(),
         })
         .collect();
     tested.sort_by(|a, b| a.id.cmp(&b.id));

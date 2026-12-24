@@ -23,8 +23,17 @@ pub struct Unit {
     /// The files that a call uses. Each is checked by its hash when the unit is added.
     #[serde(default)]
     pub files: Vec<String>,
+    /// More downloads, for a tool that comes in parts. `unpack` puts them into their places.
+    #[serde(default, rename = "part")]
+    pub parts: Vec<Part>,
+    /// Runs once in the folder of the unit, after all parts passed the check of their hash.
+    #[serde(default)]
+    pub unpack: Vec<String>,
     #[serde(default)]
     pub needs: Vec<Need>,
+    /// How the tool makes and reads a map of a project.
+    #[serde(default)]
+    pub map: Option<Map>,
     #[serde(rename = "function")]
     pub functions: Vec<Entry>,
 }
@@ -36,6 +45,46 @@ pub struct Source {
     pub url: String,
     /// The SHA-256 of the download, or the commit of a repository.
     pub hash: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Part {
+    pub url: String,
+    pub hash: String,
+}
+
+/// A tool that makes a map of a project and answers questions about it.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Map {
+    /// The folder that the tool itself makes in a project. Where it exists, the person uses the tool alone.
+    pub own_folder: String,
+    /// A file of the map that proves that it was made.
+    pub proof: String,
+    /// The words of the tool for the agent. They stand in this file of the unit.
+    pub rules: String,
+    /// The name of the tool in the shell of the agent, and the words after it that ask the map.
+    pub command: String,
+    pub asks: Vec<String>,
+    /// Words that would renew the map. The program answers them, because it keeps the map itself.
+    pub renews: Vec<String>,
+    /// How the tool starts. `{project}`, `{here}`, `{map}` and `{seconds}` are filled at each start.
+    pub run: Vec<String>,
+    pub make: Vec<Vec<String>>,
+    pub make_seconds: u64,
+    pub ask_seconds: u64,
+    #[serde(default, rename = "note")]
+    pub notes: Vec<Note>,
+    pub most_notes: u32,
+}
+
+/// What the tool may say before a tool of the agent runs.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Note {
+    pub before: Vec<String>,
+    pub call: Vec<String>,
 }
 
 /// A program of the computer that the tool cannot run without.
@@ -59,6 +108,8 @@ pub struct Entry {
     #[serde(default)]
     pub endings: Vec<String>,
     #[serde(default)]
+    pub phrases: Vec<String>,
+    #[serde(default)]
     pub output: Option<Output>,
     #[serde(default)]
     pub only_reads: bool,
@@ -66,11 +117,15 @@ pub struct Entry {
     pub exits: Vec<u8>,
     #[serde(default)]
     pub env: std::collections::BTreeMap<String, String>,
+    #[serde(default)]
     pub call: Vec<String>,
     #[serde(default = "ten_seconds")]
     pub wait_ms: u64,
     #[serde(default)]
     pub measured: Option<Measured>,
+    /// Why it stays off although its test was won, such as a way of calling it that nobody tested yet.
+    #[serde(default)]
+    pub waits: String,
 }
 
 fn nowhere() -> Source {
@@ -98,6 +153,9 @@ pub struct Measured {
     /// The words that name a way without a tool in the benchmark.
     #[serde(default)]
     pub plain: String,
+    /// The kind of question inside the test, when only one kind was made for this function.
+    #[serde(default)]
+    pub kind: String,
 }
 
 fn is_name(text: &str) -> bool {
@@ -131,6 +189,7 @@ impl Unit {
         }
         let pinned = match self.source.kind.as_str() {
             "archive" | "file" => is_hash(&self.source.hash),
+            "parts" => is_hash(&self.source.hash) && !self.unpack.is_empty(),
             "git" => self.source.hash.len() == 40 && self.source.hash.bytes().all(|b| b.is_ascii_hexdigit()),
             _ => false,
         };
@@ -138,6 +197,12 @@ impl Unit {
             return Err(
                 "a source is an https archive or file with its SHA-256, or a git repository with its commit".into()
             );
+        }
+        let part = |p: &Part| is_hash(&p.hash) && p.url.starts_with("https://") && is_name(last(&p.url));
+        if !self.parts.iter().all(part)
+            || self.source.kind != "parts" && !(self.parts.is_empty() && self.unpack.is_empty())
+        {
+            return Err("a part is an https file with its SHA-256, and only a source of parts has some".into());
         }
         if self.files.is_empty() || self.files.len() > MOST_FILES {
             return Err(format!("a unit names 1 to {MOST_FILES} files that its calls use"));
@@ -151,8 +216,14 @@ impl Unit {
     }
 
     fn check_functions(&self) -> Result<()> {
+        if let Some(map) = &self.map {
+            map.check(&self.files)?;
+        }
         for entry in &self.functions {
             entry.check().doing(&entry.name)?;
+            if entry.way()? == Way::Question && self.map.is_none() {
+                return Err(format!("{}: a function for questions needs a map", entry.name));
+            }
             if !is_name(&entry.name) || self.functions.iter().filter(|e| e.name == entry.name).count() > 1 {
                 return Err(format!("{}: a function needs a plain name of its own", entry.name));
             }
@@ -224,23 +295,15 @@ impl Unit {
             }
             return std::fs::remove_dir_all(into.join(".git")).doing("cannot tidy the folder of the unit");
         }
+        if self.source.kind == "parts" {
+            return self.fetch_parts(from, into);
+        }
         let download = into.join(".download");
         match from {
             Some(path) => drop(std::fs::copy(path, &download).doing(format!("cannot copy {}", path.display()))?),
-            None => drop(quiet(
-                Command::new("curl")
-                    .args(["-fsSL", "--proto", "=https", "--max-time", "600", "-o"])
-                    .arg(&download)
-                    .arg(&self.source.url),
-            )?),
+            None => load(&self.source.url, &download)?,
         }
-        let have = hash(&std::fs::read(&download).doing("cannot read the download")?);
-        if have != self.source.hash {
-            return Err(format!(
-                "the download has another hash, so it is not used\n  expected {}\n  got      {have}",
-                self.source.hash
-            ));
-        }
+        is_right(&download, &self.source.hash)?;
         if self.source.kind == "archive" {
             quiet(Command::new("tar").args(["-x", "--no-same-owner", "-f"]).arg(&download).arg("-C").arg(into))?;
             std::fs::remove_file(&download).doing("cannot tidy the folder of the unit")
@@ -252,12 +315,40 @@ impl Unit {
         }
     }
 
-    /// The hash of each file that a call uses, one line each.
+    /// Fetches every part, or takes it from the folder `from`, and lets the unit put them into their places.
+    fn fetch_parts(&self, from: Option<&Path>, into: &Path) -> Result<()> {
+        let parts = into.join("parts");
+        std::fs::create_dir_all(&parts).doing("cannot create the folder of the unit")?;
+        let main = (self.source.url.as_str(), self.source.hash.as_str());
+        for (url, hash) in [main].into_iter().chain(self.parts.iter().map(|p| (p.url.as_str(), p.hash.as_str()))) {
+            let place = parts.join(last(url));
+            match from {
+                Some(folder) => {
+                    std::fs::copy(folder.join(last(url)), &place).doing(format!("cannot copy {}", last(url)))?;
+                }
+                None => load(url, &place)?,
+            }
+            is_right(&place, hash).doing(last(url))?;
+        }
+        let needed = self.needed()?;
+        let words = self.unpack.iter().map(|w| self.filled(w, into, &needed)).collect::<Result<Vec<_>>>()?;
+        quiet(Command::new(&words[0]).args(&words[1..]).current_dir(into))?;
+        std::fs::remove_dir_all(&parts).doing("cannot tidy the folder of the unit")
+    }
+
+    /// The hash of each file that a call uses, one line each. A name that ends with `/` stands for a whole folder.
     pub fn lock(&self, folder: &Path) -> Result<String> {
         let mut lines = String::new();
         for file in &self.files {
-            let bytes = std::fs::read(folder.join(file)).doing(format!("the unit lacks {file}"))?;
-            lines += &format!("{}\t{file}\n", hash(&bytes));
+            let have = if file.ends_with('/') {
+                let mut all = Vec::new();
+                hash_all(&folder.join(file), &folder.join(file), &mut all).doing(format!("the unit lacks {file}"))?;
+                all.sort();
+                hash(all.concat().as_bytes())
+            } else {
+                hash(&std::fs::read(folder.join(file)).doing(format!("the unit lacks {file}"))?)
+            };
+            lines += &format!("{have}\t{file}\n");
         }
         Ok(lines)
     }
@@ -282,23 +373,24 @@ impl Unit {
         Ok(all)
     }
 
-    /// Turns an entry into what a plan holds. Files get their stamp later.
-    pub fn function(&self, entry: &Entry, folder: &Path, needed: &[PathBuf]) -> Result<Function> {
+    /// Puts the folder of the unit and the programs that it needs into a word.
+    pub fn filled(&self, word: &str, folder: &Path, needed: &[PathBuf]) -> Result<String> {
         let place = folder.to_str().filter(|f| is_field(f)).ok_or("the folder of the units needs a plain name")?;
-        let fill = |word: &String| -> Result<Vec<u8>> {
-            let mut word = word.replace("{unit}", place);
-            for (need, path) in self.needs.iter().zip(needed) {
-                word = word.replace(&format!("{{{}}}", need.program), &path.to_string_lossy());
-            }
-            if is_field(&word) {
-                Ok(word.into_bytes())
-            } else {
-                Err(format!("{word}: a word cannot hold a tab or a new line"))
-            }
-        };
+        let mut word = word.replace("{unit}", place).replace("{user}", &run::user());
+        for (need, path) in self.needs.iter().zip(needed) {
+            word = word.replace(&format!("{{{}}}", need.program), &path.to_string_lossy());
+        }
+        if is_field(&word) { Ok(word) } else { Err(format!("{word}: a word cannot hold a tab or a new line")) }
+    }
+
+    /// Turns an entry into what a plan holds. A function for questions names its manifest first, which holds the rest.
+    pub fn function(&self, entry: &Entry, folder: &Path, needed: &[PathBuf]) -> Result<Function> {
+        let fill = |word: &String| self.filled(word, folder, needed).map(String::into_bytes);
         let plain = |words: &[String]| words.iter().map(|w| w.clone().into_bytes()).collect::<Vec<_>>();
         let mut stamps = Vec::new();
-        for file in self.files.iter().map(|f| folder.join(f)).chain(needed.iter().cloned()) {
+        let manifest = (entry.way()? == Way::Question).then(|| folder.with_file_name("unit.toml"));
+        let files = self.files.iter().filter(|f| !f.ends_with('/')).map(|f| folder.join(f));
+        for file in manifest.into_iter().chain(files).chain(needed.iter().cloned()) {
             stamps.push(run::stamp(file.as_os_str().as_bytes()).ok_or(format!("{} is missing", file.display()))?);
         }
         Ok(Function {
@@ -308,6 +400,7 @@ impl Unit {
             command: plain(&entry.command),
             flags: plain(&entry.flags),
             endings: plain(&entry.endings),
+            phrases: plain(&entry.phrases),
             output: entry.kind()?,
             exits: entry.exits.clone(),
             stamps,
@@ -337,8 +430,9 @@ impl Entry {
             "instead" => Ok(Way::Instead),
             "filter" => Ok(Way::Filter),
             "session" => Ok(Way::Session),
+            "question" => Ok(Way::Question),
             "paste" => Ok(Way::Paste),
-            other => Err(format!("{other}: a function works instead, filter, session or paste")),
+            other => Err(format!("{other}: a function works instead, filter, session, question or paste")),
         }
     }
 
@@ -359,7 +453,8 @@ impl Entry {
         let kind = self.kind()?;
         let words =
             self.command.iter().chain(&self.flags).chain(&self.endings).chain(&self.call).chain(self.env.values());
-        if words.into_iter().any(|w| w.is_empty() || !is_field(w)) || self.call.is_empty() {
+        let asks = way == Way::Question;
+        if words.chain(&self.phrases).any(|w| w.is_empty() || !is_field(w)) || self.call.is_empty() != asks {
             return Err("a word cannot be empty or hold a tab or a new line".into());
         }
         if self.env.keys().any(|k| k.is_empty() || k.contains(['=', '\t', '\n'])) {
@@ -375,6 +470,10 @@ impl Entry {
             Way::Filter if self.command.is_empty() || kind.is_none() => {
                 Err("a filter needs a command and the kind and size of its output".into())
             }
+            Way::Question if self.phrases.is_empty() || !self.command.is_empty() || kind.is_some() || !self.env.is_empty() => {
+                Err("a function for questions needs phrases and has no command".into())
+            }
+            _ if !asks && !self.phrases.is_empty() => Err("only a function for questions has phrases".into()),
             Way::Session if !self.command.is_empty() || kind.is_some() => Err("a session function has no command".into()),
             Way::Paste if !self.command.is_empty() || self.call.iter().any(|w| ["{command}", "{rest}", "{file}"].contains(&w.as_str())) => {
                 Err("a function for text that is handed over has no command, and its tool reads the standard input".into())
@@ -388,6 +487,57 @@ impl Entry {
             _ => Ok(()),
         }
     }
+}
+
+impl Map {
+    fn check(&self, files: &[String]) -> Result<()> {
+        let words = self.make.iter().chain(self.notes.iter().flat_map(|n| [&n.before, &n.call])).flatten();
+        let words = words.chain(&self.run).chain(&self.asks).chain(&self.renews).chain([&self.proof, &self.own_folder]);
+        let lists = !self.run.is_empty() && !self.make.is_empty() && !self.asks.is_empty();
+        if !lists || !is_name(&self.command) || words.into_iter().any(|w| w.is_empty() || !is_field(w)) {
+            return Err("a map needs a way to run, to make and to ask, and no word may be empty".into());
+        }
+        if files.contains(&self.rules) {
+            Ok(())
+        } else {
+            Err("the rules of a map are one of the files of the unit".into())
+        }
+    }
+}
+
+/// The last word of an address, which names the file.
+fn last(url: &str) -> &str {
+    url.rsplit('/').next().unwrap_or_default()
+}
+
+fn load(url: &str, place: &Path) -> Result<()> {
+    let options = ["-fsSL", "--proto", "=https", "--max-time", "600", "-o"];
+    quiet(Command::new("curl").args(options).arg(place).arg(url)).map(drop)
+}
+
+fn is_right(download: &Path, wanted: &str) -> Result<()> {
+    let have = hash(&std::fs::read(download).doing("cannot read the download")?);
+    if have == wanted {
+        return Ok(());
+    }
+    Err(format!("the download has another hash, so it is not used\n  expected {wanted}\n  got      {have}"))
+}
+
+/// One line for each file below a folder: its hash and its place.
+fn hash_all(folder: &Path, root: &Path, into: &mut Vec<String>) -> std::io::Result<()> {
+    for entry in std::fs::read_dir(folder)? {
+        let path = entry?.path();
+        if path.is_dir() {
+            hash_all(&path, root, into)?;
+        } else {
+            into.push(format!(
+                "{}\t{}\n",
+                hash(&std::fs::read(&path)?),
+                path.strip_prefix(root).unwrap_or(&path).display()
+            ));
+        }
+    }
+    Ok(())
 }
 
 /// Runs a helper and gives back what it printed.

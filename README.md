@@ -83,7 +83,24 @@ Many tools promise to save tokens for AI coding agents; some do it only for one 
 
 </details>
 
-[All results, also the bad ones](docs/TABLES.md).
+**Every way that we tested, and why it is on or off:**
+
+<!-- made: short -->
+| Today | Why | Which |
+| --- | --- | --- |
+| **On** | proven | `jq.pasted-json`, `rtk.wc` |
+| **Asks you first** | it leaves something out, and whole jobs were still cheaper and as good | `esbuild.pasted-js`, `html-text.page`, `html-text.pasted-page`, `html-to-markdown.page`, `html-to-markdown.pasted-page` |
+| **Waits for a last proof** | proven on the command, and not in whole jobs | `find-short.names`, `git-short.log`, `git-short.show`, `git-short.status`, `grep-short.tree`, `jq.json-compact`, `ls-short.tree` |
+|  | it won in whole jobs, and our way of calling it is not tested yet | `graphify.how-reaches`, `graphify.what-breaks` |
+| **Left alone** | it loses something | `ast-grep.outline`, `esbuild.js-minify`, `esbuild.js-whitespace`, `rtk.find`, `rtk.git-diff`, `rtk.git-log`, `rtk.git-show`, `rtk.ls`, `agent-sessions.one-sentence`, yek 0.26.0 |
+|  | no saving is proven | `caveman.caveman` (whole jobs cost 3% more), `difftastic.git-diff` (56% more to read), `difftastic.git-diff-inline` (34% more to read), `graphify.who-calls`, `ponytail.rules` (3% off whole jobs can be luck), `rtk.diff` (the output is as long), `rtk.grep` (15% less to read can be luck), `rtk.read` (the output is as long), codemod 2.2.1 (whole jobs cost 4% more), comby 1.9.0 (whole jobs cost 18% more), yq 4.55.1 (42% more to read) |
+|  | a simpler way is as good | `rtk.git-status`, `toon.json`, `toon.pasted-json` |
+|  | its win could be luck | `git-short.diff` |
+|  | not tested | `caveman.megacave`, `caveman.ultracave`, `rtk.git-branch` |
+|  | another way is on for the same command | `wc-short.lines` |
+<!-- /made -->
+
+In brackets stands what the test measured. `setsuzoku list` says the same for the tools that you have. [All results, also the bad ones](docs/TABLES.md).
 
 <details>
 <summary><b>What “proven” means, and what these numbers hold for</b></summary>
@@ -118,6 +135,8 @@ For these commands a way is proven shorter and loses nothing:
 **Who gains from this:** people, and agents that write the plain commands. Claude Code mostly does not. In [1,266 recorded sessions](https://github.com/versatile-sh/ai-tool-bench/blob/main/docs/FUNCTIONS.md#how-often-a-wrapper-would-act) it wrote a short form of `git status` by itself, 349 of 349 times. It also joins commands in one line, and there the wrapper does not touch anything. It would have acted in one of these sessions.
 
 Everything else stays untouched. [All results, also the bad ones](docs/TABLES.md), are on a page of their own.
+
+**Graphify** won in whole jobs; our way of calling it is not tested yet, so it is off. [What it does and what it costs](docs/GRAPHIFY.md).
 
 </details>
 
@@ -324,6 +343,7 @@ Nobody writes a table by hand. New results make the table, the tables of these p
 | `./build.sh` | builds `dist/setsuzoku` and the archive for the installer, in a container |
 | `./demo/run.sh` | shows two **invented** tables and two invented tools in an empty folder: one goes off, another goes on, without a new build |
 | `bench/claude.sh CLAUDE FAKEMODEL` | the real Claude Code in a container without network, with a scripted model |
+| `bench/all-tools.sh CLAUDE FAKEMODEL FOLDER` | the same with every tool installed: only what is on may change an output |
 | `bench/weight.sh STORE INPUTS` | time and memory of the wrapper and of each tool; refuses while the computer is busy |
 
 **You install one program, and it is written in Rust.** Rattle is a language in which a program can carry a proof that a computer checks. We want to write the small part that decides a second time in Rattle, to check the first one. That version is not written yet, and it will be a check for us, not a second thing to install. [The rules that both have to follow](spec/README.md) are written down, with tests for any program.

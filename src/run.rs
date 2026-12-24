@@ -23,7 +23,7 @@ pub fn command(plan: Option<&Plan>, words: &[&[u8]]) -> ! {
         match function.way {
             Way::Instead => instead(function, words),
             Way::Filter => filter(function, words),
-            Way::Session | Way::Paste => {}
+            Way::Session | Way::Question | Way::Paste => {}
         }
     }
     become_command(words)
@@ -57,7 +57,7 @@ pub fn at_start(function: &Function, input: &[u8]) -> Option<Vec<u8>> {
 pub fn afterwards(function: &Function, words: &[&[u8]], output: &[u8]) -> Option<Vec<u8>> {
     let call = plan::fill(function, words);
     let done = match function.way {
-        Way::Session | Way::Paste => return None,
+        Way::Session | Way::Question | Way::Paste => return None,
         Way::Instead => capture(function, &call, None, false)?,
         Way::Filter if !plan::fits(function, output) => return None,
         Way::Filter => {
@@ -151,6 +151,26 @@ struct Done {
 
 /// Runs the tool and holds everything back. Gives nothing when it was too slow or printed too much.
 fn capture(function: &Function, call: &[Vec<u8>], input: Option<&[u8]>, together: bool) -> Option<Done> {
+    held(call, &function.env, Duration::from_millis(function.wait_ms), input, together)
+}
+
+/// What a program printed, or the reason why there is nothing. `most` is the longest time that it gets.
+pub fn result(words: &[Vec<u8>], input: Option<&[u8]>, most: Duration) -> Result<Vec<u8>, String> {
+    let done = held(words, &[], most, input, false).ok_or("it took too long")?;
+    if done.exit == Exit::Code(0) {
+        return Ok(done.output);
+    }
+    let error = String::from_utf8_lossy(&done.error);
+    Err(error.lines().rfind(|line| !line.trim().is_empty()).unwrap_or("it failed and said nothing").trim().into())
+}
+
+fn held(
+    call: &[Vec<u8>],
+    env: &[(Vec<u8>, Vec<u8>)],
+    most: Duration,
+    input: Option<&[u8]>,
+    together: bool,
+) -> Option<Done> {
     let words: Vec<&[u8]> = call.iter().map(Vec::as_slice).collect();
     let stdin = match input {
         Some(bytes) => memory_file(bytes)?,
@@ -160,12 +180,12 @@ fn capture(function: &Function, call: &[Vec<u8>], input: Option<&[u8]>, together
     let (error_reader, error_writer) = pipe();
     let mut watch = Watch::start();
     let error_place = if together { out_writer } else { error_writer };
-    watch.child = spawn(&words, &watch, &function.env, Some(stdin), out_writer, error_place);
+    watch.child = spawn(&words, &watch, env, Some(stdin), out_writer, error_place);
     for fd in [stdin, out_writer, error_writer] {
         close(fd);
     }
 
-    let end = Instant::now() + Duration::from_millis(function.wait_ms);
+    let end = Instant::now() + most;
     let (mut output, mut error) = (Vec::new(), Vec::new());
     let mut open = [out_reader, error_reader];
     let in_time = loop {
@@ -490,6 +510,11 @@ fn same_place(a: RawFd, b: RawFd) -> bool {
 
 fn reads_nothing(fd: RawFd) -> bool {
     about(fd).is_none_or(|a| a.st_mode & libc::S_IFMT == libc::S_IFCHR && a.st_rdev == libc::makedev(1, 3))
+}
+
+/// The user and the group of this process, as a container wants them.
+pub fn user() -> String {
+    unsafe { format!("{}:{}", libc::getuid(), libc::getgid()) }
 }
 
 pub fn is_terminal(fd: RawFd) -> bool {

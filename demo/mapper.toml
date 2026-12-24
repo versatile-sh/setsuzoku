@@ -1,0 +1,52 @@
+unit = "mapper"
+version = "1.0"
+licence = "MIT"
+home = "https://example.invalid"
+files = ["tool/", "tool/mapper-rules.md"]
+needs = [{ program = "mapper-box", starts = "box 1" }]
+unpack = ["/bin/sh", "-c", "mkdir tool && cp parts/* tool/"]
+
+[source]
+kind = "parts"
+url = "https://example.invalid/mapper"
+hash = "a06fe9f22bd4707e938b127ee4a281fd8d073d25aa7e7b5338893de2b6600a52"
+
+[[part]]
+url = "https://example.invalid/mapper-rules.md"
+hash = "a6ba08797fedcd58aca5bac9c1e6f5b7075b2270276fedd018c8c5d189981a85"
+
+[map]
+own_folder = "mapper-out"
+proof = "map.txt"
+rules = "tool/mapper-rules.md"
+command = "mapper"
+asks = ["callers"]
+renews = ["update"]
+make = [["make"]]
+make_seconds = 20
+ask_seconds = 20
+most_notes = 2
+run = ["{mapper-box}", "{unit}/tool/mapper", "{project}", "{map}"]
+
+[[map.note]]
+before = ["Bash", "Grep"]
+call = ["note", "search"]
+
+[[map.note]]
+before = ["Read"]
+call = ["note", "read"]
+
+[[function]]
+name = "what-breaks"
+what = "an invented map for one kind of question"
+way = "question"
+phrases = ["who calls * who calls"]
+measured = { test = "maps", side = "mapper", kind = "two levels" }
+waits = "Our way of calling it is not tested yet"
+
+[[function]]
+name = "who-calls"
+what = "an invented map for another kind of question"
+way = "question"
+phrases = ["who calls"]
+measured = { test = "maps", side = "mapper", kind = "one level" }
