@@ -22,12 +22,12 @@
 [0m ○ ask how reaches  [0;2m gra… not tested yet      [0m
 [0m ○ ask what breaks  [0;2m gra… not tested yet      [0m
 [0m                                              [0m
-[0;1;38;2;255;109;155mLeft alone[0;2m  26[0m                                [0m
+[0;1;38;2;255;109;155mLeft alone[0;2m  27[0m                                [0m
 [0m · wc -l            [0;2m no file n… 28% less ours [0m
 [0m · cat *.py         [0;2m as… loses something      [0m
 [0m · at session start [0;2m caveman   no saving      [0m
 [0m · at session start [0;2m megacave not tested      [0m
-[0;2m   ↓ more, 41 after this one[0m                  [0m
+[0;2m   ↓ more, 42 after this one[0m                  [0m
 [0m                                              [0m
 [0;1;38;2;255;109;155m↑↓[0;2m move[0m [0;2m·[0m [0;1;38;2;255;109;155mspace[0;2m switch[0m [0;2m·[0m [0;1;38;2;255;109;155menter[0;2m proof[0m          [0m
 [0;1;38;2;255;109;155ma[0;2m accept[0m [0;2m·[0m [0;1;38;2;255;109;155m/[0;2m search[0m [0;2m·[0m [0;1;38;2;255;109;155mc[0;2m sort[0m [0;2m·[0m [0;1;38;2;255;109;155mp[0;2m policy[0m       [0m

@@ -1,0 +1,14 @@
+[package]
+name = "flavors"
+version = "1.0.0"
+edition = "2024"
+license = "MIT"
+description = "Shorter text for JSON, checked in every call so that nothing is lost"
+publish = false
+
+[dependencies]
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true

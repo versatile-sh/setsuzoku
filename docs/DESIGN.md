@@ -17,7 +17,7 @@ State: 24 December 2026.
 - The program is a wrapper. It looks at one command, asks a local table whether a tool is proven for it, and then calls that tool unchanged. In every other case nothing changes.
 - The table is made by a program from one file of the benchmark, `best.json`. The rule for on and off is in the benchmark and nowhere else.
 - A tool is a text file plus the unchanged original program. The table is a text file that only says on or off. Neither needs a new build.
-- <!-- made: today -->Today the table switches on 2 (`jq.pasted-json`, `rtk.wc`) of 42 functions. 8 more are proven shorter on their command and wait for whole jobs or for `policy commands`. 5 made whole jobs cheaper, leave something out and wait for a yes.<!-- /made --> `table today` writes these numbers, and a test compares them with this page.
+- <!-- made: today -->Today the table switches on 2 (`jq.pasted-json`, `rtk.wc`) of 43 functions. 8 more are proven shorter on their command and wait for whole jobs or for `policy commands`. 5 made whole jobs cheaper, leave something out and wait for a yes.<!-- /made --> `table today` writes these numbers, and a test compares them with this page.
 - "Best in every case" is a claim that nobody can promise in advance. Our own checks show ways in which it fails. This page says what has to be measured before we may say it.
 
 <a id="parts"></a>

@@ -30,6 +30,7 @@ Something is missing from the text afterwards, and in whole jobs the answers and
 ### Off
 
 - Ways that are shorter on their command and not yet proven on whole jobs, such as a short `git log` or `find` with short paths. `setsuzoku policy commands` turns them on.
+- `flavors`, our own way for pasted JSON. On 17 real files it was 28% shorter than TOON and lost nothing ([the exam](flavors/EXAM.md)). It stays off until whole jobs with Claude have proven it.
 - Ways that lost something, saved nothing or were not tested. `setsuzoku list` gives the reason for each.
 
 ### What it cannot do yet

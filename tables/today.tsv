@@ -32,6 +32,8 @@ loss	esbuild.pasted-js	read a JavaScript file, pasted	500 of 533 comment starts,
 switch	find-short.names	Command output	1	-	off	rtk-find	13	candidate	It wins on this command: 53% less to read, a typical output 53% less, in 13 independent examples, and nothing is lost. Nobody has proven an effect on a whole job. All such ways together take at most 1.4% off a usual one.
 title	find-short.names	`find` with short paths
 win	find-short.names	find	find -printf %P	-53.2	-52.8
+switch	flavors.json	Data	0.1.0	6fbfa2cafa333f8608f0dc754ec827585708324636c9c5e61cb054076e19abe4	off	-	0	no-test	no test has measured this call
+title	flavors.json	pasted JSON as tables, nothing lost
 switch	git-short.diff	Command output	1	-	off	rtk-git-diff	13	luck	With 40 questions asked at once, this one could be luck.
 title	git-short.diff	a short `git diff`
 switch	git-short.log	Command output	1	-	off	rtk-git-log	13	candidate	It wins on this command: 16% less to read, a typical output 18% less, in 13 independent examples, and nothing is lost. Nobody has proven an effect on a whole job. All such ways together take at most 1.4% off a usual one.
@@ -118,4 +120,4 @@ tested	agent-rewrite-codemod.codemod	Code	codemod 2.2.1	make the same change in 
 tested	agent-rewrite-comby.comby	Code	comby 1.9.0	make the same change in many places	not	no-saving	No saving is proven: whole jobs cost 18% more.
 tested	toon-json.yaml	Data	yq 4.55.1	read a JSON file	not	no-saving	No saving is proven: 42% more to read.
 tested	yek-packer.yek	Code	yek 0.26.0	read a whole folder	not	no-quality	The output is smaller, but something is lost.
-end	114
+end	116

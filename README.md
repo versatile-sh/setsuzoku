@@ -95,7 +95,7 @@ Many tools promise to save tokens for AI coding agents; some do it only for one 
 </details>
 
 <!-- made: counts -->
-**2** on · **5** ask you first · **9** wait for a last proof · **31** left alone
+**2** on · **5** ask you first · **9** wait for a last proof · **32** left alone
 <!-- /made -->
 
 <details>
@@ -112,7 +112,7 @@ Many tools promise to save tokens for AI coding agents; some do it only for one 
 |  | no saving is proven | yq 4.55.1 to read a JSON file (42% more to read); Graphify for "who calls this?"; codemod 2.2.1 to make the same change in many places (whole jobs cost 4% more); comby 1.9.0 to make the same change in many places (whole jobs cost 18% more); the skill caveman (whole jobs cost 3% more); the skill ponytail (3% off whole jobs can be luck); difftastic for `git diff` in two columns (56% more to read); difftastic for `git diff` in one column (34% more to read); rtk for `diff` (the output is as long); rtk for `grep` (15% less to read can be luck); rtk for `cat` (the output is as long) |
 |  | a simpler way is as good | TOON for a JSON file; TOON for pasted JSON; rtk for `git status` |
 |  | its win could be luck | a short `git diff` |
-|  | not tested | Claude Code with only Bash, Edit, Read and Write; Claude Code without four unused tools, and its own skills listed by name; the skill megacave; the skill ultracave; rtk for `git branch` |
+|  | not tested | pasted JSON as tables, nothing lost; Claude Code with only Bash, Edit, Read and Write; Claude Code without four unused tools, and its own skills listed by name; the skill megacave; the skill ultracave; rtk for `git branch` |
 |  | another way is on for the same command | a short `wc -l` |
 <!-- /made -->
 

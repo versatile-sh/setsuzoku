@@ -73,9 +73,37 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run check
 
+  flavors:
+    name: the package of our own flavours
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: flavors
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install the Rust that mise.toml names
+        run: |
+          version=$(sed -n 's/^rust = "\(.*\)"$/\1/p' ../mise.toml)
+          rustup toolchain install "$version" --profile minimal --component rustfmt,clippy
+          rustup default "$version"
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+      - name: Fetch the real files, and try them
+        run: ./corpus/fetch.sh && cargo test --release --locked --test corpus -- --ignored
+      - name: The program that people get has the hash of the unit file
+        run: |
+          ./build.sh
+          built=$(sha256sum dist/flavors | cut -d ' ' -f 1)
+          wanted=$(sed -n 's/^hash = "\(.*\)"$/\1/p' ../units/flavors.toml)
+          test "$built" = "$wanted" || { echo "built $built, units/flavors.toml says $wanted"; exit 1; }
+
   ci-ok:
     if: always()
-    needs: [test, build, pictures]
+    needs: [test, build, pictures, flavors]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -89,4 +117,5 @@ jobs:
           TESTS: ${{ needs.test.result }}
           BUILD: ${{ needs.build.result }}
           PICTURES: ${{ needs.pictures.result }}
-        run: test "$TESTS" = success && test "$BUILD" = success && test "$PICTURES" = success
+          FLAVORS: ${{ needs.flavors.result }}
+        run: test "$TESTS" = success && test "$BUILD" = success && test "$PICTURES" = success && test "$FLAVORS" = success

@@ -1,0 +1,21 @@
+unit = "flavors"
+version = "0.1.0"
+licence = "MIT"
+home = "https://github.com/versatile-sh/setsuzoku"
+files = ["flavors"]
+
+[source]
+kind = "file"
+url = "https://github.com/versatile-sh/setsuzoku/releases/download/v0.1.0/setsuzoku-flavors-linux-x86_64"
+hash = "6fbfa2cafa333f8608f0dc754ec827585708324636c9c5e61cb054076e19abe4"
+
+[[function]]
+name = "json"
+title = "pasted JSON as tables, nothing lost"
+what = "JSON that you hand over, with its lists as tables and every value kept"
+category = "Data"
+way = "paste"
+output = { kind = "json", least = 3000, most = 68000 }
+call = ["{unit}/flavors", "json"]
+back = ["{unit}/flavors", "json", "--back"]
+same = "json"

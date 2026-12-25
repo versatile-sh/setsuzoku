@@ -187,6 +187,12 @@
       "state": "Left alone",
       "entries": [
         {
+          "id": "flavors.json",
+          "name": "pasted JSON as tables, nothing lost",
+          "category": "Data",
+          "why": "not tested"
+        },
+        {
           "id": "toon.json",
           "name": "TOON for a JSON file",
           "category": "Data",
