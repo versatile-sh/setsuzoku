@@ -4,9 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node build-banners.mjs && node pictures.mjs",
+    "build": "node build-banners.mjs && node pictures.mjs && node screen.mjs",
     "lint": "node readme-lint.mjs",
-    "check": "node build-banners.mjs && node pictures.mjs && git diff --exit-code -- .. && node readme-lint.mjs ../../../README.md ../../DESIGN.md ../../TABLES.md ../../../CONTRIBUTING.md ../../../SECURITY.md ../../../CODE_OF_CONDUCT.md ../../../spec/README.md"
+    "check": "node build-banners.mjs && node pictures.mjs && node screen.mjs && git diff --exit-code -- .. && node readme-lint.mjs ../../../README.md ../../DESIGN.md ../../TABLES.md ../../../CONTRIBUTING.md ../../../SECURITY.md ../../../CODE_OF_CONDUCT.md ../../../spec/README.md"
   },
   "devDependencies": {
     "@fontsource/instrument-serif": "5.3.1",

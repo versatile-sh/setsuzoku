@@ -6,6 +6,7 @@ new=$(mktemp)
 trap 'rm -f "$new"' EXIT
 cargo run --quiet --locked -- table make "$results" --units units > "$new"
 cp "$new" tables/today.tsv
+SCREEN_PICTURES=1 cargo test --quiet --locked the_pictures_of_the_screen
 cd docs/assets/src
 npm ci --ignore-scripts --silent
 node pages.mjs

@@ -1,0 +1,34 @@
+[0;1mSetsuzoku · 2 on[0;2m · 5 ask you · 24 Dec[0m         [0m
+[0;1;38;2;255;109;155m● [0;1mproven only[0m   [0;2m○ also shorter[0;1;38;2;255;109;155m   p[0m            [0m
+[0;1;38;2;255;109;155mOn[0;2m  2[0m                                         [0m
+[0;38;2;24;24;28;48;2;222;222;228m ● wc -l             rtk       [0;1;38;2;17;99;41;48;2;222;222;228m 36% less[0;38;2;24;24;28;48;2;222;222;228m      [0m
+[0;38;2;255;109;155m ● [0mpaste JSON       [0;2m no spacing[0;38;5;2m  8% less[0;2m      [0m
+[0m                                              [0m
+[0;1;38;2;255;109;155mAsks you first[0;2m  5[0m                             [0m
+[0m ◐ cat *.html       [0;2m no tags   [0;38;5;3m 49% less[0;2m ours [0m
+[0m ◐ paste web page   [0;2m no tags   [0;38;5;3m 49% less[0;2m ours [0m
+[0m ◐ cat *.html       [0;2m Markdown  [0;38;5;3m 45% less[0;2m      [0m
+[0m ◐ paste web page   [0;2m Markdown  [0;38;5;3m 45% less[0;2m      [0m
+[0m ◐ paste JavaScript [0;2m esbuild   [0;38;5;3m 25% less[0;2m      [0m
+[0m                                              [0m
+[0;1;38;2;255;109;155mWaits for a last proof[0;2m  9[0m                     [0m
+[0m ○ find             [0;2m no folder  53% less ours [0m
+[0m ○ grep -rn         [0;2m grep-short 34% less ours [0m
+[0m ○ git status       [0;2m git-short  23% less ours [0m
+[0m ○ git log          [0;2m no e-mail… 16% less ours [0m
+[0m ○ cat *.json       [0;2m no spacing 16% less      [0m
+[0m ○ git show         [0;2m no e-mail… 15% less ours [0m
+[0m ○ ls -R            [0;2m ls-short    2% less ours [0m
+[0m ○ ask how reaches  [0;2m gra… not tested yet      [0m
+[0m ○ ask what breaks  [0;2m gra… not tested yet      [0m
+[0m                                              [0m
+[0;1;38;2;255;109;155mLeft alone[0;2m  27[0m                                [0m
+[0m · wc -l            [0;2m no file n… 28% less ours [0m
+[0m · cat *.py         [0;2m as… loses something      [0m
+[0m · at session start [0;2m caveman   no saving      [0m
+[0m · at session start [0;2m megacave not tested      [0m
+[0;2m   ↓ more, 42 after this one[0m                  [0m
+[0m                                              [0m
+[0;1;38;2;255;109;155m↑↓[0;2m move[0m [0;2m·[0m [0;1;38;2;255;109;155mspace[0;2m switch[0m [0;2m·[0m [0;1;38;2;255;109;155menter[0;2m proof[0m          [0m
+[0;1;38;2;255;109;155ma[0;2m accept[0m [0;2m·[0m [0;1;38;2;255;109;155m/[0;2m search[0m [0;2m·[0m [0;1;38;2;255;109;155mc[0;2m sort[0m [0;2m·[0m [0;1;38;2;255;109;155mp[0;2m policy[0m       [0m
+[0;1;38;2;255;109;155mu[0;2m update[0m [0;2m·[0m [0;1;38;2;255;109;155mo[0;2m all[0m [0;2m·[0m [0;1;38;2;255;109;155m?[0;2m help[0m [0;2m·[0m [0;1;38;2;255;109;155mq[0;2m quit[0m            [0m

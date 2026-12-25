@@ -11,8 +11,8 @@ run = [
 ]
 
 [tasks.test]
-description = "All tests: pass through, failures, signals, tables, sessions, setup and removal"
-run = "cargo test --locked"
+description = "All tests: pass through, failures, signals, tables, sessions, setup, removal and the refusals of a release"
+run = ["cargo test --locked", "./release.test.sh"]
 
 [tasks.semgrep]
 description = "Semgrep on the new findings since the merge base"
@@ -28,9 +28,11 @@ description = "Everything before a push: lint, tests, Semgrep"
 run = [{ task = "lint" }, { task = "test" }, { task = "semgrep" }]
 
 [tasks.images]
-description = "Draw the images of the README again"
-dir = "docs/assets/src"
-run = "npm ci && npm run build"
+description = "Draw the images of the README again, the screen from what the program prints"
+run = [
+  "SCREEN_PICTURES=1 cargo test --locked --quiet the_pictures_of_the_screen",
+  "cd docs/assets/src && npm ci && npm run build",
+]
 
 [tasks.renew]
 description = "New results: the table, the pages and the pictures again. Usage: mise run renew PATH/ai-tool-bench/results"
