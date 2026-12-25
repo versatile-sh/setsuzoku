@@ -274,6 +274,7 @@ Your command always runs first, unchanged, under your own rules. If a tool is pr
 
 | Command | What it shows |
 | --- | --- |
+| `setsuzoku` | a screen with every way, on or off: switch it there, sorted by state or by what you do, with its proof |
 | `setsuzoku list` | every function, on or off, with the reason from the benchmark |
 | `setsuzoku explain -- cat data.json` | what would happen with this command |
 | `setsuzoku waiting` | the ways that wait for your yes: the saving, the loss, the proof |

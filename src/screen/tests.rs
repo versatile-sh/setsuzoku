@@ -1,8 +1,9 @@
 //! The screen on a backend without a terminal, with real tools of this computer and the table of today.
 
-use super::app::{App, Job, Mode, work};
+use super::app::{App, Job, Mode, Order, work};
 use super::model::{Board, Form, Group};
 use super::view::{Theme, draw};
+use crate::category::Category;
 use crate::store::Store;
 use crate::text::NAME;
 use crate::unit::Unit;
@@ -92,7 +93,8 @@ fn every_function_stands_in_its_group() {
     let order: Vec<Group> = app.board.rows.iter().map(|row| row.group).collect();
     assert!(order.is_sorted());
     let text = shown(&mut app, 80, 24, true).0;
-    for wanted in ["Asks you first  2", "Waits for a last proof  5", "only what is proven", "table taken "] {
+    for wanted in ["Asks you first  2", "Waits for a last proof  5", "only what is proven", "by what you do", "tested "]
+    {
         assert!(text.contains(wanted), "{wanted}\n{text}");
     }
     press(&mut app, KeyCode::Char('p'));
@@ -231,7 +233,7 @@ fn it_draws_at_every_size_and_without_colour() {
         let text = shown(&mut app, width, height, true).0;
         assert!(text.contains("q quit") || text.contains("q  quit"), "{width}x{height}\n{text}");
         assert!(text.contains("cat *.html"), "{width}x{height}\n{text}");
-        assert!(text.contains(app.board.taken.as_deref().unwrap()), "{width}x{height}\n{text}");
+        assert!(text.contains(app.board.tested.as_deref().unwrap()), "{width}x{height}\n{text}");
     }
     assert!(shown(&mut app, 39, 9, true).0.contains("Make the window larger"));
     assert!(shown(&mut app, 80, 24, false).1.is_empty());
@@ -307,7 +309,7 @@ fn a_changed_program_stands_beside_the_counts_and_r_takes_it_in() {
     app.jobs.push_back(Job::Check);
     settle(&mut app);
     let text = shown(&mut app, 110, 30, true).0;
-    for wanted in ["A program changed. r takes it in.", "0 on · 2 ask you", "r renew"] {
+    for wanted in ["A program changed. r takes it in now.", "0 on · 2 ask you", "r renew"] {
         assert!(text.contains(wanted), "{wanted}\n{text}");
     }
     press(&mut app, KeyCode::Char('r'));
@@ -321,7 +323,7 @@ fn the_keys_fit_one_line_from_106_columns() {
     for width in [110, 130] {
         let text = shown(&mut app, width, 30, true).0;
         let line = text.lines().find(|l| l.contains("q quit")).unwrap();
-        assert!(line.contains("space switch · enter proof"), "{width}\n{text}");
+        assert!(line.contains("space switch · enter proof") && line.contains("c sort"), "{width}\n{text}");
     }
 }
 
@@ -378,4 +380,62 @@ fn names_stand_whole_where_there_is_room_and_a_word_stands_where_no_number_does(
     assert!(app.board.rows.iter().all(|row| !row.runs.contains('{')));
     choose(&mut app, "toon.pasted-json");
     assert!(shown(&mut app, 128, 40, true).0.contains("you paste JSON"));
+}
+
+#[test]
+fn c_sorts_by_what_the_person_does_and_stays_on_the_row() {
+    let (_scratch, store) = manifests_only();
+    let mut app = App::new(store).unwrap();
+    choose(&mut app, "git-short.log");
+    app.key(KeyEvent::from(KeyCode::Char('c')));
+    assert_eq!((app.order, app.current().unwrap().id.as_str()), (Order::Category, "git-short.log"));
+    let order: Vec<_> = app.visible().iter().map(|row| (row.category.unwrap(), row.group)).collect();
+    assert_eq!(order.len(), app.board.rows.len());
+    assert!(order.is_sorted(), "{order:?}");
+    let text = shown(&mut app, 128, 120, true).0;
+    let at: Vec<usize> = Category::ALL
+        .iter()
+        .filter(|category| order.iter().any(|(found, _)| found == *category))
+        .map(|category| text.find(&format!("{category}  ")).unwrap_or_else(|| panic!("{category}\n{text}")))
+        .collect();
+    assert!(at.is_sorted(), "{text}");
+    assert!(!text.contains("Waits for a last proof  "), "{text}");
+    app.key(KeyEvent::from(KeyCode::Char('c')));
+    assert_eq!((app.order, app.current().unwrap().id.as_str()), (Order::State, "git-short.log"));
+}
+
+#[test]
+fn search_finds_a_category_by_its_name() {
+    let (_scratch, mut app) = ready();
+    press(&mut app, KeyCode::Char('/'));
+    type_in(&mut app, "web page");
+    let found = app.visible();
+    assert!(!found.is_empty() && found.iter().any(|row| row.category == Some(Category::ALL[0])));
+}
+
+#[test]
+fn a_way_of_our_own_is_marked_and_counted() {
+    let (_scratch, store) = manifests_only();
+    let mut app = App::new(store).unwrap();
+    let ours = |tool: &str| app.board.rows.iter().filter(|row| row.tool == tool).all(|row| row.ours);
+    assert!(ours("git-short") && ours("claude-short"));
+    assert!(!ours("rtk") && !ours("jq") && !ours("toon") && !ours("graphify"));
+    let count = app.board.ours();
+    let text = shown(&mut app, 128, 120, true).0;
+    assert!(text.contains(&format!("{count} ours")), "{text}");
+    let marked =
+        text.lines().filter(|line| line.split('│').next().is_some_and(|left| left.trim_end().ends_with(" ours")));
+    assert_eq!(marked.count(), count, "{text}");
+}
+
+#[test]
+fn right_answers_stand_with_both_numbers() {
+    let (_scratch, store) = manifests_only();
+    let mut app = App::new(store).unwrap();
+    let Some(row) = app.board.rows.iter().find(|row| row.right.is_some()) else { return };
+    let (id, (with, without, of)) = (row.id.clone(), row.right.unwrap());
+    choose(&mut app, &id);
+    let text = shown(&mut app, 128, 60, true).0;
+    assert!(text.contains(&format!("{with} of {of} right with it")), "{text}");
+    assert!(text.contains(&format!("{without} of {of}")), "{text}");
 }
