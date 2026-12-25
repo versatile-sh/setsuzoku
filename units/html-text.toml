@@ -11,6 +11,7 @@ starts = "\nThis is perl 5,"
 name = "page"
 title = 'a web page as plain text'
 what = "a web page without its tags, by one line of Perl"
+category = "Web page"
 way = "filter"
 command = ["cat"]
 endings = [".html"]
@@ -22,6 +23,7 @@ measured = { test = "html-to-markdown", side = "strip-tags", plain = "HTML witho
 name = "pasted-page"
 title = 'a pasted web page as plain text'
 what = "a web page that you hand over, without its tags"
+category = "Web page"
 way = "paste"
 output = { kind = "html", least = 1000, most = 1000000 }
 call = ["{perl}", "-0777", "-pe", 's/<(script|style)\b.*?<\/\1>//gs; s/<[^>]*>//g; s/\n\s*\n+/\n/g']

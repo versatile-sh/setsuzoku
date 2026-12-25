@@ -1,7 +1,8 @@
 //! Makes a table from `best.json`, the file in which ai-tool-bench says what is best for what, and why.
 //! The rule for on and off is there and not here. This program only looks whether the row is about the installed version.
 
-use crate::table::{Change, Offer, Sentence, Switch, Table, Tested, Win};
+use crate::category::Category;
+use crate::table::{Change, Offer, Right, Sentence, Switch, Table, Tested, Win, is_day};
 use crate::text::{Doing, Result};
 use crate::unit::{Entry, Unit};
 use serde::Deserialize;
@@ -21,6 +22,8 @@ struct Best {
     version: String,
     kind: String,
     from: String,
+    #[serde(default)]
+    recorded: Option<String>,
     choices: Vec<Choice>,
     /// The ways without any tool, in the same form.
     #[serde(default)]
@@ -66,6 +69,8 @@ struct Choice {
     loss: Option<Loss>,
     #[serde(default)]
     saving: Option<Saving>,
+    #[serde(default)]
+    right: Option<Right>,
 }
 
 fn unsaid() -> String {
@@ -216,6 +221,9 @@ fn follow(bytes: &[u8], whole: Option<String>, units: &[Unit]) -> Result<Table> 
         "invented" => true,
         other => return Err(format!("this file is broken: its kind is {other}")),
     };
+    if best.recorded.as_ref().is_some_and(|day| !is_day(day)) {
+        return Err("this file is broken: the day of the newest recording is no day".into());
+    }
     let mut choices = BTreeMap::new();
     for choice in best.choices.iter().chain(&best.plain).chain(&best.sentences).chain(&best.pasted) {
         if !["on", "off", NAMED_LOSS].contains(&choice.state.as_str()) {
@@ -240,7 +248,7 @@ fn follow(bytes: &[u8], whole: Option<String>, units: &[Unit]) -> Result<Table> 
             let measured = entry.measured.as_ref();
             let found = measured.and_then(|m| choices.get(&(m.test.as_str(), m.side.as_str())).copied());
             let pasted = found.is_some_and(|row| best.pasted.iter().any(|one| std::ptr::eq(one, row)));
-            let (mut win, mut offer, mut reason) = (None, None, "no-test");
+            let (mut win, mut offer, mut reason, mut right) = (None, None, "no-test", None);
             let win_of = |choice: &Choice| choice.win(entry.taken(), unit.shown(entry));
             let (on, why) = match (measured, found) {
                 (None, _) => (false, "no test has measured this call".to_string()),
@@ -264,12 +272,12 @@ fn follow(bytes: &[u8], whole: Option<String>, units: &[Unit]) -> Result<Table> 
                     }
                 }
                 (_, Some(choice)) if choice.offer_of(entry).is_some() => {
-                    (reason, offer) = ("named-loss", choice.offer_of(entry));
+                    (reason, offer, right) = ("named-loss", choice.offer_of(entry), choice.right.clone());
                     (false, format!("Won with a named loss: {}. {}", entry.loss, choice.why))
                 }
                 (_, Some(choice)) => {
                     reason = &choice.reason;
-                    offer = choice.offer();
+                    (offer, right) = (choice.offer(), choice.right.clone());
                     let waits = choice.reason == CANDIDATE && !entry.is_for_paste();
                     let (on, why) = choice.answer(win_of(choice).filter(|_| waits).as_ref(), whole.as_deref());
                     win = win_of(choice).filter(|_| waits || on);
@@ -278,6 +286,7 @@ fn follow(bytes: &[u8], whole: Option<String>, units: &[Unit]) -> Result<Table> 
             };
             switches.push(Switch {
                 id: unit.id(entry),
+                category: entry.category,
                 title: Some(entry.title.clone()).filter(|title| !title.is_empty()),
                 unit_version: unit.version.clone(),
                 source: unit.source.hash.clone(),
@@ -288,6 +297,7 @@ fn follow(bytes: &[u8], whole: Option<String>, units: &[Unit]) -> Result<Table> 
                 why,
                 win,
                 offer,
+                right,
             });
         }
     }
@@ -297,6 +307,7 @@ fn follow(bytes: &[u8], whole: Option<String>, units: &[Unit]) -> Result<Table> 
         .iter()
         .map(|choice| Sentence {
             id: format!("{}.{}", choice.test, choice.side),
+            category: Category::Writes,
             on: choice.state == "on",
             test: choice.test.clone(),
             examples: choice.examples.to_string(),
@@ -311,6 +322,7 @@ fn follow(bytes: &[u8], whole: Option<String>, units: &[Unit]) -> Result<Table> 
         .filter(absent)
         .map(|choice| Tested {
             id: format!("{}.{}", choice.test, choice.side),
+            category: Category::of_work(&choice.function),
             tool: format!("{} {}", choice.tool, choice.tool_version),
             function: choice.function.clone(),
             won: choice.state == "on",
@@ -319,6 +331,16 @@ fn follow(bytes: &[u8], whole: Option<String>, units: &[Unit]) -> Result<Table> 
         })
         .collect();
     tested.sort_by(|a, b| a.id.cmp(&b.id));
-    let table = Table { version: best.version, invented, from: best.from, whole, switches, sentences, tested };
+    let table = Table {
+        version: best.version,
+        invented,
+        from: best.from,
+        recorded: best.recorded,
+        whole,
+        switches,
+        sentences,
+        tested,
+        notes: Vec::new(),
+    };
     Table::parse(&table.print()?)
 }

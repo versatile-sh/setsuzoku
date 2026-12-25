@@ -30,6 +30,7 @@ run = ["{mapper-box}", "{unit}/tool/mapper", "{project}", "{map}"]
 [[function]]
 name = "what-breaks"
 what = "an invented map for one kind of question"
+category = "Code"
 way = "question"
 says = "two levels (`mapper callers NAME`)"
 measured = { test = "maps", side = "mapper", kind = "two levels" }
@@ -38,6 +39,7 @@ waits = "Our way of calling it is not tested yet"
 [[function]]
 name = "who-calls"
 what = "an invented map for another kind of question"
+category = "Code"
 way = "question"
 says = "one level (`mapper callers NAME`)"
 measured = { test = "maps", side = "mapper", kind = "one level" }

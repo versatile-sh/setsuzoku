@@ -15,6 +15,7 @@ starts = "GNU bash"
 name = "names"
 title = '`find` with short paths'
 what = "found files without the folder that the command names already; only with one starting folder"
+category = "Command output"
 way = "instead"
 command = ["find"]
 flags = ["-name", "-iname", "-type", "-not", "-path", "-maxdepth", "-mindepth"]

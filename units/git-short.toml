@@ -11,6 +11,7 @@ starts = "git version 2."
 name = "status"
 title = 'a short `git status`'
 what = "git status, one line for each file"
+category = "Command output"
 way = "instead"
 command = ["git", "status"]
 only_reads = true
@@ -22,6 +23,7 @@ measured = { test = "rtk-git-status", side = "expert-flags", plain = "git status
 name = "diff"
 title = 'a short `git diff`'
 what = "git diff without the unchanged lines around a change"
+category = "Command output"
 way = "instead"
 command = ["git", "diff"]
 flags = ["--"]
@@ -34,6 +36,7 @@ measured = { test = "rtk-git-diff", side = "expert-flags", plain = "git diff -U0
 name = "show"
 title = 'a short `git show`'
 what = "git show without e-mail, hour and unchanged lines"
+category = "Command output"
 way = "instead"
 command = ["git", "show"]
 flags = ["--"]
@@ -46,6 +49,7 @@ measured = { test = "rtk-git-show", side = "expert-flags", plain = "git show -U0
 name = "log"
 title = 'a short `git log`'
 what = "git log without e-mail and hour"
+category = "Command output"
 way = "instead"
 command = ["git", "log"]
 flags = ["--", "-n"]

@@ -13,6 +13,7 @@ hash = "73a40ba6c7a1c4d2dc92f59976dfb043203e52d714d20efc906297a254a7a838"
 name = "git-log"
 title = 'rtk for `git log`'
 what = "a shorter git log"
+category = "Command output"
 way = "instead"
 command = ["git", "log"]
 flags = ["--", "-n", "--oneline", "--stat"]
@@ -26,6 +27,7 @@ measured = { test = "rtk-git-log", side = "rtk" }
 name = "git-diff"
 title = 'rtk for `git diff`'
 what = "a shorter git diff"
+category = "Command output"
 way = "instead"
 command = ["git", "diff"]
 flags = ["--", "--stat"]
@@ -39,6 +41,7 @@ measured = { test = "rtk-git-diff", side = "rtk" }
 name = "git-show"
 title = 'rtk for `git show`'
 what = "a shorter git show"
+category = "Command output"
 way = "instead"
 command = ["git", "show"]
 flags = ["--", "--stat"]
@@ -52,6 +55,7 @@ measured = { test = "rtk-git-show", side = "rtk" }
 name = "git-status"
 title = 'rtk for `git status`'
 what = "a shorter git status"
+category = "Command output"
 way = "instead"
 command = ["git", "status"]
 only_reads = true
@@ -64,6 +68,7 @@ measured = { test = "rtk-git-status", side = "rtk" }
 name = "git-branch"
 title = 'rtk for `git branch`'
 what = "a shorter list of branches"
+category = "Command output"
 way = "instead"
 command = ["git", "branch", "-a"]
 only_reads = true
@@ -76,6 +81,7 @@ measured = { test = "rtk-git-branch", side = "rtk" }
 name = "grep"
 title = 'rtk for `grep`'
 what = "a shorter list of matches"
+category = "Command output"
 way = "instead"
 command = ["grep"]
 flags = ["-l", "-n"]
@@ -89,6 +95,7 @@ measured = { test = "rtk-grep", side = "rtk" }
 name = "ls"
 title = 'rtk for `ls`'
 what = "a shorter list of files"
+category = "Command output"
 way = "instead"
 command = ["ls"]
 flags = ["-R"]
@@ -102,6 +109,7 @@ measured = { test = "rtk-ls", side = "rtk" }
 name = "find"
 title = 'rtk for `find`'
 what = "a shorter list of found files"
+category = "Command output"
 way = "instead"
 command = ["find"]
 flags = ["-name", "-not", "-path"]
@@ -115,6 +123,7 @@ measured = { test = "rtk-find", side = "rtk" }
 name = "read"
 title = 'rtk for `cat`'
 what = "a file, read by rtk"
+category = "Command output"
 way = "instead"
 command = ["cat"]
 only_reads = true
@@ -127,6 +136,7 @@ measured = { test = "rtk-read", side = "rtk" }
 name = "diff"
 title = 'rtk for `diff`'
 what = "a shorter difference of two files"
+category = "Command output"
 way = "instead"
 command = ["diff"]
 only_reads = true
@@ -139,6 +149,7 @@ measured = { test = "rtk-diff", side = "rtk" }
 name = "wc"
 title = 'rtk for `wc -l`'
 what = "a shorter count of lines"
+category = "Command output"
 way = "instead"
 command = ["wc", "-l"]
 only_reads = true

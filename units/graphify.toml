@@ -165,6 +165,7 @@ run = [
 name = "what-breaks"
 title = 'Graphify for "what breaks when this changes?"'
 what = "what breaks when a function changes: its callers, and their callers"
+category = "Code"
 way = "question"
 says = "what breaks when a function changes, so its callers and theirs (`graphify callers NAME --depth 2`)"
 measured = { test = "graphify-sessions", side = "graphify", kind = "what breaks when it changes" }
@@ -174,6 +175,7 @@ waits = "Graphify won in whole jobs; our way of calling it is not tested yet"
 name = "how-reaches"
 title = 'Graphify for "how does this reach that?"'
 what = "how one function reaches another"
+category = "Code"
 way = "question"
 says = "how one function reaches another (`graphify chain FROM TO`)"
 measured = { test = "graphify-sessions", side = "graphify", kind = "how one function reaches another" }
@@ -183,6 +185,7 @@ waits = "Graphify won in whole jobs; our way of calling it is not tested yet"
 name = "who-calls"
 title = 'Graphify for "who calls this?"'
 what = "who calls a function"
+category = "Code"
 way = "question"
 says = "who calls a function (`graphify callers NAME`)"
 measured = { test = "graphify-sessions", side = "graphify", kind = "who calls it" }

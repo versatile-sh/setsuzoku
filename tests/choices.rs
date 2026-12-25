@@ -792,7 +792,7 @@ fn three_ways() -> (Home, [String; 2]) {
     let (home, hashes) = two_ways();
     home.command("helper", "[ \"$1\" = --version ] && echo v1 || echo plain");
     let unit = "unit = \"own\"\nversion = \"1\"\nlicence = \"none\"\nhome = \"https://example.invalid\"\n\
-        needs = [{ program = \"helper\", starts = \"v1\" }]\n[[function]]\nname = \"f\"\nwhat = \"a plain way\"\nway = \"instead\"\n\
+        needs = [{ program = \"helper\", starts = \"v1\" }]\n[[function]]\nname = \"f\"\nwhat = \"a plain way\"\ncategory = \"Code\"\nway = \"instead\"\n\
         command = [\"show\"]\nonly_reads = true\nexits = [0]\ncall = [\"{helper}\"]\n\
         measured = { test = \"first\", side = \"own\", plain = \"show it\" }\n";
     let place = home.write("units/own.toml", unit);
@@ -1036,7 +1036,7 @@ fn the_table_of_today_switches_on_only_what_won() {
         table.lines().map(|l| l.split('\t').collect::<Vec<_>>()).filter(|l| l[0] == kind).collect()
     };
     let switches = of("switch");
-    let on: Vec<[&str; 2]> = switches.iter().filter(|s| s[4] == "on").map(|s| [s[1], s[7]]).collect();
+    let on: Vec<[&str; 2]> = switches.iter().filter(|s| s[5] == "on").map(|s| [s[1], s[8]]).collect();
     assert_eq!(on, [["jq.pasted-json", "proven"], ["rtk.wc", "proven"]]);
     let won: Vec<&str> = of("win").iter().map(|w| w[1]).collect();
     let want = [
@@ -1056,6 +1056,77 @@ fn the_table_of_today_switches_on_only_what_won() {
         std::fs::read_dir(folder.join("units")).unwrap().flatten().map(|f| std::fs::read_to_string(f.path()).unwrap());
     assert_eq!(described.map(|t| t.matches("[[function]]").count()).sum::<usize>(), switches.len());
     assert!(Command::new(PROGRAM).arg("--version").output().unwrap().status.success());
+}
+
+#[test]
+fn every_way_says_what_the_person_is_doing() {
+    let home = Home::new();
+    let (manifest, script) = home.manifest(&SHOW, "1.0");
+    let good = std::fs::read_to_string(&manifest).unwrap();
+    for (line, why) in [
+        (
+            "category = \"Pages\"\n",
+            "It is one of: Web page, Data, Code, What you paste, Start of the conversation, What Claude writes, Command output",
+        ),
+        ("", "missing field `category`"),
+    ] {
+        std::fs::write(&manifest, good.replace("category = \"Code\"\n", line)).unwrap();
+        let said = home.refused(&["unit", "add", text(&manifest), "--from", text(&script)]);
+        assert!(said.contains(why), "{said}");
+    }
+    let table = std::fs::read_to_string(unit_of("../tables/today.tsv")).unwrap();
+    let nowhere: Vec<&str> = table.lines().filter(|l| l.starts_with("tested\t") && l.contains("\t-\t")).collect();
+    assert!(nowhere.is_empty(), "say in src/category.rs what a person is doing there: {nowhere:?}");
+
+    for unit in ["jq", "rtk", "html-text", "claude-short", "wc-short"] {
+        let place = unit_of(&format!("{unit}.toml"));
+        let page = std::fs::read_to_string(&place).unwrap();
+        if !page.contains("[source]") {
+            home.say(&["unit", "add", text(&place)]);
+        }
+    }
+    home.say(&["table", "use", text(&unit_of("../tables/today.tsv"))]);
+    home.say(&["switch", "wc-short.lines", "on"]);
+    let list = home.say(&["list"]);
+    let heads: Vec<&str> =
+        list.lines().filter(|l| [", on", ", off", ", asks you first"].iter().any(|end| l.ends_with(end))).collect();
+    assert_eq!(
+        heads,
+        ["Command output, on", "Web page, asks you first", "Start of the conversation, off", "What Claude writes, off"],
+        "{list}"
+    );
+}
+
+#[test]
+fn a_table_tells_the_right_jobs_and_keeps_what_a_later_version_wrote() {
+    let home = ready();
+    let table = std::fs::read_to_string(home.table("one", &[(&SHOW, "1.0", true, "proven")])).unwrap();
+    let good = table
+        .replace("recorded\t-", "recorded\t2026-12-24")
+        .replace("\nend\t1", "\nright\talpha.f\tjobs\t126\t125\t128\nnote\tserial\t7\nend\t3");
+    let place = home.write("good.tsv", &good);
+    home.say(&["table", "use", text(&place), "--invented"]);
+    let list = home.say(&["list"]);
+    for words in ["Right: 126 of 128 whole jobs with it, and 125 without it.", "with recordings until 2026-12-24\n"] {
+        assert!(list.contains(words), "{list}");
+    }
+    let kept = std::fs::read_dir(home.path("store/tables")).unwrap().next().unwrap().unwrap().path();
+    assert_eq!(std::fs::read_to_string(kept).unwrap(), good, "not one word is lost");
+    let short: Value = serde_json::from_str(&home.say(&["table", "short", text(&place), "--json"])).unwrap();
+    let row = &short["states"][0]["entries"][0];
+    assert_eq!((&short["recorded"], &row["category"]), (&json!("2026-12-24"), &json!("Code")));
+    assert_eq!(row["right"], json!({"test": "jobs", "with": 126, "without": 125, "of": 128}));
+    for (old, new) in [
+        ("\t126\t", "\t129\t"),
+        ("\t128\n", "\t0\n"),
+        ("right\talpha.f", "right\tbeta.f"),
+        ("2026-12-24", "yesterday"),
+        ("\tCode\t", "\tPages\t"),
+        ("note\tserial", "serial"),
+    ] {
+        let bad = home.write("bad.tsv", good.replace(old, new));
+        assert!(home.refused(&["table", "use", text(&bad), "--invented"]).contains("this table is broken"), "{new:?}");
+    }
 }
 
 #[test]
@@ -1133,7 +1204,7 @@ fn the_numbers_in_the_pictures_come_from_the_table() {
     let (switch, win) = (of("switch").unwrap(), of("win").unwrap());
     let [typical, less] = [win[4], win[5]].map(|change| format!("{:.0}", -change.parse::<f64>().unwrap()));
     let example = &serde_json::from_str::<serde_json::Value>(&words).unwrap()["example"];
-    assert_eq!((switch[4], win[2], win[3]), ("on", example["proven"].as_str().unwrap(), "rtk wc -l"));
+    assert_eq!((switch[5], win[2], win[3]), ("on", example["proven"].as_str().unwrap(), "rtk wc -l"));
     assert_eq!([example["less"].to_string(), example["typical"].to_string()], [less.clone(), typical.clone()]);
     let mut numbers: Vec<&str> = words.split('%').filter_map(|part| part.rsplit([' ', '"']).next()).collect();
     assert!(numbers.pop().unwrap().parse::<f64>().is_err() && numbers.contains(&less.as_str()));
@@ -1181,7 +1252,7 @@ fn starting() -> Home {
     let home = Home::new();
     home.command("claude", "printf '%s|' \"$@\"; exit 7");
     let unit = "unit = \"lean\"\nversion = \"1\"\nlicence = \"MIT\"\nhome = \"https://example.invalid\"\n\
-                [[function]]\nname = \"f\"\nwhat = \"invented\"\n\
+                [[function]]\nname = \"f\"\nwhat = \"invented\"\ncategory = \"Code\"\n\
                 way = \"start\"\nwithout = [\"Workflow\", \"ScheduleWakeup\"]\n";
     home.say(&["unit", "add", text(&home.write("units/lean.toml", unit))]);
     home
@@ -1279,7 +1350,7 @@ fn a_skill_keeps_its_description_when_the_person_has_a_say_in_it() {
     let home = Home::new();
     home.command("claude", "printf '%s|' \"$@\"");
     let unit = "unit = \"lean\"\nversion = \"1\"\nlicence = \"MIT\"\nhome = \"https://example.invalid\"\n\
-                [[function]]\nname = \"f\"\nwhat = \"invented\"\nway = \"start\"\nwithout = [\"Workflow\"]\n\
+                [[function]]\nname = \"f\"\nwhat = \"invented\"\ncategory = \"Code\"\nway = \"start\"\nwithout = [\"Workflow\"]\n\
                 skills_by_name = [\"zz-one\", \"zz-two\", \"zz-three\", \"zz-four\"]\n";
     home.say(&["unit", "add", text(&home.write("units/lean.toml", unit))]);
     home.say(&["switch", "lean.f", "on"]);
@@ -1334,7 +1405,7 @@ fn a_start_that_does_more_than_leaving_tools_out_is_refused() {
     ] {
         let unit = format!(
             "unit = \"lean\"\nversion = \"1\"\nlicence = \"MIT\"\nhome = \"https://example.invalid\"\n\
-             [[function]]\nname = \"f\"\nwhat = \"invented\"\nway = \"start\"\n{more}\n"
+             [[function]]\nname = \"f\"\nwhat = \"invented\"\ncategory = \"Code\"\nway = \"start\"\n{more}\n"
         );
         let said = home.refused(&["unit", "add", text(&home.write("units/lean.toml", unit))]);
         assert!(said.contains("names the built-in tools that it leaves out"), "{more}: {said}");

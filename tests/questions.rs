@@ -134,7 +134,7 @@ fn the_words_of_another_tool_come_first_and_stay_as_they_are() {
             "speaker.toml",
             "unit = \"speaker\"\nversion = \"1\"\nlicence = \"MIT\"\nhome = \"https://example.invalid\"\n\
              needs = [{ program = \"speaker\", starts = \"speaker 1\" }]\n\
-             [[function]]\nname = \"brief\"\nwhat = \"an invented voice\"\nway = \"session\"\ncall = [\"{speaker}\"]\n",
+             [[function]]\nname = \"brief\"\nwhat = \"an invented voice\"\ncategory = \"What Claude writes\"\nway = \"session\"\ncall = [\"{speaker}\"]\n",
         );
         one.home.say(&["unit", "add", text(&unit)]);
         one.home.say(&["switch", "speaker.brief", "on"]);

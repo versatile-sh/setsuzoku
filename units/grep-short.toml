@@ -19,6 +19,7 @@ starts = "GNU bash"
 name = "tree"
 title = '`git grep` for `grep -rn`'
 what = "matches in a folder, with each file name once; only when git finds exactly the same lines"
+category = "Command output"
 way = "instead"
 command = ["grep", "-rn"]
 only_reads = true

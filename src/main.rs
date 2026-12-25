@@ -2,6 +2,7 @@
 #![cfg_attr(not(test), no_main)]
 #![cfg_attr(test, allow(dead_code))]
 
+mod category;
 mod claude;
 mod clipboard;
 mod evidence;
@@ -21,6 +22,7 @@ mod table;
 mod text;
 mod unit;
 
+use category::Category;
 #[cfg(not(test))]
 use std::ffi::{CStr, OsStr};
 #[cfg(not(test))]
@@ -209,10 +211,11 @@ fn heading(store: &Store, state: &State) -> Result<String> {
     let mut text = match store.table(state)? {
         None => "No table is in use, so every command passes through unchanged.\n".to_string(),
         Some(t) => format!(
-            "Table {}{}, from {}\n",
+            "Table {}{}, from {}{}\n",
             t.version,
             if t.invented { " (INVENTED, for a demonstration)" } else { "" },
-            t.from
+            t.from,
+            t.recorded.as_ref().map_or(String::new(), |day| format!(", with recordings until {day}"))
         ),
     };
     text += if state.commands {
@@ -247,22 +250,37 @@ fn list(store: &Store) -> Result<String> {
             "{wins} of the others win on their command and wait for that proof. `{NAME} policy commands` turns them on now.\n"
         );
     }
-    for s in all {
-        text += &format!("\n{:<4}{}  {}\n    {}\n", s.word(), s.id, s.what, s.why);
-    }
-    for s in store.table(&state)?.iter().flat_map(|t| &t.sentences) {
-        text += &format!(
-            "\n{:<4}{}  a sentence for your instructions: {}\n    {}\n",
-            if s.on { "on" } else { "off" },
-            s.id,
-            s.text,
-            s.why
-        );
-    }
+    text += &rows(&all, store.table(&state)?.as_ref());
     for problem in map::problems(store) {
         text += &format!("\n{problem}\n");
     }
     Ok(text)
+}
+
+/// Everything that can be on: what is on, what asks first and what is off, and each part by what the person is doing.
+fn rows(all: &[Status], table: Option<&Table>) -> String {
+    const STATES: [(&str, &str); 3] = [("on", "on"), ("ask", "asks you first"), ("off", "off")];
+    let rank = |word: &str| STATES.iter().position(|(name, _)| *name == word).unwrap_or(STATES.len() - 1);
+    let right = |id: &str| table?.switch(id)?.right.as_ref().map(|right| format!("    {}\n", right.in_words()));
+    let functions = all.iter().map(|s| {
+        let more = right(&s.id).unwrap_or_default();
+        (rank(s.word()), s.category, format!("\n{:<4}{}  {}\n    {}\n{more}", s.word(), s.id, s.what, s.why))
+    });
+    let sentences = table.iter().flat_map(|t| &t.sentences).map(|s| {
+        let state = if s.on { "on" } else { "off" };
+        let about = format!("\n{state:<4}{}  a sentence for your instructions: {}\n    {}\n", s.id, s.text, s.why);
+        (rank(state), Some(s.category), about)
+    });
+    let mut rows: Vec<(usize, Option<Category>, String)> = functions.chain(sentences).collect();
+    rows.sort_by_key(|(state, category, _)| (*state, *category));
+    let (mut text, mut last) = (String::new(), None);
+    for (state, category, row) in rows {
+        if last.replace((state, category)) != Some((state, category)) {
+            text += &format!("\n{}, {}\n", category.map_or("Cannot be used", Category::title), STATES[state].1);
+        }
+        text += &row;
+    }
+    text
 }
 
 fn sentences(store: &Store) -> Result<String> {

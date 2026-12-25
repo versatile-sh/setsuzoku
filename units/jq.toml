@@ -13,6 +13,7 @@ hash = "020468de7539ce70ef1bceaf7cde2e8c4f2ca6c3afb84642aabc5c97d9fc2a0d"
 name = "json-compact"
 title = 'jq on a JSON file'
 what = "a JSON file without the spacing"
+category = "Data"
 way = "filter"
 command = ["cat"]
 endings = [".json"]
@@ -24,6 +25,7 @@ measured = { test = "toon-json", side = "jq-compact" }
 name = "pasted-json"
 title = 'jq on pasted JSON'
 what = "JSON that you hand over, without the spacing"
+category = "Data"
 way = "paste"
 output = { kind = "json", least = 3000, most = 68000 }
 call = ["{unit}/jq", "-c", "."]

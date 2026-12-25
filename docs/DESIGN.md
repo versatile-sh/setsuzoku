@@ -30,10 +30,11 @@ State: 24 December 2026.
 | Part | Knows | Does not know |
 | --- | --- | --- |
 | Unit, `units/*.toml` | where a tool comes from, its hash, its licence, the exact call for each function | whether it is good |
-| Table, `tables/today.tsv` | on or off for each function, with the test, the number of examples and the reason | any command, path or address |
+| Table, `tables/today.tsv` | on or off for each function, with the test, the number of examples, the right answers and the reason ([its form](../spec/README.md#the-table)) | any command, path or address |
 | Plan | the functions that are on, installed and unchanged | anything else |
 | `src/plan.rs` | how to read a plan and choose | files and processes |
 | `src/run.rs` | how to start programs and hand on bytes, exit codes and signals | tables and tools |
+| `src/category.rs` | what a person is doing when a way counts, in seven words | which tool is good |
 | `src/evidence.rs` | how to turn `best.json` into a table | the rule for on and off |
 | `src/claude.rs` | the hooks and the settings of Claude Code | everything about tools |
 | `src/start.rs` | which built-in tools a start leaves out, and which ones the person named | everything else about Claude Code |

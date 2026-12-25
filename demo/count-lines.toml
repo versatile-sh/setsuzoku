@@ -12,6 +12,7 @@ hash = "ce2a17df447b847e10040955481dc3189208946d9be60025e6f6cb1505f63eca"
 [[function]]
 name = "files"
 what = "an invented tool that counts lines"
+category = "Command output"
 way = "instead"
 command = ["wc", "-l"]
 only_reads = true

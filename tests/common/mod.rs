@@ -94,7 +94,7 @@ impl Home {
         let text = format!(
             "unit = \"{name}\"\nversion = \"{version}\"\nlicence = \"MIT\"\nhome = \"https://example.invalid\"\n\
              files = [\"tool\"]\n[source]\nkind = \"file\"\nurl = \"https://example.invalid/tool\"\nhash = \"{hash}\"\n\
-             [[function]]\nname = \"f\"\nwhat = \"an invented function\"\n{entry}\n",
+             [[function]]\nname = \"f\"\nwhat = \"an invented function\"\ncategory = \"Code\"\n{entry}\n",
             name = tool.name,
             hash = sum(&std::fs::read(&script).unwrap()),
             entry = tool.entry,
@@ -117,12 +117,14 @@ impl Home {
 
     /// An invented table with one line for each function.
     pub fn table(&self, name: &str, switches: &[(&Tool, &str, bool, &str)]) -> PathBuf {
-        let mut lines = format!("choice-table\t1\nversion\t{name}\nkind\tinvented\nfrom\ta test\nwhole\t-\n");
+        let mut lines =
+            format!("choice-table\t1\nversion\t{name}\nkind\tinvented\nfrom\ta test\nrecorded\t-\nwhole\t-\n");
         for (tool, version, on, why) in switches {
             let (_, script) = self.manifest(tool, version);
             let hash = sum(&std::fs::read(script).unwrap());
             let state = if *on { "on" } else { "off" };
-            lines += &format!("switch\t{}.f\t{version}\t{hash}\t{state}\tinvented\t0\tunsaid\t{why}\n", tool.name);
+            lines +=
+                &format!("switch\t{}.f\tCode\t{version}\t{hash}\t{state}\tinvented\t0\tunsaid\t{why}\n", tool.name);
         }
         self.write(&format!("{name}.tsv"), format!("{lines}end\t{}\n", switches.len()))
     }
