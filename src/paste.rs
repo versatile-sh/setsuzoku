@@ -6,7 +6,7 @@ use crate::text::{NAME, Result};
 use crate::{clipboard, run};
 use std::io::Read;
 
-const USAGE: &str = "write it like this: paste [FILE | --clipboard] [--as html|json|js|ts]";
+const USAGE: &str = "write it like this: paste [FILE | --clipboard] [--as html|json|js|ts|text]";
 
 /// What was asked: the place of the text, and what the person says that it is.
 #[derive(Default)]
@@ -77,7 +77,9 @@ fn answer(wish: &Wish) -> Result<String> {
 fn shorten(text: &[u8], wish: &Wish) -> (Option<Vec<u8>>, String) {
     let same = |why: &str| (None, format!("unchanged: {why}"));
     let Some(said) = wish.kind.or_else(|| of_name(wish.file?)).or_else(|| of_content(text)) else {
-        return same("this text is not plainly HTML or JSON. If it is JavaScript, add --as js");
+        return same(
+            "this text is not plainly HTML or JSON. If it is JavaScript, add --as js, and for a log --as text",
+        );
     };
     let Said::Known(kind) = said else { return same("no test measured TypeScript that is handed over") };
     let name = kind_name(kind);
@@ -150,6 +152,7 @@ fn named(name: &str) -> Option<Said> {
     match name.to_ascii_lowercase().as_str() {
         "html" | "htm" => Some(Said::Known(Kind::Html)),
         "json" => Some(Said::Known(Kind::Json)),
+        "text" | "txt" | "log" => Some(Said::Known(Kind::Text)),
         "js" | "mjs" | "cjs" | "javascript" => Some(Said::Known(Kind::JavaScript)),
         "ts" | "mts" | "cts" | "tsx" | "typescript" => Some(Said::TypeScript),
         _ => None,

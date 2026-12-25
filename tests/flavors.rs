@@ -71,6 +71,17 @@ fn a_pasted_text_has_a_way_back_too() {
 }
 
 #[test]
+fn a_pasted_log_gets_shorter_only_when_it_says_what_it_is() {
+    let entry = "way = \"paste\"\noutput = { kind = \"text\", least = 1, most = 9000 }\ncall = [\"{unit}/tool\"]\nback = [\"{unit}/tool\", \"back\"]";
+    let log = "start\n1111111\n1111111\nend\n";
+    let home = Home::with(&Tool { name: "folds", script: SHORTENS, entry });
+    let file = home.write("work/run.log", log);
+    assert_eq!(home.say(&["paste", text(&file)]), "start\n1111111\nsame\nend\n");
+    assert_eq!(home.say(&["paste", text(&home.write("work/run", log))]), log);
+    assert!(home.say(&["paste", text(&home.write("work/run", log)), "--as", "text"]).contains("same"));
+}
+
+#[test]
 fn json_may_lose_its_spacing_and_nothing_else() {
     let original = r#"{ "a b" : 1.0, "c": [ "x \" , y", "\\", "\u0041" , 12345678901234567890 ],
         "a b": null }"#;

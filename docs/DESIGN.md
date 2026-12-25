@@ -109,10 +109,13 @@ The command of the agent always runs first, untouched, under the rules of the us
 
 - **No new question can come up, and no rule is passed by.** Claude Code judges the original command, because nothing changed it. A forbidden command never runs, and then the hook is not called.
 - **The original is always there.** If the tool fails, takes too long, writes an error or gives a text that is not shorter, the original output stays.
-- A function of the kind `instead` runs the work a second time, inside the tool. That is allowed only for commands that read and change nothing. A command that took more than one second is left alone.
+- A function of the kind `instead` runs the work a second time, inside the tool. That is allowed only for commands that read and change nothing. A command that took more than one second is left alone. A `filter` reads what is there already, so the output of a test run of ten minutes can become shorter too.
+- The tool and its way back together get five seconds after a command. Then the original stays.
 - A filter that reads the file itself first checks that the file still holds what the command printed.
 - An output that is cut, stored in a file, stopped, an image, or that carries a field we do not know stays as it is.
 - The tool runs as a hook. If the user has Bash in a sandbox, the hook is outside of it, like every hook.
+
+**The output of a command that failed cannot become shorter.** After another exit code than 0 Claude Code calls a different hook, `PostToolUseFailure`. We tried it on 24 December 2026 with the real Claude Code 2.1.355 and a played model, in a container without a network. A small program printed two lines and ended with 0 or with 1. After each command a hook gave back a shorter output, once as an object and once as plain text. After exit code 0 Claude read the short form. After exit code 1 it read `Exit code 1` and the two original lines, in both cases. So a way for the output of tests can help with a run that passed, and with a text that a person hands to `paste`. A failing run comes through unchanged. Changing the command first would get around it, and the next paragraph says why we do not do that.
 
 The first form of this program changed the command before it ran. It lost for a reason that we measured: a changed command is judged anew. `wc -l text` needs no permission in the normal mode, and the same command behind a wrapper does. And with `--disallowedTools "Bash(wc:*)"` the changed `wc` ran, although the user had forbidden it. That form could help only users who allow every command, and it had to guess the rules of the others.
 
@@ -240,7 +243,7 @@ A yes is one line in the kept state: `accept`, the function, and the words of th
 `paste` makes one text shorter and gives it back to the person. It has its own functions, with `way = "paste"` in the unit, because the proof is another one.
 
 - **The whole job decides.** `measured` names the recording in which somebody pasted such a text, and a side of it. The benchmark judges it in the list `pasted` of `best.json`, by [a rule of its own](https://github.com/versatile-sh/ai-tool-bench/blob/main/docs/EXACT-RULES.md#text-that-a-person-pastes). A line from another list proves nothing for `paste`, and a line from `pasted` nothing for a command.
-- **It says what the text is, or leaves it alone.** The name of the file or `--as` decides. Without both, only what starts like a web page or reads as JSON counts. JavaScript is never guessed.
+- **It says what the text is, or leaves it alone.** The name of the file or `--as` decides. Without both, only what starts like a web page or reads as JSON counts. JavaScript and plain text are never guessed. A file that ends in `.log` or `.txt` is plain text. Nobody can check what a tool did to a plain text, so such a function needs a way back to the original.
 - **It is no part of a plan.** No command and no hook of Claude Code can reach such a function. `policy commands` does not turn one on either.
 - **The original is the answer to every problem.** Too much time, a wrong exit code, words on standard error, not shorter: the text comes back byte for byte.
 - **The clipboard is read back after writing.** If it does not hold the shorter text, the old one goes back in. Only plain text is asked for, so a page copied from a browser comes without its tags, and nothing happens to it. Wayland, X11, macOS and Windows have a call each. Three of them ran with stand-ins in a test, X11 not even that, and none with a real clipboard.

@@ -64,7 +64,8 @@ fn after(store: &Store, news: &Value) -> Option<Value> {
     let function = &plan.functions[plan::decide(&plan, &words)?];
     let response = &news["tool_response"];
     let output = response["stdout"].as_str().filter(|_| is_plain(response))?;
-    if news["duration_ms"].as_u64().is_some_and(|took| took > LONGEST_AGAIN_MS) || !run::unchanged(function) {
+    let slow = news["duration_ms"].as_u64().is_some_and(|took| took > LONGEST_AGAIN_MS);
+    if slow && function.way == plan::Way::Instead || !run::unchanged(function) {
         return None;
     }
     std::env::set_current_dir(news["cwd"].as_str()?).ok()?;

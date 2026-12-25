@@ -299,6 +299,33 @@ fn an_output_that_is_not_plain_stays_as_it_is() {
 }
 
 #[test]
+fn a_long_command_is_not_run_again_but_its_output_may_get_shorter() {
+    let entry = "way = \"filter\"\ncommand = [\"show\"]\noutput = { kind = \"text\", least = 1, most = 9000 }\ncall = [\"{unit}/tool\"]";
+    for (tool, wanted) in [(&SHOW, None), (&Tool { name: "alpha", script: "head -c 3", entry }, Some("ori"))] {
+        let home = Home::new();
+        home.install(tool, "1.0");
+        home.say(&["switch", "alpha.f", "on"]);
+        start(&home, "s");
+        let long = after(&home, "s", "show", json!({"duration_ms": 600_000}));
+        let long = long.map(|a| a["hookSpecificOutput"]["updatedToolOutput"]["stdout"].clone());
+        assert_eq!(long, wanted.map(Value::from), "{}", tool.entry);
+    }
+}
+
+#[test]
+fn a_tool_that_hangs_holds_a_session_for_five_seconds_at_most() {
+    let home = Home::new();
+    let entry = format!("{}\nwait_ms = 60000", SHOW.entry);
+    home.install(&Tool { name: "alpha", script: "sleep 30; echo a", entry: &entry }, "1.0");
+    home.say(&["switch", "alpha.f", "on"]);
+    start(&home, "s");
+    let begin = std::time::Instant::now();
+    assert_eq!(reads(&home, "s", "show"), "original");
+    let waited = begin.elapsed().as_secs();
+    assert!((5..25).contains(&waited), "{waited} seconds");
+}
+
+#[test]
 fn a_tool_that_fails_after_the_command_was_never_there() {
     for script in ["echo a; exit 3", "echo a; echo b >&2", "exit 0", "kill -9 $$", "printf '\\377'"] {
         let home = Home::new();

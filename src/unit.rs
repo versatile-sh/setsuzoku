@@ -572,8 +572,11 @@ impl Entry {
             Way::Paste if !self.command.is_empty() || self.call.iter().any(|w| taken.contains(&w.as_str())) => {
                 Err("a function for text that is handed over has no command, and its tool reads the standard input".into())
             }
-            Way::Paste if matches!(kind, None | Some((Kind::Text, ..))) => {
-                Err("a function for text that is handed over needs the kind and the size of the text: json, html or javascript".into())
+            Way::Paste if kind.is_none() => {
+                Err("a function for text that is handed over needs the kind and the size of the text".into())
+            }
+            Way::Paste if matches!(kind, Some((Kind::Text, ..))) && self.back.is_empty() => {
+                Err("nobody can check a plain text that is handed over, so such a function needs a way back".into())
             }
             Way::Instead | Way::Filter if matches!(kind, Some((Kind::JavaScript, ..))) => {
                 Err("nobody can see that an output is JavaScript, so only a function for text that is handed over can ask for it".into())

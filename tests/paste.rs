@@ -145,6 +145,7 @@ fn nothing_is_guessed_about_a_text() {
     unchanged(&home, &[], b"\xff\xfe\0broken\r\n", "not plainly HTML or JSON");
     unchanged(&home, &[], b"{ \"half\": [ 1, 2, 3 ", "not plainly HTML or JSON");
     unchanged(&home, &["--as", "json"], b"{ \"half\": [ 1, 2, 3 ", "no whole and valid JSON");
+    unchanged(&home, &["--as", "text"], b"one\ntwo\n", "this is text, and no way for it is installed");
     unchanged(&home, &["--as", "ts"], b"let one: number = 1;", "no test measured TypeScript");
     unchanged(&home, &["--as", "js"], b"let one = 1;", "this is JavaScript, and no way for it is installed");
     unchanged(&home, &[], b"<!DOCTYPE html><p>x", "this is HTML, and no way for it is installed");
@@ -252,7 +253,7 @@ fn a_description_for_pasted_text_has_to_fit() {
         ("way = \"paste\"\ncall = [\"{unit}/tool\"]", "needs the kind and the size"),
         (
             "way = \"paste\"\noutput = { kind = \"text\", least = 1, most = 9 }\ncall = [\"{unit}/tool\"]",
-            "needs the kind",
+            "needs a way back",
         ),
         (
             "way = \"paste\"\ncommand = [\"cat\"]\noutput = { kind = \"json\", least = 1, most = 9 }\ncall = [\"{unit}/tool\"]",
