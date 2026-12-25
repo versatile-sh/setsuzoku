@@ -23,6 +23,17 @@
 
 Many tools promise to save tokens for AI coding agents; some do it only for one command, and some lose what the agent needed. Setsuzoku calls one only where it is **proven** to help, and everything else runs as if nothing were installed.
 
+<p align="center">
+  <picture>
+    <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/assets/screen-phone-dark.svg">
+    <source media="(max-width: 600px)" srcset="docs/assets/screen-phone-light.svg">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screen-dark.svg">
+    <img src="docs/assets/screen-light.svg" alt="The screen of Setsuzoku in a terminal. Every way stands in a group: on, asks you first, waits for a last proof, or off. The chosen one shows what you run, what runs in its place, how much less there is to read and what is lost. The keys stand at the bottom." width="100%">
+  </picture>
+</p>
+
+`setsuzoku` opens this screen; here every tool of this repository is added.
+
 <a id="how-it-works"></a>
 
 <picture>
@@ -154,13 +165,19 @@ Everything else stays untouched. [All results, also the bad ones](docs/TABLES.md
   <img src="docs/assets/section-the-first-minute-light.svg" alt="Install" width="100%">
 </picture>
 
-On Linux with an x86-64 processor, one command fetches the program and checks its hash:
+On Linux with an x86-64 processor, this downloads the newest release, checks its SHA-256, unpacks it into a folder of its own and runs it once:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/versatile-sh/setsuzoku/main/install.sh | sh
+from=https://github.com/versatile-sh/setsuzoku/releases/latest/download
+curl -fsSL -O $from/setsuzoku-linux-x86_64.tar.gz -O $from/checksums.txt &&
+  sha256sum --check --ignore-missing checksums.txt &&
+  mkdir -p setsuzoku && tar -xzf setsuzoku-linux-x86_64.tar.gz -C setsuzoku &&
+  ./setsuzoku/setsuzoku --version
 ```
 
-This works from the first release on. Until then, build it: you need Docker, and `./build.sh` makes the file `dist/setsuzoku`. Put it into a folder of your `PATH`. It is not on crates.io, npm or Homebrew.
+Then copy `setsuzoku/setsuzoku` into a folder of your `PATH`. The folder also holds the descriptions of the tools (`units/`) and the table (`table.tsv`). With [GitHub's command line](https://cli.github.com), `gh attestation verify setsuzoku-linux-x86_64.tar.gz --repo versatile-sh/setsuzoku` shows that this repository built the file.
+
+This works from the first release on. Until then, build it: you need Docker, and `./build.sh` makes the file `dist/setsuzoku`. It is not on crates.io, npm or Homebrew.
 
 **One real run,** on 24 December 2026: a tool, the table, then a pasted JSON file gets shorter.
 
@@ -178,7 +195,7 @@ setsuzoku: JSON, by jq.pasted-json: 37% shorter, 13863 to 8739 bytes. In our tes
 
 Long data, code or web pages that you hand to an AI cost money each time it reads them. `paste` makes them shorter first. The lines below come from a real run on 24 December 2026; `data.json` and `page.html` are a list of browser versions and a page of documentation.
 
-**Take the first tools and the table,** from this folder:
+**Take the first tools and the table,** from this folder. In the folder of a release the table is `table.tsv`, not `tables/today.tsv`:
 
 ```console
 $ setsuzoku unit add units/jq.toml

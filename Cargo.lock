@@ -695,7 +695,7 @@ dependencies = [
 
 [[package]]
 name = "setsuzoku"
-version = "0.0.1"
+version = "0.1.0"
 dependencies = [
  "libc",
  "ratatui",

@@ -56,6 +56,8 @@ jobs:
       - run: ./demo/run.sh
       - name: Install from the built files into an empty home folder
         run: ./install.test.sh
+      - name: Every refusal of a release, without a tag
+        run: ./release.test.sh
 
   pictures:
     name: the pictures are what their description draws

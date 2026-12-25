@@ -6,7 +6,8 @@ usage() {
     cat <<TEXT
 Install $name for Linux on an x86-64 processor.
 
-  curl -fsSL https://raw.githubusercontent.com/versatile-sh/$name/main/install.sh | sh
+  curl -fsSLO https://raw.githubusercontent.com/versatile-sh/$name/main/install.sh
+  less install.sh && sh install.sh
 
 It downloads one archive of the newest release, checks its SHA-256, and writes two places:
   ~/.local/bin/$name  the program (INSTALL_BIN names another folder)

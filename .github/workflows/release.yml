@@ -1,0 +1,106 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: check, build and try the files
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      checks: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Refuse a release that must not happen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event_name == 'push' && github.ref_name || '' }}
+        run: ./release.sh check "${TAG:-v$(./release.sh version)}" "$GITHUB_SHA"
+      - name: Install the Rust that mise.toml names
+        run: |
+          version=$(sed -n 's/^rust = "\(.*\)"$/\1/p' mise.toml)
+          rustup toolchain install "$version" --profile minimal
+          rustup default "$version"
+      - run: ./build.sh
+      - name: Build the program of flavors/, when there is one
+        run: ./release.sh flavors
+      - name: The tests, against the file that people install
+        run: PROGRAM_UNDER_TEST="$PWD/dist/setsuzoku" cargo test --locked
+      - run: ./demo/run.sh
+      - name: Install from the built files into an empty home folder
+        run: ./install.test.sh
+      - name: Keep the files of the release and its words
+        run: |
+          mkdir "$RUNNER_TEMP/files" "$RUNNER_TEMP/notes"
+          cp dist/setsuzoku-linux-x86_64.tar.gz dist/checksums.txt "$RUNNER_TEMP/files/"
+          for file in dist/setsuzoku-flavors-linux-x86_64 dist/setsuzoku-flavors-LIBRARIES.txt; do
+            if [ -f "$file" ]; then cp "$file" "$RUNNER_TEMP/files/"; fi
+          done
+          ./release.sh notes > "$RUNNER_TEMP/notes/notes.md"
+          cd "$RUNNER_TEMP/files" && sha256sum --check checksums.txt && ls -l
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: files
+          path: ${{ runner.temp }}/files
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: notes
+          path: ${{ runner.temp }}/notes
+          if-no-files-found: error
+
+  attest:
+    name: attest where the files were built
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: files
+          path: files
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: files/*
+
+  publish:
+    name: publish the release
+    if: github.event_name == 'push'
+    needs: [build, attest]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: files
+          path: files
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: notes
+          path: notes
+      - name: Publish, never over a release that exists
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          (cd files && sha256sum --check checksums.txt)
+          gh release create "$TAG" files/* --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "Setsuzoku ${TAG#v}" --notes-file notes/notes.md

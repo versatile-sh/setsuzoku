@@ -10,7 +10,7 @@ use crate::unit::Unit;
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind};
-use ratatui::style::Color;
+use ratatui::style::{Color, Modifier};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -438,4 +438,51 @@ fn right_answers_stand_with_both_numbers() {
     let text = shown(&mut app, 128, 60, true).0;
     assert!(text.contains(&format!("{with} of {of} right with it")), "{text}");
     assert!(text.contains(&format!("{without} of {of}")), "{text}");
+}
+
+/// The screen as a terminal keeps it: every line with the colour codes of its cells.
+fn printed(app: &mut App, width: u16, height: u16) -> String {
+    let code = |ground: u8, colour: Color| match colour {
+        Color::Rgb(r, g, b) => format!(";{ground};2;{r};{g};{b}"),
+        Color::Red => format!(";{ground};5;1"),
+        Color::Green => format!(";{ground};5;2"),
+        Color::Yellow => format!(";{ground};5;3"),
+        _ => String::new(),
+    };
+    let mut terminal = Terminal::new(TestBackend::new(width, height)).unwrap();
+    terminal.draw(|frame| draw(frame, app, Theme::new(true, 16_777_216))).unwrap();
+    let mut text = String::new();
+    for row in terminal.backend().buffer().content().chunks(usize::from(width)) {
+        let mut last = String::new();
+        for cell in row {
+            let weights = [(Modifier::BOLD, ";1"), (Modifier::DIM, ";2"), (Modifier::REVERSED, ";7")];
+            let weight: String =
+                weights.iter().filter(|(on, _)| cell.modifier.contains(*on)).map(|(_, c)| *c).collect();
+            let style = format!("0{weight}{}{}", code(38, cell.fg), code(48, cell.bg));
+            if style != last {
+                text += &format!("\x1b[{style}m");
+                last = style;
+            }
+            text += cell.symbol();
+        }
+        text += "\x1b[0m\n";
+    }
+    text
+}
+
+/// docs/assets/src/screen.mjs draws the pictures of the README from these two files.
+#[test]
+fn the_pictures_of_the_screen_are_of_this_screen() {
+    let (_scratch, store) = manifests_only();
+    let mut app = App::new(store).unwrap();
+    app.board.checked = true;
+    for (name, width, height) in [("screen-wide.ans", 104, 34), ("screen-phone.ans", 46, 34)] {
+        let place = here("docs/assets/src").join(name);
+        let now = printed(&mut app, width, height);
+        if std::env::var_os("SCREEN_PICTURES").is_some() {
+            std::fs::write(&place, &now).unwrap();
+        }
+        let kept = std::fs::read_to_string(&place).unwrap_or_default();
+        assert!(kept == now, "the screen changed, so its pictures are old: run `mise run images`");
+    }
 }

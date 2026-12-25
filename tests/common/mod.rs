@@ -7,7 +7,11 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 use std::sync::atomic::{AtomicU32, Ordering};
 
-pub const PROGRAM: &str = env!(concat!("CARGO_BIN_EXE_", env!("CARGO_PKG_NAME")));
+/// The program under test: the one that cargo built, or the file that `PROGRAM_UNDER_TEST` names at build time.
+pub const PROGRAM: &str = match option_env!("PROGRAM_UNDER_TEST") {
+    Some(file) => file,
+    None => env!(concat!("CARGO_BIN_EXE_", env!("CARGO_PKG_NAME"))),
+};
 pub const NAME: &str = env!("CARGO_PKG_NAME");
 pub const NOTHING: &[u8] = b"";
 
