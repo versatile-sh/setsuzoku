@@ -4,10 +4,10 @@ use crate::table::{Switch, Table};
 use serde::Serialize;
 use std::fmt::Write;
 
-const ON: &str = "On";
-const ASKS: &str = "Asks you first";
-const WAITS: &str = "Waits for a last proof";
-const ALONE: &str = "Left alone";
+pub const ON: &str = "On";
+pub const ASKS: &str = "Asks you first";
+pub const WAITS: &str = "Waits for a last proof";
+pub const ALONE: &str = "Left alone";
 /// Each state, and its words after a number that is not 1.
 const STATES: [(&str, &str); 4] =
     [(ON, "on"), (ASKS, "ask you first"), (WAITS, "wait for a last proof"), (ALONE, "left alone")];

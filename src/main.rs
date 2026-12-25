@@ -10,6 +10,8 @@ mod page;
 mod paste;
 mod plan;
 mod run;
+#[cfg(screen)]
+mod screen;
 mod shell;
 mod short;
 mod skills;
@@ -116,6 +118,10 @@ pub unsafe extern "C" fn main(count: i32, words: *const *const libc::c_char) -> 
             run::write_all(2, format!("{NAME}: {why}\n").as_bytes());
             return 1;
         }
+        #[cfg(screen)]
+        [] if run::is_terminal(0) && run::is_terminal(1) => return screen::open(),
+        #[cfg(screen)]
+        [b"open"] => return screen::open(),
         [b"paste", options @ ..] => {
             let options: Option<Vec<&str>> = options.iter().map(|w| std::str::from_utf8(w).ok()).collect();
             return i32::from(paste::person(&options.unwrap_or(vec!["--"])));
@@ -147,44 +153,48 @@ fn copy() {
 }
 
 fn person(words: &[&str]) -> Result<String> {
-    let store = Store::open()?;
+    said(&Store::open()?, words)
+}
+
+/// One command of a person. The screen calls it too, so that it can do nothing that a command cannot.
+fn said(store: &Store, words: &[&str]) -> Result<String> {
     match words {
         [] | ["help" | "--help" | "-h"] => Ok(format!("{NAME}{HELP}")),
         ["--version"] => Ok(format!("{NAME} {}\n", env!("CARGO_PKG_VERSION"))),
-        ["list"] => list(&store),
-        ["explain", "--", command @ ..] if !command.is_empty() => explain(&store, command),
-        ["sentences"] => sentences(&store),
-        ["tested"] => tested(&store),
-        ["waiting"] => waiting(&store),
-        ["accept", "--not", id] => refuse(&store, id),
-        ["accept", line] => accept(&store, line),
+        ["list"] => list(store),
+        ["explain", "--", command @ ..] if !command.is_empty() => explain(store, command),
+        ["sentences"] => sentences(store),
+        ["tested"] => tested(store),
+        ["waiting"] => waiting(store),
+        ["accept", "--not", id] => refuse(store, id),
+        ["accept", line] => accept(store, line),
         ["log"] => Ok(store.log().iter().map(|(name, why)| format!("{}  {why}\n", &name[..12])).collect()),
-        ["unit", "add", manifest] => add(&store, manifest, None),
-        ["unit", "add", manifest, "--from", place] => add(&store, manifest, Some(Path::new(place))),
+        ["unit", "add", manifest] => add(store, manifest, None),
+        ["unit", "add", manifest, "--from", place] => add(store, manifest, Some(Path::new(place))),
         ["unit", "remove", name] => store.remove(name).map(|()| format!("{name} is gone.\n")),
-        ["table", "use", place] => use_table(&store, place, false),
-        ["table", "use", place, "--invented"] => use_table(&store, place, true),
+        ["table", "use", place] => use_table(store, place, false),
+        ["table", "use", place, "--invented"] => use_table(store, place, true),
         ["table", "compare", place] => {
             let state = store.state()?;
-            difference(&store, &state, &Table::load(Path::new(place))?)
+            difference(store, &state, &Table::load(Path::new(place))?)
         }
-        ["update", place] => update(&store, place, false, false),
-        ["update", place, "--look"] => update(&store, place, true, false),
-        ["update", place, "--invented"] => update(&store, place, false, true),
+        ["update", place] => update(store, place, false, false),
+        ["update", place, "--look"] => update(store, place, true, false),
+        ["update", place, "--invented"] => update(store, place, false, true),
         ["table", "make", source, "--units", units] => make_table(source, units),
-        ["switch", id, wish @ ("on" | "off" | "auto")] => switch(&store, id, wish),
+        ["switch", id, wish @ ("on" | "off" | "auto")] => switch(store, id, wish),
         ["renew"] => store.refresh().map(|()| format!("The installed programs were checked again.\n{NEXT}")),
         ["back"] => Ok(format!("Undone: {}.\n{NEXT}", store.back()?)),
         ["off"] => store.set_off(true).map(|()| "Everything is off, also in sessions that run now.\n".into()),
         ["on"] => store.set_off(false).map(|()| "The switches count again.\n".into()),
-        ["map", "make", manifest, project] => map::make(&store, manifest, project).map(|()| String::new()),
+        ["map", "make", manifest, project] => map::make(store, manifest, project).map(|()| String::new()),
         ["table", "short", place] => Ok(short::of(&Table::load(Path::new(place))?).markdown()),
         ["table", "short", place, "--json"] => Ok(short::of(&Table::load(Path::new(place))?).json()),
         ["table", "page", place] => Ok(page::print(&Table::load(Path::new(place))?)),
         ["table", "today", place] => Ok(page::today(&Table::load(Path::new(place))?)),
-        ["policy", name @ ("commands" | "proven")] => policy(&store, name),
-        ["setup", options @ ..] => setup(&store, options),
-        ["removal", options @ ..] => removal(&store, options),
+        ["policy", name @ ("commands" | "proven")] => policy(store, name),
+        ["setup", options @ ..] => setup(store, options),
+        ["removal", options @ ..] => removal(store, options),
         _ => Err(format!("this is not known: {}\nTry: {NAME} help", words.join(" "))),
     }
 }
@@ -365,13 +375,15 @@ fn update(store: &Store, place: &str, look: bool, invented: bool) -> Result<Stri
         return Ok(format!("Table {} is in use already. Nothing changed.\n", table.version));
     }
     if look {
-        return Ok(format!(
-            "Table {}, not in use:\n{}Nothing was written.\n",
-            table.version,
-            difference(store, &state, &table)?
-        ));
+        return preview(store, &table);
     }
     install(store, &table, invented)
+}
+
+/// What a table would change, without changing it.
+fn preview(store: &Store, table: &Table) -> Result<String> {
+    let text = difference(store, &store.state()?, table)?;
+    Ok(format!("Table {}, not in use:\n{text}Nothing was written.\n", table.version))
 }
 
 fn install(store: &Store, table: &Table, invented: bool) -> Result<String> {

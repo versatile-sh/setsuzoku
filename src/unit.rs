@@ -407,13 +407,28 @@ impl Unit {
     /// Turns an entry into what a plan holds. A function without a file of its own names its manifest first.
     pub fn function(&self, entry: &Entry, folder: &Path, needed: &[PathBuf]) -> Result<Function> {
         let fill = |word: &String| self.filled(word, folder, needed).map(String::into_bytes);
-        let plain = |words: &[String]| words.iter().map(|w| w.clone().into_bytes()).collect::<Vec<_>>();
         let mut stamps = Vec::new();
         let manifest = matches!(entry.way()?, Way::Question | Way::Start).then(|| folder.with_file_name("unit.toml"));
         let files = self.files.iter().filter(|f| !f.ends_with('/')).map(|f| folder.join(f));
         for file in manifest.into_iter().chain(files).chain(needed.iter().cloned()) {
             stamps.push(run::stamp(file.as_os_str().as_bytes()).ok_or(format!("{} is missing", file.display()))?);
         }
+        Ok(Function {
+            stamps,
+            env: entry.env.iter().map(|(k, v)| Ok((k.clone().into_bytes(), fill(v)?))).collect::<Result<_>>()?,
+            call: entry.call.iter().map(fill).collect::<Result<_>>()?,
+            back: match entry.back.iter().map(fill).collect::<Result<Vec<_>>>()? {
+                call if call.is_empty() => None,
+                call => Some((entry.same()?, call)),
+            },
+            text: (!entry.text.is_empty()).then(|| spoken(&folder.join(&entry.text))).transpose()?,
+            ..self.shape(entry)?
+        })
+    }
+
+    /// The words of a function without a look at any file. It tells which functions compete, and cannot run.
+    pub fn shape(&self, entry: &Entry) -> Result<Function> {
+        let plain = |words: &[String]| words.iter().map(|w| w.clone().into_bytes()).collect::<Vec<_>>();
         Ok(Function {
             id: self.id(entry).into_bytes(),
             way: entry.way()?,
@@ -426,14 +441,11 @@ impl Unit {
             skills_by_name: plain(&entry.skills_by_name),
             output: entry.kind()?,
             exits: entry.exits.clone(),
-            stamps,
-            env: entry.env.iter().map(|(k, v)| Ok((k.clone().into_bytes(), fill(v)?))).collect::<Result<_>>()?,
-            call: entry.call.iter().map(fill).collect::<Result<_>>()?,
-            back: match entry.back.iter().map(fill).collect::<Result<Vec<_>>>()? {
-                call if call.is_empty() => None,
-                call => Some((entry.same()?, call)),
-            },
-            text: (!entry.text.is_empty()).then(|| spoken(&folder.join(&entry.text))).transpose()?,
+            stamps: Vec::new(),
+            env: Vec::new(),
+            call: Vec::new(),
+            back: None,
+            text: None,
         })
     }
 }
@@ -645,6 +657,74 @@ pub fn installed(folder: &Path) -> Result<Unit> {
 fn locked(unit: &Unit, folder: &Path) -> Result<String> {
     let about = std::fs::read(folder.join("unit.toml")).doing("the unit has no description")?;
     Ok(format!("{}\tunit.toml\n{}", hash(&about), unit.lock(&folder.join("files"))?))
+}
+
+/// As `installed`. The screen alone keeps what it found while no stamp changed, because it reads the store after each key.
+pub fn listed(folder: &Path) -> Result<Unit> {
+    #[cfg(screen)]
+    return checked::listed(folder);
+    #[cfg(not(screen))]
+    installed(folder)
+}
+
+#[cfg(screen)]
+pub mod checked {
+    use super::{Result, Unit, installed};
+    use std::collections::BTreeSet;
+    use std::os::unix::fs::MetadataExt;
+    use std::path::Path;
+    use std::sync::Mutex;
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    static ON: AtomicBool = AtomicBool::new(false);
+    static KEPT: Mutex<BTreeSet<String>> = Mutex::new(BTreeSet::new());
+
+    /// No command turns this on.
+    pub fn remember() {
+        ON.store(true, Ordering::Relaxed);
+    }
+
+    pub(super) fn listed(folder: &Path) -> Result<Unit> {
+        let Some(mark) = ON.load(Ordering::Relaxed).then(|| mark(folder)).flatten() else { return installed(folder) };
+        if KEPT.lock().is_ok_and(|kept| kept.contains(&mark)) {
+            return Unit::read(&folder.join("unit.toml"));
+        }
+        let unit = installed(folder)?;
+        if let Ok(mut kept) = KEPT.lock() {
+            kept.insert(mark);
+        }
+        Ok(unit)
+    }
+
+    /// The manifest, the list of hashes and the stamps of every file of the unit, taken before any file is read.
+    fn mark(folder: &Path) -> Option<String> {
+        let unit = Unit::read(&folder.join("unit.toml")).ok()?;
+        let mut mark = folder.display().to_string();
+        mark += &std::fs::read_to_string(folder.join("lock")).ok()?;
+        stamp(&folder.join("unit.toml"), &mut mark)?;
+        for file in &unit.files {
+            stamp(&folder.join("files").join(file), &mut mark)?;
+        }
+        Some(mark)
+    }
+
+    fn stamp(path: &Path, mark: &mut String) -> Option<()> {
+        let own = std::fs::symlink_metadata(path).ok()?;
+        let behind = if own.is_symlink() { std::fs::metadata(path).ok()? } else { own.clone() };
+        for m in [&own, &behind] {
+            let numbers = [m.len() as i64, m.mtime(), m.mtime_nsec(), m.ctime(), m.ctime_nsec(), m.ino() as i64];
+            *mark += &format!("\n{} {numbers:?}", path.display());
+        }
+        if own.is_dir() {
+            let mut all: Vec<_> =
+                std::fs::read_dir(path).ok()?.map(|e| e.map(|e| e.path())).collect::<std::io::Result<_>>().ok()?;
+            all.sort();
+            for path in all {
+                stamp(&path, mark)?;
+            }
+        }
+        Some(())
+    }
 }
 
 /// Writes the manifest and the hashes beside the files.

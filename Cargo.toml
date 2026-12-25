@@ -10,10 +10,15 @@ publish = false
 
 [dependencies]
 libc = "0.2"
+ratatui = { version = "0.30", default-features = false, features = ["crossterm"], optional = true }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 sha2 = "0.11"
 toml = { version = "1.2", default-features = false, features = ["parse", "serde", "std"] }
+
+[features]
+default = ["screen"]
+screen = ["dep:ratatui"]
 
 [profile.release]
 opt-level = 3
