@@ -1,6 +1,6 @@
 //! Draws the screen. Black, white and the pink of the mark; green, yellow and red are for results only.
 
-use super::app::{App, Mode, Zone};
+use super::app::{App, Mode, Order, Zone};
 use super::model::{Form, Group, Row};
 use crate::text::NAME;
 use ratatui::Frame;
@@ -109,7 +109,7 @@ pub fn draw(frame: &mut Frame, app: &mut App, theme: Theme) {
     .areas(area);
     header(frame, app, theme, head);
     if two {
-        let wide = (body.width * 11 / 20).min(70);
+        let wide = (body.width * 11 / 20 + 4).min(74);
         let [left, _, right] =
             Layout::horizontal([Constraint::Length(wide), Constraint::Length(1), Constraint::Min(20)]).areas(body);
         list(frame, app, theme, left);
@@ -150,13 +150,14 @@ fn header(frame: &mut Frame, app: &mut App, theme: Theme, area: Rect) {
     title[..1].make_ascii_uppercase();
     let compact = area.height < 4;
     let narrow = area.width < 56;
-    let age = match (&board.table, &board.taken) {
+    let age = match (&board.table, &board.tested, &board.taken) {
         _ if !board.checked && narrow => "checking …".to_string(),
         _ if !board.checked => "checking the programs …".into(),
-        (None, _) => "no table".into(),
-        (Some((_, true)), _) => "an INVENTED table".into(),
-        (_, Some(day)) if narrow => day.clone(),
-        (_, Some(day)) => format!("table taken {day}"),
+        (None, ..) => "no table".into(),
+        (Some((_, true)), ..) => "an INVENTED table".into(),
+        (_, Some(day), _) | (_, None, Some(day)) if narrow => day.clone(),
+        (_, Some(day), _) => format!("tested {day}"),
+        (_, None, Some(day)) => format!("table taken {day}"),
         _ => "a table".into(),
     };
     let warned = bold().patch(theme.pink());
@@ -167,6 +168,9 @@ fn header(frame: &mut Frame, app: &mut App, theme: Theme, area: Rect) {
             Span::styled(format!("{} on", board.count(Group::On)), bold()),
             Span::styled(format!(" · {} ask you", board.count(Group::Asks)), dim()),
         ];
+        if !compact && !narrow {
+            spans.push(Span::styled(format!(" · {} ours", board.ours()), dim()));
+        }
         if compact && board.stale {
             spans.push(Span::styled(" · r: a program changed", warned));
         } else {
@@ -174,23 +178,22 @@ fn header(frame: &mut Frame, app: &mut App, theme: Theme, area: Rect) {
         }
         Line::from(spans)
     };
-    let second = if board.stale {
-        Line::from(Span::styled("A program changed. r takes it in.", warned))
-    } else {
-        Line::from("A tool runs only where it is proven.")
-    };
     let stale = board.stale;
     let choice = |chosen: bool, words: &'static str| {
         let (mark, style) = if chosen { ("● ", theme.pink().patch(bold())) } else { ("○ ", dim()) };
         [Span::styled(mark, style), Span::styled(words, if chosen { bold() } else { dim() })]
     };
-    let [proven, shorter] =
+    let pair = |first: bool, [one, other]: [&'static str; 2], key: &'static str| {
+        let mut spans = choice(first, one).to_vec();
+        spans.push(Span::raw("   "));
+        spans.extend(choice(!first, other));
+        spans.push(Span::styled(format!("   {key}"), bold().patch(theme.pink())));
+        Line::from(spans)
+    };
+    let words =
         if narrow { ["proven only", "also shorter"] } else { ["only what is proven", "also what is only shorter"] };
-    let mut policy = choice(!board.commands, proven).to_vec();
-    policy.push(Span::raw("   "));
-    policy.extend(choice(board.commands, shorter));
-    policy.push(Span::styled("   p", bold().patch(theme.pink())));
-    let policy = Line::from(policy);
+    let policy = pair(!board.commands, words, "p");
+    let order = pair(app.order == Order::State, ["by state", "by what you do"], "c");
     if compact {
         let mut first = vec![Span::styled(format!("{title} · "), bold())];
         first.extend(state.spans);
@@ -202,11 +205,18 @@ fn header(frame: &mut Frame, app: &mut App, theme: Theme, area: Rect) {
     }
     let [left, right] = Layout::horizontal([Constraint::Length(13), Constraint::Min(0)]).areas(area);
     frame.render_widget(Paragraph::new(mark(theme)), Rect { x: left.x + 1, ..left });
-    let words = vec![Line::from(Span::styled(title, bold())), second, state, policy];
-    frame.render_widget(Paragraph::new(words), right);
+    let mut name = vec![Span::styled(title, bold())];
     if stale {
-        app.zones.push((Rect { y: right.y + 1, height: 1, ..right }, Zone::Key(KeyCode::Char('r'))));
+        name.push(Span::styled("   A program changed. r takes it in now.", warned));
     }
+    let words = vec![Line::from(name), state, order, policy];
+    frame.render_widget(Paragraph::new(words), right);
+    let line = |y: u16| Rect { y: right.y + y, height: 1, ..right };
+    if stale {
+        app.zones.push((line(0), Zone::Key(KeyCode::Char('r'))));
+    }
+    app.zones.push((line(2), Zone::Key(KeyCode::Char('c'))));
+    app.zones.push((line(3), Zone::Key(KeyCode::Char('p'))));
 }
 
 fn gain_style(theme: Theme, group: Group) -> Style {
@@ -231,29 +241,37 @@ fn list(frame: &mut Frame, app: &mut App, theme: Theme, area: Rect) {
     let rows = app.visible();
     let width = usize::from(area.width);
     let gain = 9;
-    let room = width.saturating_sub(gain + 4);
+    let ours = if width >= 38 && app.board.rows.iter().any(|row| row.ours) { 5 } else { 0 };
+    let room = width.saturating_sub(gain + 4 + ours);
     // Measured over all rows, so that the columns stand still while somebody searches.
     let longest = app.board.rows.iter().map(|row| row.command.chars().count()).max().unwrap_or(0);
     let command = if width >= 38 { (longest + 1).min(room.saturating_sub(9)) } else { room };
     let tool = room - command;
     let mut lines: Vec<(Line, Option<usize>)> = Vec::new();
+    let under = |row: &Row| match app.order {
+        Order::State => row.group.title().to_string(),
+        Order::Category => row.category.map_or_else(|| "Other".into(), |category| category.to_string()),
+    };
     let mut before = None;
     let mut chosen = 0;
     let spaced = area.height >= 10;
     for (place, row) in rows.iter().enumerate() {
-        if before != Some(row.group) {
+        let title = under(row);
+        if before.as_ref() != Some(&title) {
             if spaced && before.is_some() {
                 lines.push((Line::default(), None));
             }
-            let count = rows.iter().filter(|r| r.group == row.group).count();
+            let all: Vec<_> = rows.iter().filter(|r| under(r) == title).collect();
+            let on = all.iter().filter(|r| r.group == Group::On).count();
+            let mut count = format!("  {}", all.len());
+            if app.order == Order::Category && on > 0 {
+                count = format!("  {on} of {} on", all.len());
+            }
             lines.push((
-                Line::from(vec![
-                    Span::styled(row.group.title(), bold().patch(theme.pink())),
-                    Span::styled(format!("  {count}"), dim()),
-                ]),
+                Line::from(vec![Span::styled(title.clone(), bold().patch(theme.pink())), Span::styled(count, dim())]),
                 None,
             ));
-            before = Some(row.group);
+            before = Some(title);
         }
         let here = place == app.selected;
         if here {
@@ -279,7 +297,9 @@ fn list(frame: &mut Frame, app: &mut App, theme: Theme, area: Rect) {
             spans.push(Span::styled(format!(" {}", cut(&row.way, (tool + gain).saturating_sub(end + 1))), way));
         }
         let less = row.gain.as_ref().map_or_else(|| brief.unwrap_or_default().to_string(), |g| g.total.clone());
-        spans.push(Span::styled(format!("{less:>end$} "), number));
+        spans.push(Span::styled(format!("{less:>end$}"), number));
+        let own = if row.ours && ours > 0 { "ours" } else { "" };
+        spans.push(Span::styled(format!("{own:>ours$} "), way));
         lines.push((Line::from(spans), Some(place)));
     }
     let height = usize::from(area.height);
@@ -340,7 +360,7 @@ fn about(row: &Row, theme: Theme, width: usize) -> Vec<Line<'static>> {
         Line::from(Span::styled(row.title.clone().unwrap_or_else(|| row.command.clone()), bold())),
         Line::from(vec![
             Span::styled(format!("{} {} ", row.group.mark(), row.group.title()), theme.pink()),
-            Span::styled(format!("· {} {}", row.tool, row.version), dim()),
+            Span::styled(format!("· {} {}{}", row.tool, row.version, if row.ours { " · ours" } else { "" }), dim()),
         ]),
         Line::default(),
         field(verb, asked, Style::new()),
@@ -364,7 +384,10 @@ fn about(row: &Row, theme: Theme, width: usize) -> Vec<Line<'static>> {
         _ => theme.bad,
     };
     lines.push(field("lost", row.lost.clone(), Style::new().fg(lost)));
-    if let Some(answers) = row.answers {
+    if let Some((with, without, of)) = row.right {
+        let style = Style::new().fg(if with < without { theme.warn } else { theme.good });
+        lines.push(field("answers", format!("{with} of {of} right with it, {without} of {of} without"), style));
+    } else if let Some(answers) = row.answers {
         lines.push(field("answers", answers, Style::new()));
     }
     if let Some(problem) = &row.problem {
@@ -429,6 +452,7 @@ fn hints(app: &App, width: u16) -> Vec<((u16, u16), Hint)> {
             ("enter", "proof", KeyCode::Enter),
             ("a", "accept", KeyCode::Char('a')),
             ("/", "search", KeyCode::Char('/')),
+            ("c", "sort", KeyCode::Char('c')),
             ("p", "policy", KeyCode::Char('p')),
             ("u", "update", KeyCode::Char('u')),
             ("o", "all", KeyCode::Char('o')),
@@ -530,11 +554,14 @@ fn help(app: &App) -> Vec<Line<'static>> {
         "○ last proof    wins its test, not yet proven the way it would run",
         "· left alone    your command runs as it is",
         "",
+        "ours            a way of our own, not a tool of somebody else",
+        "",
         "space   on, off, and back to what the table says",
+        "c       sorted by state, or by what you do: a web page, data, code and so on",
         "p       only what is proven, or also what is only shorter",
         "o       everything off at once, or on again",
         "u       new results of ai-tool-bench: first what would change, then yes or no",
-        "r       after an update of the computer: take the changed programs in",
+        "r       a program changed: look again now, not only at the next session",
         "",
         "A click selects, a click on the mark switches, the wheel moves.",
         "The screen does only what the commands do, by the same rules.",

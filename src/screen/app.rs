@@ -61,6 +61,16 @@ pub fn work(store: &Store, job: Job) -> Done {
     }
 }
 
+/// How the list is sorted.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Order {
+    /// What is on, what asks, what waits and what is left alone.
+    #[default]
+    State,
+    /// What the person is doing: a web page, data, code and so on.
+    Category,
+}
+
 #[derive(Debug, PartialEq)]
 pub enum Mode {
     Browse,
@@ -93,6 +103,7 @@ pub struct App {
     pub store: Store,
     pub board: Board,
     pub filter: String,
+    pub order: Order,
     /// The place in the list of the rows that the filter leaves.
     pub selected: usize,
     pub mode: Mode,
@@ -111,13 +122,15 @@ impl App {
     /// The first board comes from the manifests alone, and the look at the programs is the first job.
     pub fn new(store: Store) -> Result<App> {
         let board = Board::promised(&store)?;
+        let note = board.broken.as_ref().map(|why| (true, why.replace('\n', " ")));
         Ok(App {
             store,
             board,
             filter: String::new(),
+            order: Order::default(),
             selected: 0,
             mode: Mode::Browse,
-            note: None,
+            note,
             scroll: 0,
             quit: false,
             zones: Vec::new(),
@@ -126,14 +139,19 @@ impl App {
         })
     }
 
-    /// The rows that the filter leaves.
+    /// The rows that the filter leaves, in the order of the list. Inside a category they keep the order of the states.
     pub fn visible(&self) -> Vec<&Row> {
         let wanted = self.filter.to_lowercase();
         let holds = |row: &&Row| {
-            let texts = [Some(&row.command), Some(&row.id), Some(&row.tool), row.title.as_ref()];
+            let category = row.category.map(|category| category.to_string());
+            let texts = [Some(&row.command), Some(&row.id), Some(&row.tool), row.title.as_ref(), category.as_ref()];
             texts.into_iter().flatten().any(|text| text.to_lowercase().contains(&wanted))
         };
-        self.board.rows.iter().filter(holds).collect()
+        let mut rows: Vec<&Row> = self.board.rows.iter().filter(holds).collect();
+        if self.order == Order::Category {
+            rows.sort_by_key(|row| (row.category.is_none(), row.category));
+        }
+        rows
     }
 
     pub fn current(&self) -> Option<&Row> {
@@ -142,6 +160,21 @@ impl App {
 
     fn go(&mut self, to: usize) {
         self.selected = to.min(self.visible().len().saturating_sub(1));
+    }
+
+    /// Goes to the row with this id, or stays where it is when the list no longer holds it.
+    fn stay(&mut self, id: Option<String>) {
+        let place = id.and_then(|id| self.visible().iter().position(|row| row.id == id));
+        self.go(place.unwrap_or(self.selected));
+    }
+
+    fn sort(&mut self) {
+        let id = self.current().map(|row| row.id.clone());
+        self.order = match self.order {
+            Order::State => Order::Category,
+            Order::Category => Order::State,
+        };
+        self.stay(id);
     }
 
     pub fn key(&mut self, key: KeyEvent) {
@@ -202,6 +235,7 @@ impl App {
                 self.run(&[word], None);
             }
             KeyCode::Char('r') if self.board.stale => self.run(&["renew"], None),
+            KeyCode::Char('c') => self.sort(),
             KeyCode::Char('p') => self.policy(),
             KeyCode::Char('?') => self.mode = Mode::Help,
             KeyCode::Char('q') => self.quit = true,
@@ -348,8 +382,7 @@ impl App {
                 self.note = Some((true, why));
             }
         }
-        let place = id.and_then(|id| self.visible().iter().position(|row| row.id == id));
-        self.go(place.unwrap_or(self.selected));
+        self.stay(id);
     }
 
     pub fn mouse(&mut self, event: MouseEvent) {

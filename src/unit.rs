@@ -260,6 +260,13 @@ impl Unit {
         format!("{}.{}", self.unit, entry.name)
     }
 
+    /// Whether it is a way of our own: it calls only programs of the computer, or its download is from our repository.
+    #[cfg(screen)]
+    pub fn is_ours(&self) -> bool {
+        let repository = concat!(env!("CARGO_PKG_REPOSITORY"), "/");
+        self.source.kind == "none" || self.source.url.starts_with(repository)
+    }
+
     /// The call of a function as a person would type it, with the words of a way without a tool taken from the benchmark.
     pub fn shown(&self, entry: &Entry) -> String {
         if let Some(plain) = entry.measured.as_ref().map(|m| &m.plain).filter(|p| !p.is_empty()) {

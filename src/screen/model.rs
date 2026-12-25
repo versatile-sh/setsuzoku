@@ -1,5 +1,6 @@
 //! What the screen shows, read from the store. It holds no rule of its own.
 
+use crate::category::Category;
 use crate::short;
 use crate::store::{self, State, Status, Store};
 use crate::table::{Table, Win};
@@ -67,6 +68,10 @@ pub struct Row {
     /// One word for the right end of a row that has no number.
     pub brief: Option<&'static str>,
     pub group: Group,
+    /// What the person is doing when this way counts.
+    pub category: Option<Category>,
+    /// A way of our own, and not a tool of somebody else.
+    pub ours: bool,
     pub form: Form,
     /// What the person or the agent runs, hands over or asks.
     pub command: String,
@@ -82,6 +87,8 @@ pub struct Row {
     pub lost: String,
     /// What whole jobs showed about the answers; nothing when no whole job said anything.
     pub answers: Option<&'static str>,
+    /// Whole jobs that were right with the way, without it, and how many were run.
+    pub right: Option<(u32, u32, u32)>,
     /// The short reason for the state.
     pub short: &'static str,
     pub why: String,
@@ -106,6 +113,10 @@ pub struct Board {
     pub table: Option<(String, bool)>,
     /// The day on which the table in use was written here.
     pub taken: Option<String>,
+    /// The day of the newest test in the table.
+    pub tested: Option<String>,
+    /// Why the table in use cannot be read.
+    pub broken: Option<String>,
     pub commands: bool,
     pub off: bool,
     /// Whether the programs were looked at. Until then the board says what the table and the switches say.
@@ -118,20 +129,20 @@ impl Board {
     /// The first picture: from the manifests, the table and the switches. No program is looked at or started.
     pub fn promised(store: &Store) -> Result<Board> {
         let state = store.state()?;
-        let table = store.table(&state)?;
+        let (table, broken) = in_use(store, &state);
         let units = store.manifests();
         let status = store::promised(&units, table.as_ref(), &state);
-        Ok(Board::of(store, &units, status, &state, table))
+        Ok(Board { broken, ..Board::of(store, &units, status, &state, table) })
     }
 
     /// The same after a look at every program. It reads and hashes every file of every tool.
     pub fn checked(store: &Store) -> Result<Board> {
         let state = store.state()?;
-        let table = store.table(&state)?;
+        let (table, broken) = in_use(store, &state);
         let units = store.units();
         let status = store.status_of(&units, table.as_ref(), &state);
         let stale = store.is_stale_for(table.as_ref(), &status);
-        Ok(Board { checked: true, stale, ..Board::of(store, &units, status, &state, table) })
+        Ok(Board { checked: true, stale, broken, ..Board::of(store, &units, status, &state, table) })
     }
 
     fn of(
@@ -156,10 +167,13 @@ impl Board {
             .table
             .as_ref()
             .and_then(|name| std::fs::metadata(store.root.join("tables").join(name)).and_then(|m| m.modified()).ok());
+        let tested = table.as_ref().and_then(|t| t.recorded.as_deref()).and_then(day_of);
         Board {
             rows,
             table: table.map(|t| (t.version, t.invented)),
             taken: written.map(day),
+            tested,
+            broken: None,
             commands: state.commands,
             off: store.is_off(),
             checked: false,
@@ -170,11 +184,32 @@ impl Board {
     pub fn count(&self, group: Group) -> usize {
         self.rows.iter().filter(|row| row.group == group).count()
     }
+
+    pub fn ours(&self) -> usize {
+        self.rows.iter().filter(|row| row.ours).count()
+    }
+}
+
+/// The table in use. One that cannot be read leaves the screen open, so that another one can take its place.
+fn in_use(store: &Store, state: &State) -> (Option<Table>, Option<String>) {
+    match store.table(state) {
+        Ok(table) => (table, None),
+        Err(why) => (None, Some(why)),
+    }
+}
+
+const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/// "2026-12-24" as "24 Dec".
+fn day_of(date: &str) -> Option<String> {
+    let mut parts = date.split('-').skip(1);
+    let month: usize = parts.next()?.parse().ok()?;
+    let day: u8 = parts.next()?.parse().ok()?;
+    Some(format!("{day} {}", MONTHS.get(month.checked_sub(1)?)?))
 }
 
 /// The day and the month, in universal time.
 fn day(when: SystemTime) -> String {
-    const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
     let days = when.duration_since(SystemTime::UNIX_EPOCH).map_or(0, |d| d.as_secs() / 86_400);
     let shifted = days + 719_468;
     let of_era = shifted % 146_097;
@@ -313,6 +348,9 @@ fn row(status: Status, state: &State, table: Option<&Table>, units: &[&Unit]) ->
         way: tool.clone(),
         few: found.map_or_else(String::new, |(_, entry)| few(entry)),
         proof: test.map(|test| format!("{}{test}.md", crate::PROOF)),
+        category: status.category,
+        ours: found.is_some_and(|(unit, _)| unit.is_ours()),
+        right: switch.and_then(|s| s.right.as_ref()).map(|r| (r.with, r.without, r.of)),
         accepted: state.accepted.contains_key(&status.id),
         table_on: false,
         problem,
@@ -367,16 +405,21 @@ fn called(status: &Status, unit: &Unit, entry: &Entry) -> (Form, String, String)
     let runs = status.win.as_ref().map_or_else(|| unit.shown(entry), |w| w.runs.clone());
     let runs = runs.split(", by ").next().unwrap_or_default().replace(['{', '}'], "");
     if entry.way == "start" {
-        let runs = if entry.keeps.is_empty() {
-            format!("claude without {}", entry.without.join(", "))
-        } else {
-            format!("claude with only {}", entry.keeps.join(", "))
+        let mut changes = match (entry.keeps.len(), entry.without.len()) {
+            (0, 0) => Vec::new(),
+            (0, _) => vec![format!("without {}", entry.without.join(", "))],
+            _ => vec![format!("with only {}", entry.keeps.join(", "))],
         };
-        return (Form::Start, format!("{NAME} claude"), runs);
+        if !entry.skills_by_name.is_empty() {
+            changes.push(format!("{} skills by name only", entry.skills_by_name.len()));
+        }
+        return (Form::Start, format!("{NAME} claude"), format!("claude {}", changes.join("; ")));
     }
     if entry.way == "question" {
         let asked = format!("ask {}", entry.name.replace('-', " "));
-        return (Form::Question, asked, format!("{}, from a map of your code", unit.unit));
+        let command = entry.says.split('`').nth(1).map(str::to_string);
+        let runs = command.unwrap_or_else(|| format!("{}, from a map of your code", unit.unit));
+        return (Form::Question, asked, runs);
     }
     let taken = entry.taken();
     let command = match taken.strip_prefix("pasted ") {
