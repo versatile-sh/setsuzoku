@@ -12,6 +12,7 @@ hash = "77389404759cc80b29c9ff34476f3c7bf15961f7c688f63b495829f5bcc60bab"
 [[function]]
 name = "text"
 what = "an invented tool that shows the start of a file"
+category = "Command output"
 way = "instead"
 command = ["cat"]
 only_reads = true

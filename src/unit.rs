@@ -1,5 +1,6 @@
 //! A tool as data: where it comes from, its licence, and one entry for each function that can be switched.
 
+use crate::category::Category;
 use crate::plan::{Function, Kind, Same, Way};
 use crate::table::START;
 use crate::text::{Doing, Result, hash, is_field, is_hash};
@@ -93,6 +94,8 @@ pub struct Entry {
     #[serde(default)]
     pub title: String,
     pub what: String,
+    /// What the person is doing when the function counts.
+    pub category: Category,
     pub way: String,
     #[serde(default)]
     pub command: Vec<String>,

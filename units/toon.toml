@@ -14,6 +14,7 @@ hash = "d1840d9c07b108b97311498052ebb68b68e0414a3a84e6d04f4ea2588fb98064"
 name = "json"
 title = 'TOON for a JSON file'
 what = "a JSON file in the TOON notation"
+category = "Data"
 way = "filter"
 command = ["cat"]
 endings = [".json"]
@@ -25,6 +26,7 @@ measured = { test = "toon-json", side = "toon" }
 name = "pasted-json"
 title = 'TOON for pasted JSON'
 what = "JSON that you hand over, in the TOON notation"
+category = "Data"
 way = "paste"
 output = { kind = "json", least = 3000, most = 68000 }
 call = ["{node}", "{unit}/package/bin/toon.mjs", "--encode"]

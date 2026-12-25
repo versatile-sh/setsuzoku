@@ -2,109 +2,120 @@ choice-table	1
 version	3b88522e1b7f
 kind	measured
 from	results sha256 3b88522e1b7f3595d1d0ece839a53a153fcd5c6b2dbb36856bc57852af5f3de1
-whole	2.2
-switch	ast-grep.outline	0.51.4	a2030b4b2751ae86be87c8943ae8d136c0ca4756b5ebf47e9fd23f5a5f386826	off	ast-grep-outline	16	no-quality	The output is smaller, but something is lost.
+recorded	2026-12-24
+whole	1.4
+switch	ast-grep.outline	Code	0.51.4	a2030b4b2751ae86be87c8943ae8d136c0ca4756b5ebf47e9fd23f5a5f386826	off	ast-grep-outline	16	no-quality	The output is smaller, but something is lost.
 title	ast-grep.outline	ast-grep on a Python file
-switch	caveman.caveman	5.1.0	35c0b3066f039a5e49f07faec2585270da15e37f	off	agent-sessions	16	no-saving	No saving is proven: whole jobs cost 3% more.
+switch	caveman.caveman	What Claude writes	5.1.0	35c0b3066f039a5e49f07faec2585270da15e37f	off	agent-sessions	16	no-saving	No saving is proven: whole jobs cost 3% more.
 title	caveman.caveman	the skill caveman
-switch	caveman.megacave	5.1.0	35c0b3066f039a5e49f07faec2585270da15e37f	off	-	0	no-test	no test has measured this call
+right	caveman.caveman	agent-sessions	129	137	141
+switch	caveman.megacave	What Claude writes	5.1.0	35c0b3066f039a5e49f07faec2585270da15e37f	off	-	0	no-test	no test has measured this call
 title	caveman.megacave	the skill megacave
-switch	caveman.ultracave	5.1.0	35c0b3066f039a5e49f07faec2585270da15e37f	off	-	0	no-test	no test has measured this call
+switch	caveman.ultracave	What Claude writes	5.1.0	35c0b3066f039a5e49f07faec2585270da15e37f	off	-	0	no-test	no test has measured this call
 title	caveman.ultracave	the skill ultracave
-switch	claude-short.four-tools	1	-	off	-	0	no-test	no test has measured this call
+switch	claude-short.four-tools	Start of the conversation	1	-	off	-	0	no-test	no test has measured this call
 title	claude-short.four-tools	Claude Code with only Bash, Edit, Read and Write
-switch	claude-short.gentle	1	-	off	-	0	no-test	no test has measured this call
+switch	claude-short.gentle	Start of the conversation	1	-	off	-	0	no-test	no test has measured this call
 title	claude-short.gentle	Claude Code without four unused tools, and its own skills listed by name
-switch	difftastic.git-diff	0.72.0	27b9c1fe038a95682eed241265a3cacb781227730f106104b617e10067d38ff4	off	difftastic-diff	40	no-saving	No saving is proven: 56% more to read.
+switch	difftastic.git-diff	Command output	0.72.0	27b9c1fe038a95682eed241265a3cacb781227730f106104b617e10067d38ff4	off	difftastic-diff	40	no-saving	No saving is proven: 56% more to read.
 title	difftastic.git-diff	difftastic for `git diff` in two columns
-switch	difftastic.git-diff-inline	0.72.0	27b9c1fe038a95682eed241265a3cacb781227730f106104b617e10067d38ff4	off	difftastic-diff	40	no-saving	No saving is proven: 34% more to read.
+switch	difftastic.git-diff-inline	Command output	0.72.0	27b9c1fe038a95682eed241265a3cacb781227730f106104b617e10067d38ff4	off	difftastic-diff	40	no-saving	No saving is proven: 34% more to read.
 title	difftastic.git-diff-inline	difftastic for `git diff` in one column
-switch	esbuild.js-minify	0.28.2	9573bb2233aab0f9ea7647d5cca9726113cc1768de61d66b17267f4db84488f6	off	esbuild-minify	9	no-quality	The output is smaller, but something is lost.
+switch	esbuild.js-minify	Code	0.28.2	9573bb2233aab0f9ea7647d5cca9726113cc1768de61d66b17267f4db84488f6	off	esbuild-minify	9	no-quality	The output is smaller, but something is lost.
 title	esbuild.js-minify	esbuild on a JavaScript file
-switch	esbuild.js-whitespace	0.28.2	9573bb2233aab0f9ea7647d5cca9726113cc1768de61d66b17267f4db84488f6	off	esbuild-minify	9	no-quality	The output is smaller, but something is lost.
+switch	esbuild.js-whitespace	Code	0.28.2	9573bb2233aab0f9ea7647d5cca9726113cc1768de61d66b17267f4db84488f6	off	esbuild-minify	9	no-quality	The output is smaller, but something is lost.
 title	esbuild.js-whitespace	esbuild on a JavaScript file (only spacing and comments)
-switch	esbuild.pasted-js	0.28.2	9573bb2233aab0f9ea7647d5cca9726113cc1768de61d66b17267f4db84488f6	off	work-esbuild-paste	13	named-loss	Won with a named loss: 500 of 533 comment starts, 31 of 115 function names, 44 of 1,543 text starts and 6 of 225 member names are missing. Whole jobs with Claude cost 24.6% less in 13 independent examples, and their quality held. That is recorded for these jobs only: 13 questions about pasted code, each in five wordings. The recording is "Working from code that esbuild made shorter: the file is pasted".
+switch	esbuild.pasted-js	Code	0.28.2	9573bb2233aab0f9ea7647d5cca9726113cc1768de61d66b17267f4db84488f6	off	work-esbuild-paste	13	named-loss	Won with a named loss: 500 of 533 comment starts, 31 of 115 function names, 44 of 1,543 text starts and 6 of 225 member names are missing. Whole jobs with Claude cost 24.6% less in 13 independent examples, and their quality held. That is recorded for these jobs only: 13 questions about pasted code, each in five wordings. The recording is "Working from code that esbuild made shorter: the file is pasted".
 title	esbuild.pasted-js	esbuild on pasted JavaScript
+right	esbuild.pasted-js	work-esbuild-paste	130	130	130
 loss	esbuild.pasted-js	read a JavaScript file, pasted	500 of 533 comment starts, 31 of 115 function names, 44 of 1,543 text starts and 6 of 225 member names are missing	-24.6	-25.4	13	13 questions about pasted code, each in five wordings	Working from code that esbuild made shorter: the file is pasted	work-esbuild-paste
-switch	find-short.names	1	-	off	rtk-find	13	candidate	It wins on this command: 53% less to read, a typical output 53% less, in 13 independent examples, and nothing is lost. Nobody has proven an effect on a whole job. All such ways together take at most 2.2% off a usual one.
+switch	find-short.names	Command output	1	-	off	rtk-find	13	candidate	It wins on this command: 53% less to read, a typical output 53% less, in 13 independent examples, and nothing is lost. Nobody has proven an effect on a whole job. All such ways together take at most 1.4% off a usual one.
 title	find-short.names	`find` with short paths
 win	find-short.names	find	find -printf %P	-53.2	-52.8
-switch	git-short.diff	1	-	off	rtk-git-diff	13	luck	With 40 questions asked at once, this one could be luck.
+switch	git-short.diff	Command output	1	-	off	rtk-git-diff	13	luck	With 40 questions asked at once, this one could be luck.
 title	git-short.diff	a short `git diff`
-switch	git-short.log	1	-	off	rtk-git-log	13	candidate	It wins on this command: 16% less to read, a typical output 18% less, in 13 independent examples, and nothing is lost. Nobody has proven an effect on a whole job. All such ways together take at most 2.2% off a usual one.
+switch	git-short.log	Command output	1	-	off	rtk-git-log	13	candidate	It wins on this command: 16% less to read, a typical output 18% less, in 13 independent examples, and nothing is lost. Nobody has proven an effect on a whole job. All such ways together take at most 1.4% off a usual one.
 title	git-short.log	a short `git log`
 win	git-short.log	git log	git log --format	-17.6	-15.6
-switch	git-short.show	1	-	off	rtk-git-show	13	candidate	It wins on this command: 15% less to read, a typical output 22% less, in 13 independent examples, and nothing is lost. Nobody has proven an effect on a whole job. All such ways together take at most 2.2% off a usual one.
+switch	git-short.show	Command output	1	-	off	rtk-git-show	13	candidate	It wins on this command: 15% less to read, a typical output 22% less, in 13 independent examples, and nothing is lost. Nobody has proven an effect on a whole job. All such ways together take at most 1.4% off a usual one.
 title	git-short.show	a short `git show`
 win	git-short.show	git show	git show -U0 --format	-22.4	-14.7
-switch	git-short.status	1	-	off	rtk-git-status	11	candidate	It wins on this command: 23% less to read, a typical output 30% less, in 11 independent examples, and nothing is lost. Nobody has proven an effect on a whole job. All such ways together take at most 2.2% off a usual one.
+switch	git-short.status	Command output	1	-	off	rtk-git-status	11	candidate	It wins on this command: 23% less to read, a typical output 30% less, in 11 independent examples, and nothing is lost. Nobody has proven an effect on a whole job. All such ways together take at most 1.4% off a usual one.
 title	git-short.status	a short `git status`
 win	git-short.status	git status	git status -sb	-29.7	-22.8
-switch	graphify.how-reaches	0.9.133	ad28346253898d79d75c36bd7a9ec8090482e5a01dc3683bcc3076f43a20b662	off	graphify-sessions	15	own-way	Graphify won in whole jobs; our way of calling it is not tested yet
+switch	graphify.how-reaches	Code	0.9.133	ad28346253898d79d75c36bd7a9ec8090482e5a01dc3683bcc3076f43a20b662	off	graphify-sessions	15	own-way	Graphify won in whole jobs; our way of calling it is not tested yet
 title	graphify.how-reaches	Graphify for "how does this reach that?"
-switch	graphify.what-breaks	0.9.133	ad28346253898d79d75c36bd7a9ec8090482e5a01dc3683bcc3076f43a20b662	off	graphify-sessions	15	own-way	Graphify won in whole jobs; our way of calling it is not tested yet
+switch	graphify.what-breaks	Code	0.9.133	ad28346253898d79d75c36bd7a9ec8090482e5a01dc3683bcc3076f43a20b662	off	graphify-sessions	15	own-way	Graphify won in whole jobs; our way of calling it is not tested yet
 title	graphify.what-breaks	Graphify for "what breaks when this changes?"
-switch	graphify.who-calls	0.9.133	ad28346253898d79d75c36bd7a9ec8090482e5a01dc3683bcc3076f43a20b662	off	graphify-sessions	15	no-saving	for this kind of question alone no saving is proven: who calls it
+switch	graphify.who-calls	Code	0.9.133	ad28346253898d79d75c36bd7a9ec8090482e5a01dc3683bcc3076f43a20b662	off	graphify-sessions	15	no-saving	for this kind of question alone no saving is proven: who calls it
 title	graphify.who-calls	Graphify for "who calls this?"
-switch	grep-short.tree	1	-	off	rtk-grep	13	candidate	It wins on this command: 34% less to read, a typical output 35% less, in 13 independent examples, and nothing is lost. Nobody has proven an effect on a whole job. All such ways together take at most 2.2% off a usual one.
+switch	grep-short.tree	Command output	1	-	off	rtk-grep	13	candidate	It wins on this command: 34% less to read, a typical output 35% less, in 13 independent examples, and nothing is lost. Nobody has proven an effect on a whole job. All such ways together take at most 1.4% off a usual one.
 title	grep-short.tree	`git grep` for `grep -rn`
 win	grep-short.tree	grep -rn	git grep -n --heading	-34.7	-33.8
-switch	html-text.page	1	-	off	html-to-markdown	7	named-loss	Won with a named loss: 567 of 568 link addresses, 4 of 48 titles and 37 of 1,002 paragraph starts are missing. Whole jobs with Claude cost 45.7% less in 11 independent examples, and their quality held. That is recorded for these jobs only: 11 questions about one page of documentation each, in five wordings. The recording is "Working from a page that html-to-markdown made shorter: the page is pasted".
+switch	html-text.page	Web page	1	-	off	html-to-markdown	7	named-loss	Won with a named loss: 567 of 568 link addresses, 4 of 48 titles and 37 of 1,002 paragraph starts are missing. Whole jobs with Claude cost 45.7% less in 11 independent examples, and their quality held. That is recorded for these jobs only: 11 questions about one page of documentation each, in five wordings. The recording is "Working from a page that html-to-markdown made shorter: the page is pasted".
 title	html-text.page	a web page as plain text
+right	html-text.page	work-html-to-markdown	101	101	101
 loss	html-text.page	read a web page	567 of 568 link addresses, 4 of 48 titles and 37 of 1,002 paragraph starts are missing	-45.7	-48.7	11	11 questions about one page of documentation each, in five wordings	Working from a page that html-to-markdown made shorter: the page is pasted	work-html-to-markdown
-switch	html-text.pasted-page	1	-	off	work-html-to-markdown	11	named-loss	Won with a named loss: 567 of 568 link addresses, 4 of 48 titles and 37 of 1,002 paragraph starts are missing. Whole jobs with Claude cost 45.7% less in 11 independent examples, and their quality held. That is recorded for these jobs only: 11 questions about one page of documentation each, in five wordings. The recording is "Working from a page that html-to-markdown made shorter: the page is pasted".
+switch	html-text.pasted-page	Web page	1	-	off	work-html-to-markdown	11	named-loss	Won with a named loss: 567 of 568 link addresses, 4 of 48 titles and 37 of 1,002 paragraph starts are missing. Whole jobs with Claude cost 45.7% less in 11 independent examples, and their quality held. That is recorded for these jobs only: 11 questions about one page of documentation each, in five wordings. The recording is "Working from a page that html-to-markdown made shorter: the page is pasted".
 title	html-text.pasted-page	a pasted web page as plain text
+right	html-text.pasted-page	work-html-to-markdown	101	101	101
 loss	html-text.pasted-page	read a web page, pasted	567 of 568 link addresses, 4 of 48 titles and 37 of 1,002 paragraph starts are missing	-45.7	-48.7	11	11 questions about one page of documentation each, in five wordings	Working from a page that html-to-markdown made shorter: the page is pasted	work-html-to-markdown
-switch	html-to-markdown.page	2.5.3	a6e92fbbfc91d5288888a43c76da73f2d91ee447994892678174252406e11d65	off	html-to-markdown	7	named-loss	Won with a named loss: 12 of 568 link addresses and 8 of 1,002 paragraph starts are missing. Whole jobs with Claude cost 42.0% less in 11 independent examples, and their quality held. That is recorded for these jobs only: 11 questions about one page of documentation each, in five wordings. The recording is "Working from a page that html-to-markdown made shorter: the page is pasted".
+switch	html-to-markdown.page	Web page	2.5.3	a6e92fbbfc91d5288888a43c76da73f2d91ee447994892678174252406e11d65	off	html-to-markdown	7	named-loss	Won with a named loss: 12 of 568 link addresses and 8 of 1,002 paragraph starts are missing. Whole jobs with Claude cost 42.0% less in 11 independent examples, and their quality held. That is recorded for these jobs only: 11 questions about one page of documentation each, in five wordings. The recording is "Working from a page that html-to-markdown made shorter: the page is pasted".
 title	html-to-markdown.page	html-to-markdown on a web page
+right	html-to-markdown.page	work-html-to-markdown	101	101	101
 loss	html-to-markdown.page	read a web page	12 of 568 link addresses and 8 of 1,002 paragraph starts are missing	-42.0	-44.9	11	11 questions about one page of documentation each, in five wordings	Working from a page that html-to-markdown made shorter: the page is pasted	work-html-to-markdown
-switch	html-to-markdown.pasted-page	2.5.3	a6e92fbbfc91d5288888a43c76da73f2d91ee447994892678174252406e11d65	off	work-html-to-markdown	11	named-loss	Won with a named loss: 12 of 568 link addresses and 8 of 1,002 paragraph starts are missing. Whole jobs with Claude cost 42.0% less in 11 independent examples, and their quality held. That is recorded for these jobs only: 11 questions about one page of documentation each, in five wordings. The recording is "Working from a page that html-to-markdown made shorter: the page is pasted".
+switch	html-to-markdown.pasted-page	Web page	2.5.3	a6e92fbbfc91d5288888a43c76da73f2d91ee447994892678174252406e11d65	off	work-html-to-markdown	11	named-loss	Won with a named loss: 12 of 568 link addresses and 8 of 1,002 paragraph starts are missing. Whole jobs with Claude cost 42.0% less in 11 independent examples, and their quality held. That is recorded for these jobs only: 11 questions about one page of documentation each, in five wordings. The recording is "Working from a page that html-to-markdown made shorter: the page is pasted".
 title	html-to-markdown.pasted-page	html-to-markdown on a pasted web page
+right	html-to-markdown.pasted-page	work-html-to-markdown	101	101	101
 loss	html-to-markdown.pasted-page	read a web page, pasted	12 of 568 link addresses and 8 of 1,002 paragraph starts are missing	-42.0	-44.9	11	11 questions about one page of documentation each, in five wordings	Working from a page that html-to-markdown made shorter: the page is pasted	work-html-to-markdown
-switch	jq.json-compact	1.8.1	020468de7539ce70ef1bceaf7cde2e8c4f2ca6c3afb84642aabc5c97d9fc2a0d	off	toon-json	16	candidate	It wins on this command: 16% less to read, a typical output 19% less, in 16 independent examples, and nothing is lost. Nobody has proven an effect on a whole job. All such ways together take at most 2.2% off a usual one.
+switch	jq.json-compact	Data	1.8.1	020468de7539ce70ef1bceaf7cde2e8c4f2ca6c3afb84642aabc5c97d9fc2a0d	off	toon-json	16	candidate	It wins on this command: 16% less to read, a typical output 19% less, in 16 independent examples, and nothing is lost. Nobody has proven an effect on a whole job. All such ways together take at most 1.4% off a usual one.
 title	jq.json-compact	jq on a JSON file
 win	jq.json-compact	cat FILE.json	jq -c . FILE	-19.3	-15.5
-switch	jq.pasted-json	1.8.1	020468de7539ce70ef1bceaf7cde2e8c4f2ca6c3afb84642aabc5c97d9fc2a0d	on	work-toon	13	proven	Whole jobs cost 8% less, a typical one 7% less. The proof: Whole jobs with Claude cost 6.7% less in 13 independent examples, and their quality held. The shorter text leaves nothing out in the test toon-json/jq-compact.
+switch	jq.pasted-json	Data	1.8.1	020468de7539ce70ef1bceaf7cde2e8c4f2ca6c3afb84642aabc5c97d9fc2a0d	on	work-toon	13	proven	Whole jobs cost 8% less, a typical one 7% less. The proof: Whole jobs with Claude cost 6.7% less in 13 independent examples, and their quality held. The shorter text leaves nothing out in the test toon-json/jq-compact.
 title	jq.pasted-json	jq on pasted JSON
 win	jq.pasted-json	pasted json	jq -c .	-6.7	-7.7
-switch	ls-short.tree	1	-	off	rtk-ls	13	candidate	It wins on this command: 2% less to read, a typical output 9% less, in 13 independent examples, and nothing is lost. Nobody has proven an effect on a whole job. All such ways together take at most 2.2% off a usual one.
+right	jq.pasted-json	work-toon	130	130	130
+switch	ls-short.tree	Command output	1	-	off	rtk-ls	13	candidate	It wins on this command: 2% less to read, a typical output 9% less, in 13 independent examples, and nothing is lost. Nobody has proven an effect on a whole job. All such ways together take at most 1.4% off a usual one.
 title	ls-short.tree	a short `ls -R`
 win	ls-short.tree	ls -R	ls -R in the folder	-9.0	-2.3
-switch	ponytail.rules	5.4.0	4b36f09c2754e7663f93afe1ee8b79b684e59356	off	agent-sessions	16	no-saving	No saving is proven: 3% off whole jobs can be luck.
+switch	ponytail.rules	What Claude writes	5.4.0	4b36f09c2754e7663f93afe1ee8b79b684e59356	off	agent-sessions	16	no-saving	No saving is proven: 3% off whole jobs can be luck.
 title	ponytail.rules	the skill ponytail
-switch	rtk.diff	1.4.0	73a40ba6c7a1c4d2dc92f59976dfb043203e52d714d20efc906297a254a7a838	off	rtk-diff	10	no-saving	No saving is proven: the output is as long.
+right	ponytail.rules	agent-sessions	135	137	141
+switch	rtk.diff	Command output	1.4.0	73a40ba6c7a1c4d2dc92f59976dfb043203e52d714d20efc906297a254a7a838	off	rtk-diff	10	no-saving	No saving is proven: the output is as long.
 title	rtk.diff	rtk for `diff`
-switch	rtk.find	1.4.0	73a40ba6c7a1c4d2dc92f59976dfb043203e52d714d20efc906297a254a7a838	off	rtk-find	13	no-quality	The output is smaller, but something is lost.
+switch	rtk.find	Command output	1.4.0	73a40ba6c7a1c4d2dc92f59976dfb043203e52d714d20efc906297a254a7a838	off	rtk-find	13	no-quality	The output is smaller, but something is lost.
 title	rtk.find	rtk for `find`
-switch	rtk.git-branch	1.4.0	73a40ba6c7a1c4d2dc92f59976dfb043203e52d714d20efc906297a254a7a838	off	rtk-git-branch	0	no-test	there is no result yet of the test rtk-git-branch
+switch	rtk.git-branch	Command output	1.4.0	73a40ba6c7a1c4d2dc92f59976dfb043203e52d714d20efc906297a254a7a838	off	rtk-git-branch	0	no-test	there is no result yet of the test rtk-git-branch
 title	rtk.git-branch	rtk for `git branch`
-switch	rtk.git-diff	1.4.0	73a40ba6c7a1c4d2dc92f59976dfb043203e52d714d20efc906297a254a7a838	off	rtk-git-diff	13	no-quality	The output is smaller, but something is lost.
+switch	rtk.git-diff	Command output	1.4.0	73a40ba6c7a1c4d2dc92f59976dfb043203e52d714d20efc906297a254a7a838	off	rtk-git-diff	13	no-quality	The output is smaller, but something is lost.
 title	rtk.git-diff	rtk for `git diff`
-switch	rtk.git-log	1.4.0	73a40ba6c7a1c4d2dc92f59976dfb043203e52d714d20efc906297a254a7a838	off	rtk-git-log	13	no-quality	The output is smaller, but something is lost.
+switch	rtk.git-log	Command output	1.4.0	73a40ba6c7a1c4d2dc92f59976dfb043203e52d714d20efc906297a254a7a838	off	rtk-git-log	13	no-quality	The output is smaller, but something is lost.
 title	rtk.git-log	rtk for `git log`
-switch	rtk.git-show	1.4.0	73a40ba6c7a1c4d2dc92f59976dfb043203e52d714d20efc906297a254a7a838	off	rtk-git-show	13	no-quality	The output is smaller, but something is lost.
+switch	rtk.git-show	Command output	1.4.0	73a40ba6c7a1c4d2dc92f59976dfb043203e52d714d20efc906297a254a7a838	off	rtk-git-show	13	no-quality	The output is smaller, but something is lost.
 title	rtk.git-show	rtk for `git show`
-switch	rtk.git-status	1.4.0	73a40ba6c7a1c4d2dc92f59976dfb043203e52d714d20efc906297a254a7a838	off	rtk-git-status	11	simpler-way	It is not proven to be better than the simple way expert-flags.
+switch	rtk.git-status	Command output	1.4.0	73a40ba6c7a1c4d2dc92f59976dfb043203e52d714d20efc906297a254a7a838	off	rtk-git-status	11	simpler-way	It is not proven to be better than the simple way expert-flags.
 title	rtk.git-status	rtk for `git status`
-switch	rtk.grep	1.4.0	73a40ba6c7a1c4d2dc92f59976dfb043203e52d714d20efc906297a254a7a838	off	rtk-grep	13	no-saving	No saving is proven: 15% less to read can be luck.
+switch	rtk.grep	Command output	1.4.0	73a40ba6c7a1c4d2dc92f59976dfb043203e52d714d20efc906297a254a7a838	off	rtk-grep	13	no-saving	No saving is proven: 15% less to read can be luck.
 title	rtk.grep	rtk for `grep`
-switch	rtk.ls	1.4.0	73a40ba6c7a1c4d2dc92f59976dfb043203e52d714d20efc906297a254a7a838	off	rtk-ls	13	no-quality	The output is smaller, but something is lost.
+switch	rtk.ls	Command output	1.4.0	73a40ba6c7a1c4d2dc92f59976dfb043203e52d714d20efc906297a254a7a838	off	rtk-ls	13	no-quality	The output is smaller, but something is lost.
 title	rtk.ls	rtk for `ls`
-switch	rtk.read	1.4.0	73a40ba6c7a1c4d2dc92f59976dfb043203e52d714d20efc906297a254a7a838	off	rtk-read	13	no-saving	No saving is proven: the output is as long.
+switch	rtk.read	Command output	1.4.0	73a40ba6c7a1c4d2dc92f59976dfb043203e52d714d20efc906297a254a7a838	off	rtk-read	13	no-saving	No saving is proven: the output is as long.
 title	rtk.read	rtk for `cat`
-switch	rtk.wc	1.4.0	73a40ba6c7a1c4d2dc92f59976dfb043203e52d714d20efc906297a254a7a838	on	rtk-wc	13	proven	36% less to read, a typical output 68% less. The proof: 68.3% less than raw in 13 independent examples, and nothing is lost. Whole jobs with Claude show no proven loss in quality, price or time.
+switch	rtk.wc	Command output	1.4.0	73a40ba6c7a1c4d2dc92f59976dfb043203e52d714d20efc906297a254a7a838	on	rtk-wc	13	proven	36% less to read, a typical output 68% less. The proof: 68.3% less than raw in 13 independent examples, and nothing is lost. Whole jobs with Claude show no proven loss in quality, price or time.
 title	rtk.wc	rtk for `wc -l`
 win	rtk.wc	wc -l	rtk wc -l	-68.3	-36.2
-switch	toon.json	4.4.0	d1840d9c07b108b97311498052ebb68b68e0414a3a84e6d04f4ea2588fb98064	off	toon-json	16	simpler-way	It is not proven to be better than the simple way jq-compact.
+right	rtk.wc	agent-sessions	134	137	141
+switch	toon.json	Data	4.4.0	d1840d9c07b108b97311498052ebb68b68e0414a3a84e6d04f4ea2588fb98064	off	toon-json	16	simpler-way	It is not proven to be better than the simple way jq-compact.
 title	toon.json	TOON for a JSON file
-switch	toon.pasted-json	4.4.0	d1840d9c07b108b97311498052ebb68b68e0414a3a84e6d04f4ea2588fb98064	off	work-toon	13	simpler-way	It is not proven to be better than the simple way compact-json.
+switch	toon.pasted-json	Data	4.4.0	d1840d9c07b108b97311498052ebb68b68e0414a3a84e6d04f4ea2588fb98064	off	work-toon	13	simpler-way	It is not proven to be better than the simple way compact-json.
 title	toon.pasted-json	TOON for pasted JSON
-switch	wc-short.lines	1	-	off	rtk-wc	13	candidate	It wins on this command: 28% less to read, a typical output 66% less, in 13 independent examples, and nothing is lost. Nobody has proven an effect on a whole job. All such ways together take at most 2.2% off a usual one.
+right	toon.pasted-json	work-toon	129	130	130
+switch	wc-short.lines	Command output	1	-	off	rtk-wc	13	candidate	It wins on this command: 28% less to read, a typical output 66% less, in 13 independent examples, and nothing is lost. Nobody has proven an effect on a whole job. All such ways together take at most 1.4% off a usual one.
 title	wc-short.lines	a short `wc -l`
 win	wc-short.lines	wc -l	wc -l < file	-65.9	-27.7
-sentence	agent-sessions.one-sentence	off	agent-sessions	16	The output is smaller, but something is lost.	Follow YAGNI principles, and prefer one-liner solutions.
-tested	agent-rewrite-codemod.codemod	codemod 2.2.1	make the same change in many places	not	no-saving	No saving is proven: whole jobs cost 4% more.
-tested	agent-rewrite-comby.comby	comby 1.9.0	make the same change in many places	not	no-saving	No saving is proven: whole jobs cost 18% more.
-tested	toon-json.yaml	yq 4.55.1	read a JSON file	not	no-saving	No saving is proven: 42% more to read.
-tested	yek-packer.yek	yek 0.26.0	read a whole folder	not	no-quality	The output is smaller, but something is lost.
-end	104
+sentence	agent-sessions.one-sentence	What Claude writes	off	agent-sessions	16	The output is smaller, but something is lost.	Follow YAGNI principles, and prefer one-liner solutions.
+tested	agent-rewrite-codemod.codemod	Code	codemod 2.2.1	make the same change in many places	not	no-saving	No saving is proven: whole jobs cost 4% more.
+tested	agent-rewrite-comby.comby	Code	comby 1.9.0	make the same change in many places	not	no-saving	No saving is proven: whole jobs cost 18% more.
+tested	toon-json.yaml	Data	yq 4.55.1	read a JSON file	not	no-saving	No saving is proven: 42% more to read.
+tested	yek-packer.yek	Code	yek 0.26.0	read a whole folder	not	no-quality	The output is smaller, but something is lost.
+end	114

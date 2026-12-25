@@ -1,6 +1,7 @@
 //! Sorts everything that was tested into four states, with one short reason each, for the README and for other programs.
 
-use crate::table::{Switch, Table};
+use crate::category::Category;
+use crate::table::{Right, Switch, Table};
 use serde::Serialize;
 use std::fmt::Write;
 
@@ -37,6 +38,9 @@ pub const REASONS: [(&str, &str, &str); 15] = [
 pub struct Short {
     /// The results that the list was made from.
     from: String,
+    /// The day of the newest recording, as YYYY-MM-DD.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    recorded: Option<String>,
     states: Vec<State>,
 }
 
@@ -51,6 +55,7 @@ struct Entry {
     id: String,
     /// What people read in place of the id.
     name: String,
+    category: Option<Category>,
     /// The command, the kind of text or the kind of work.
     #[serde(rename = "for", skip_serializing_if = "Option::is_none")]
     about: Option<String>,
@@ -58,6 +63,9 @@ struct Entry {
     /// What the test measured, in a few words.
     #[serde(skip_serializing_if = "Option::is_none")]
     measured: Option<String>,
+    /// The whole jobs that were right with it and without it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    right: Option<Right>,
 }
 
 pub fn of(table: &Table) -> Short {
@@ -87,9 +95,11 @@ pub fn of(table: &Table) -> Short {
             Entry {
                 id: s.id.clone(),
                 name: s.title.clone().unwrap_or(s.id.clone()),
+                category: Some(s.category),
                 about,
                 why,
                 measured: gain.or_else(|| measured(&s.why)),
+                right: s.right.clone(),
             },
         ));
     }
@@ -100,9 +110,11 @@ pub fn of(table: &Table) -> Short {
             Entry {
                 id: s.id.clone(),
                 name: format!("the sentence \"{}\"", s.text.trim_end_matches('.')),
+                category: Some(s.category),
                 about: None,
                 why,
                 measured: measured(&s.why),
+                right: None,
             },
         ));
     }
@@ -114,17 +126,20 @@ pub fn of(table: &Table) -> Short {
             Entry {
                 id: t.tool.clone(),
                 name: format!("{} to {}", t.tool, t.function),
+                category: t.category,
                 about,
                 why,
                 measured: measured(&t.why),
+                right: None,
             },
         ));
     }
+    entries.sort_by_key(|(_, entry)| (entry.category.is_none(), entry.category));
     let mut states: Vec<State> = STATES.iter().map(|(state, _)| State { state, entries: Vec::new() }).collect();
     for (state, entry) in entries {
         states.iter_mut().find(|one| one.state == state).expect("one of the four").entries.push(entry);
     }
-    Short { from: table.from.clone(), states }
+    Short { from: table.from.clone(), recorded: table.recorded.clone(), states }
 }
 
 fn words(reason: &str) -> (&'static str, &'static str) {

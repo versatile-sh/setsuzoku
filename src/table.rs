@@ -1,8 +1,10 @@
 //! The table of choices. It says on or off for functions that exist, and it can never hold a command.
 //! It may hold sentences for the instructions of a person. This program shows them and never hands them to an agent.
 
+use crate::category::Category;
 use crate::shell;
 use crate::text::{Doing, NAME, Result, is_field};
+use serde::{Deserialize, Serialize};
 use std::path::Path;
 
 /// What stands in place of a command for a way to start Claude Code.
@@ -16,17 +18,23 @@ pub struct Table {
     pub invented: bool,
     /// What the table was made from.
     pub from: String,
+    /// The day of the newest recording that it knows, as YYYY-MM-DD; nothing when unknown.
+    pub recorded: Option<String>,
     /// The most that all shorter commands together can take off a usual whole job, in percent; nothing when unknown.
     pub whole: Option<String>,
     pub switches: Vec<Switch>,
     pub sentences: Vec<Sentence>,
     pub tested: Vec<Tested>,
+    /// What a newer program wrote and this one does not know. It never decides about a switch.
+    pub notes: Vec<String>,
 }
 
 /// A result about a tool that the makers of the table had no description of. It is only told, and never turns anything on.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Tested {
     pub id: String,
+    /// Nothing for a kind of work that this program does not know.
+    pub category: Option<Category>,
     /// The name and the version.
     pub tool: String,
     pub function: String,
@@ -39,6 +47,7 @@ pub struct Tested {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Sentence {
     pub id: String,
+    pub category: Category,
     pub on: bool,
     pub test: String,
     pub examples: String,
@@ -49,6 +58,7 @@ pub struct Sentence {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Switch {
     pub id: String,
+    pub category: Category,
     /// What people read in place of the id.
     pub title: Option<String>,
     pub unit_version: String,
@@ -64,6 +74,28 @@ pub struct Switch {
     pub win: Option<Win>,
     /// Only for a function that is off and waits for the yes of the person.
     pub offer: Option<Offer>,
+    /// Only for a function that was tested in whole jobs.
+    pub right: Option<Right>,
+}
+
+/// How many whole jobs of a test were right with a way and without it, out of the same number on each side.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
+pub struct Right {
+    pub test: String,
+    pub with: u32,
+    pub without: u32,
+    pub of: u32,
+}
+
+impl Right {
+    pub fn in_words(&self) -> String {
+        format!("Right: {} of {} whole jobs with it, and {} without it.", self.with, self.of, self.without)
+    }
+
+    /// More jobs cannot be right than there were.
+    pub fn is_possible(&self) -> bool {
+        is_field(&self.test) && !self.test.is_empty() && self.of > 0 && self.with.max(self.without) <= self.of
+    }
 }
 
 /// A win. While the function is off, it counts only for a person who chose the policy for commands.
@@ -177,6 +209,10 @@ impl Table {
             other => return Err(broken(&format!("its kind is {other}"))),
         };
         let from = one("from")?;
+        let recorded = Some(one("recorded")?).filter(|day| day != "-");
+        if recorded.as_ref().is_some_and(|day| !is_day(day)) {
+            return Err(broken("the day of the newest recording is no day"));
+        }
         let whole = Some(one("whole")?).filter(|w| w != "-");
         if whole.as_ref().is_some_and(|w| w.parse::<f64>().is_err()) {
             return Err(broken("the most of a whole job is no number"));
@@ -184,14 +220,17 @@ impl Table {
         let mut switches: Vec<Switch> = Vec::new();
         let mut sentences: Vec<Sentence> = Vec::new();
         let mut tested: Vec<Tested> = Vec::new();
+        let mut notes: Vec<String> = Vec::new();
+        let category = |title: &str| Category::named(title).map_err(|why| broken(&why));
         while let Some(line) = lines.next() {
             match line.as_slice() {
-                ["switch", id, unit_version, source, state @ ("on" | "off"), test, examples, reason, why] => {
+                ["switch", id, about, unit_version, source, state @ ("on" | "off"), test, examples, reason, why] => {
                     if switches.iter().any(|s| s.id == *id) {
                         return Err(broken(&format!("{id} stands there twice")));
                     }
                     switches.push(Switch {
                         id: (*id).into(),
+                        category: category(about)?,
                         title: None,
                         unit_version: (*unit_version).into(),
                         source: (*source).into(),
@@ -202,6 +241,7 @@ impl Table {
                         why: (*why).into(),
                         win: None,
                         offer: None,
+                        right: None,
                     });
                 }
                 ["title", id, title] if !title.is_empty() => {
@@ -233,12 +273,26 @@ impl Table {
                         proof: (*proof).into(),
                     });
                 }
-                ["sentence", id, state @ ("on" | "off"), test, examples, why, text] if !text.is_empty() => {
+                ["right", id, test, with, without, of] => {
+                    let number = |text: &str| text.parse::<u32>().ok();
+                    let right = || {
+                        let (test, with, without) = ((*test).into(), number(with)?, number(without)?);
+                        Some(Right { test, with, without, of: number(of)? }).filter(Right::is_possible)
+                    };
+                    let last = switches.last_mut().filter(|s| s.id == *id && s.right.is_none());
+                    let Some((last, right)) = last.zip(right()) else {
+                        return Err(broken(&format!("the right jobs of {id} fit no function")));
+                    };
+                    last.right = Some(right);
+                }
+                ["note", rest @ ..] if !rest.is_empty() => notes.push(rest.join("\t")),
+                ["sentence", id, about, state @ ("on" | "off"), test, examples, why, text] if !text.is_empty() => {
                     if sentences.iter().any(|s| s.id == *id) {
                         return Err(broken(&format!("{id} stands there twice")));
                     }
                     sentences.push(Sentence {
                         id: (*id).into(),
+                        category: category(about)?,
                         on: *state == "on",
                         test: (*test).into(),
                         examples: (*examples).into(),
@@ -246,15 +300,16 @@ impl Table {
                         text: (*text).into(),
                     });
                 }
-                ["tested", id, tool, function, state @ ("won" | "not"), reason, why] => {
+                ["tested", id, about, tool, function, state @ ("won" | "not"), reason, why] => {
                     if tested.iter().any(|t| t.id == *id) {
                         return Err(broken(&format!("{id} stands there twice")));
                     }
+                    let category = if *about == "-" { None } else { Some(category(about)?) };
                     let [id, tool, function, reason, why] = [id, tool, function, reason, why].map(|w| (*w).to_string());
-                    tested.push(Tested { id, tool, function, won: *state == "won", reason, why });
+                    tested.push(Tested { id, category, tool, function, won: *state == "won", reason, why });
                 }
                 ["end", count] => {
-                    let table = Table { version, invented, from, whole, switches, sentences, tested };
+                    let table = Table { version, invented, from, recorded, whole, switches, sentences, tested, notes };
                     if *count != table.lines().to_string() || lines.next().is_some() {
                         return Err(broken("its end does not fit"));
                     }
@@ -269,11 +324,15 @@ impl Table {
     pub fn print(&self) -> Result<String> {
         let kind = if self.invented { "invented" } else { "measured" };
         let whole = self.whole.as_deref().unwrap_or("-");
-        let mut text =
-            format!("{FIRST_LINE}\nversion\t{}\nkind\t{kind}\nfrom\t{}\nwhole\t{whole}\n", self.version, self.from);
+        let recorded = self.recorded.as_deref().unwrap_or("-");
+        let mut text = format!(
+            "{FIRST_LINE}\nversion\t{}\nkind\t{kind}\nfrom\t{}\nrecorded\t{recorded}\nwhole\t{whole}\n",
+            self.version, self.from
+        );
         for s in &self.switches {
             let state = if s.on { "on" } else { "off" };
-            let fields = [&s.id, &s.unit_version, &s.source, state, &s.test, &s.examples, &s.reason, &s.why];
+            let fields =
+                [&s.id, s.category.title(), &s.unit_version, &s.source, state, &s.test, &s.examples, &s.reason, &s.why];
             if fields.iter().any(|f| !is_field(f)) {
                 return Err(format!("{}: a field holds a tab or a new line", s.id));
             }
@@ -291,6 +350,12 @@ impl Table {
                 }
                 text += &format!("win\t{}\n", fields.join("\t"));
             }
+            if let Some(r) = &s.right {
+                if !r.is_possible() {
+                    return Err(format!("{}: more jobs were right than there were", s.id));
+                }
+                text += &format!("right\t{}\t{}\t{}\t{}\t{}\n", s.id, r.test, r.with, r.without, r.of);
+            }
             let Some(o) = &s.offer else { continue };
             let Change { typical, total } = &o.change;
             let fields = [&s.id, &o.function, &o.loss, typical, total, &o.examples, &o.jobs, &o.recording, &o.proof]
@@ -302,7 +367,7 @@ impl Table {
         }
         for s in &self.sentences {
             let state = if s.on { "on" } else { "off" };
-            let fields = [&s.id, state, &s.test, &s.examples, &s.why, &s.text];
+            let fields = [&s.id, s.category.title(), state, &s.test, &s.examples, &s.why, &s.text];
             if fields.iter().any(|f| !is_field(f)) {
                 return Err(format!("{}: a field holds a tab or a new line", s.id));
             }
@@ -310,24 +375,36 @@ impl Table {
         }
         for t in &self.tested {
             let state = if t.won { "won" } else { "not" };
-            let fields = [&t.id, &t.tool, &t.function, state, &t.reason, &t.why];
+            let about = t.category.map_or("-", Category::title);
+            let fields = [&t.id, about, &t.tool, &t.function, state, &t.reason, &t.why];
             if fields.iter().any(|f| !is_field(f)) {
                 return Err(format!("{}: a field holds a tab or a new line", t.id));
             }
             text += &format!("tested\t{}\n", fields.join("\t"));
         }
+        for note in &self.notes {
+            text += &format!("note\t{note}\n");
+        }
         Ok(text + &format!("end\t{}\n", self.lines()))
     }
 
     fn lines(&self) -> usize {
-        let more =
-            |s: &Switch| 1 + [s.title.is_some(), s.win.is_some(), s.offer.is_some()].iter().filter(|has| **has).count();
-        self.switches.iter().map(more).sum::<usize>() + self.sentences.len() + self.tested.len()
+        let more = |s: &Switch| {
+            let has = [s.title.is_some(), s.win.is_some(), s.right.is_some(), s.offer.is_some()];
+            1 + has.iter().filter(|has| **has).count()
+        };
+        self.switches.iter().map(more).sum::<usize>() + self.sentences.len() + self.tested.len() + self.notes.len()
     }
 
     pub fn switch(&self, id: &str) -> Option<&Switch> {
         self.switches.iter().find(|s| s.id == id)
     }
+}
+
+/// Whether a text looks like 2026-12-24.
+pub fn is_day(text: &str) -> bool {
+    let fits = |(at, b): (usize, u8)| if at == 4 || at == 7 { b == b'-' } else { b.is_ascii_digit() };
+    text.len() == 10 && text.bytes().enumerate().all(fits)
 }
 
 /// Nothing when one of the two is no number, or when the typical change saves nothing.

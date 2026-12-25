@@ -21,6 +21,7 @@ hash = "35c0b3066f039a5e49f07faec2585270da15e37f"
 name = "caveman"
 title = 'the skill caveman'
 what = "the caveman rules at the start of a session; not the other hooks and commands of the plugin"
+category = "What Claude writes"
 way = "session"
 env = { CLAUDE_PLUGIN_ROOT = "{unit}", CAVEMAN_DEFAULT_MODE = "caveman" }
 call = ["{node}", "{unit}/src/hooks/caveman-activate.js"]
@@ -30,6 +31,7 @@ measured = { test = "agent-sessions", side = "caveman" }
 name = "ultracave"
 title = 'the skill ultracave'
 what = "the ultracave rules at the start of a session; not the other hooks and commands of the plugin"
+category = "What Claude writes"
 way = "session"
 env = { CLAUDE_PLUGIN_ROOT = "{unit}", CAVEMAN_DEFAULT_MODE = "ultracave" }
 call = ["{node}", "{unit}/src/hooks/caveman-activate.js"]
@@ -38,6 +40,7 @@ call = ["{node}", "{unit}/src/hooks/caveman-activate.js"]
 name = "megacave"
 title = 'the skill megacave'
 what = "the megacave rules at the start of a session; not the other hooks and commands of the plugin"
+category = "What Claude writes"
 way = "session"
 env = { CLAUDE_PLUGIN_ROOT = "{unit}", CAVEMAN_DEFAULT_MODE = "megacave" }
 call = ["{node}", "{unit}/src/hooks/caveman-activate.js"]

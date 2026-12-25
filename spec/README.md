@@ -5,7 +5,7 @@
   <img src="../docs/assets/section-spec-the-two-small-parts-exactly-light.svg" alt="The two small parts, exactly" width="100%">
 </picture>
 
-This page describes the two parts that carry the promise of the project: the **decision** and the **copying of bytes**. Any program that follows this page can be tested with the same files. The tests are in `tests/shared.rs`. Set `OTHER_PROGRAM` to test another program.
+This page describes the two parts that carry the promise of the project: the **decision** and the **copying of bytes**. It also holds the form of the two files, the plan and the table. Any program that follows this page can be tested with the same files. The tests are in `tests/shared.rs`. Set `OTHER_PROGRAM` to test another program.
 
 <a id="commands-under-test"></a>
 
@@ -65,6 +65,41 @@ The lines from `function` to `call` come once for each function. After the line 
 - A plan holds at most 256 functions.
 
 **Any other text is a broken plan, and a broken plan chooses nothing.** There is no error message, no guess and no use of the part that could be read.
+
+<a id="the-table"></a>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../docs/assets/section-spec-the-table-dark.svg">
+  <img src="../docs/assets/section-spec-the-table-light.svg" alt="The table" width="100%">
+</picture>
+
+A table says which function is on, and why. It is a text file with the same rules for fields and lines as a plan. Programs that only want to show it can read `tables/today.json`.
+
+```
+choice-table	1
+version	<short name>
+kind	<measured or invented>
+from	<what it was made from>
+recorded	<day of the newest recording, such as 2026-12-24, or ->
+whole	<the most that shorter commands take off a usual job, in percent, or ->
+switch	<function>	<category>	<version of the tool>	<hash>	<on or off>	<test>	<examples>	<reason>	<why>
+title	<function>	<name for people>
+win	<function>	<command>	<what runs>	<typical change>	<total change>
+right	<function>	<test>	<right with it>	<right without it>	<jobs on each side>
+loss	<function>	<work>	<what is missing>	<typical change>	<total change>	<examples>	<jobs>	<recording>	<test>
+sentence	<name>	<category>	<on or off>	<test>	<examples>	<why>	<text>
+tested	<name>	<category or ->	<tool>	<work>	<won or not>	<reason>	<why>
+note	<word>...
+end	<number of lines from the first switch on>
+```
+
+- The first six lines come once and in this order. `title`, `win`, `right` and `loss` follow the `switch` of their function, each at most once.
+- `category` is what the person is doing: `Web page`, `Data`, `Code`, `What you paste`, `Start of the conversation`, `What Claude writes` or `Command output`. The order is the one in which people read them. A pasted text belongs to what it holds, so a pasted page is a `Web page`. `tested` has `-` when the program that made the table did not know the kind of work.
+- A change is a percentage with its sign, such as `-29.7`. The typical change is below zero.
+- `right` counts whole jobs, on both sides out of the same number.
+- `note` is for later versions. A program that does not know it keeps it and goes on. So a note may tell something, and it may never decide about a switch.
+
+**Any other text is a broken table, and it is refused as a whole.** The one that was in use stays.
 
 <a id="the-decision"></a>
 

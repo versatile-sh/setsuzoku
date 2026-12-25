@@ -15,6 +15,7 @@ starts = "GNU bash"
 name = "lines"
 title = 'a short `wc -l`'
 what = "the number of lines of one file, without its name"
+category = "Command output"
 way = "instead"
 command = ["wc", "-l"]
 only_reads = true

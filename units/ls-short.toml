@@ -15,6 +15,7 @@ starts = "GNU bash"
 name = "tree"
 title = 'a short `ls -R`'
 what = "all files below a folder, without the name of that folder in each heading"
+category = "Command output"
 way = "instead"
 command = ["ls", "-R"]
 only_reads = true

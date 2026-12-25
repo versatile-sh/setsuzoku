@@ -30,7 +30,7 @@ A function that is off is not named there. If none is on, Claude reads nothing.
 | The skill `/graphify` | in the list of skills | not there. It can read documents with a model, and that costs tokens |
 | The place of the map | `graphify-out/` in the project | in the folder of Setsuzoku |
 
-**So this is not what was tested.** The words are fewer and they are ours. The container also has no git, so the map does not say from which commit it was made. That is why it stays off until our own recording has tested this way.
+**So this is not what was tested.** The words are fewer and they are ours. The container also has no git, so the map does not say from which commit it was made. That is why it stays off until our own recording has tested this way. If the recording does not prove it, it stays off. Setsuzoku only decides when Graphify is asked. We do not change its map or its answers.
 
 **Where Claude reads them:** only in a git repository that has a file in one of the languages of our test: Go, JavaScript, Python, Rust or TypeScript. Every other folder pays nothing.
 

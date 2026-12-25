@@ -1,6 +1,7 @@
 //! The folder of this program: installed units, tables, plans, and the choices of the user.
 //! Tables, states and plans are named by their hash and never change, so a running session keeps its own.
 
+use crate::category::Category;
 use crate::plan::{self, Function, Plan, Way};
 use crate::table::{Offer, Table, Win};
 use crate::text::{Doing, NAME, Result, hash, is_field, is_hash, write_whole};
@@ -28,6 +29,8 @@ pub struct State {
 /// One function of an installed unit, with the reason for its state.
 pub struct Status {
     pub id: String,
+    /// Nothing for a unit that cannot be read.
+    pub category: Option<Category>,
     pub what: String,
     pub on: bool,
     pub why: String,
@@ -370,6 +373,7 @@ fn decide(
             Err(why) => {
                 all.push(Status {
                     id: name.clone(),
+                    category: None,
                     what: String::new(),
                     on: false,
                     why: why.clone(),
@@ -390,7 +394,16 @@ fn decide(
             if on && by_policy {
                 of_policy.push((all.len(), unit.source.kind == "none"));
             }
-            all.push(Status { id, what: entry.what.clone(), on, why, win, offer, function: function.ok() });
+            all.push(Status {
+                id,
+                category: Some(entry.category),
+                what: entry.what.clone(),
+                on,
+                why,
+                win,
+                offer,
+                function: function.ok(),
+            });
         }
     }
     keep_the_shorter(&mut all, of_policy);
