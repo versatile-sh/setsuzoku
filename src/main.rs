@@ -47,10 +47,10 @@ Start Claude Code
                               left out. A tool that you name stays, and with --settings, --tools or --agents nothing is left out
 
 Text that you hand over
-  paste [FILE]                prints a web page, JSON or JavaScript shorter, if whole jobs with such a pasted text were proven
-                              cheaper and as good; else byte for byte as it was. Without FILE it reads the standard input
+  paste [FILE]                prints a web page, JSON, JavaScript or a log shorter, if whole jobs with such a pasted text were
+                              proven cheaper and as good; else byte for byte as it was. Without FILE it reads the standard input
   paste --clipboard           the same with the text in your clipboard
-  ... --as html|json|js|ts    says what the text is, when its name does not
+  ... --as KIND               says what the text is, when its name does not: html, json, js, ts or text
 
 Tools
   unit add FILE [--from PATH] install a tool from its description; its download is checked by its hash

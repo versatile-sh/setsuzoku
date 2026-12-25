@@ -9,6 +9,9 @@ use std::time::{Duration, Instant};
 
 const MOST_HELD: usize = 64 << 20;
 const LONGEST_HOLD: Duration = Duration::from_millis(2000);
+/// The tool and its way back together, after a command of a session. Then the original stays.
+const LONGEST_AFTER: Duration = Duration::from_secs(5);
+const ITS_OWN: Duration = Duration::MAX;
 const FORWARDED: [i32; 7] =
     [libc::SIGHUP, libc::SIGINT, libc::SIGQUIT, libc::SIGTERM, libc::SIGUSR1, libc::SIGUSR2, libc::SIGALRM];
 
@@ -52,16 +55,18 @@ pub fn at_start(function: &Function, input: &[u8]) -> Option<Vec<u8>> {
     if let Some(place) = &function.text {
         return std::fs::read(OsStr::from_bytes(place)).ok();
     }
-    let done = capture(function, &plan::fill(function, &[]), Some(input), false)?;
+    let done = capture(function, &plan::fill(function, &[]), Some(input), false, ITS_OWN)?;
     (done.exit == Exit::Code(0) && done.error.is_empty()).then_some(done.output)
 }
 
 /// The shorter text for a command that already ran and printed `output`, or nothing when the original has to stay.
 pub fn afterwards(function: &Function, words: &[&[u8]], output: &[u8]) -> Option<Vec<u8>> {
+    let end = Instant::now() + LONGEST_AFTER;
+    let left = || end.saturating_duration_since(Instant::now());
     let call = plan::fill(function, words);
     let done = match function.way {
         Way::Session | Way::Question | Way::Start | Way::Paste => return None,
-        Way::Instead => capture(function, &call, None, false)?,
+        Way::Instead => capture(function, &call, None, false, left())?,
         Way::Filter if !plan::fits(function, output) => return None,
         Way::Filter => {
             let file = plan::file(function, words);
@@ -69,36 +74,36 @@ pub fn afterwards(function: &Function, words: &[&[u8]], output: &[u8]) -> Option
                 let bytes = std::fs::read(OsStr::from_bytes(file)).ok()?;
                 (bytes.trim_ascii() == output.trim_ascii()).then_some(())?;
             }
-            capture(function, &call, file.is_none().then_some(output), false)?
+            capture(function, &call, file.is_none().then_some(output), false, left())?
         }
     };
     let Exit::Code(code) = done.exit else { return None };
     let worked = code == 0 || function.way == Way::Instead && function.exits.contains(&code);
     let text = done.output.trim_ascii_end();
     let shorter = worked && done.error.is_empty() && !text.is_empty() && text.len() < output.len();
-    (shorter && comes_back(function, text, output)).then(|| text.to_vec())
+    (shorter && comes_back(function, text, output, left())).then(|| text.to_vec())
 }
 
 /// Whether the way back makes the original from the short text alone. A function without one never promised that.
-fn comes_back(function: &Function, short: &[u8], original: &[u8]) -> bool {
+fn comes_back(function: &Function, short: &[u8], original: &[u8], most: Duration) -> bool {
     let Some((same, call)) = &function.back else { return true };
-    capture(function, call, Some(short), false)
+    capture(function, call, Some(short), false, most)
         .is_some_and(|done| done.exit == Exit::Code(0) && done.error.is_empty() && same.holds(original, &done.output))
 }
 
 /// What the tool made of a text that a person hands over, or nothing when the text has to stay as it is.
 pub fn handed_over(function: &Function, text: &[u8]) -> Option<Vec<u8>> {
-    let done = capture(function, &plan::fill(function, &[]), Some(text), false)?;
+    let done = capture(function, &plan::fill(function, &[]), Some(text), false, ITS_OWN)?;
     let worked = done.exit == Exit::Code(0) && done.error.is_empty();
     let shorter = worked && !done.output.trim_ascii().is_empty() && done.output.len() < text.len();
-    (shorter && comes_back(function, &done.output, text)).then_some(done.output)
+    (shorter && comes_back(function, &done.output, text, ITS_OWN)).then_some(done.output)
 }
 
 fn instead(function: &Function, words: &[&[u8]]) {
     if !reads_nothing(0) {
         return;
     }
-    let Some(done) = capture(function, &plan::fill(function, words), None, same_place(1, 2)) else { return };
+    let Some(done) = capture(function, &plan::fill(function, words), None, same_place(1, 2), ITS_OWN) else { return };
     let Exit::Code(code) = done.exit else { return };
     if function.exits.contains(&code) {
         write_all(1, &done.output);
@@ -141,12 +146,12 @@ fn filter(function: &Function, words: &[&[u8]]) {
     drop(watch);
     if exit == Exit::Code(0) && plan::fits(function, &held) {
         let by_path = plan::file(function, words).is_some();
-        if let Some(done) = capture(function, &plan::fill(function, words), (!by_path).then_some(&held), false)
+        if let Some(done) = capture(function, &plan::fill(function, words), (!by_path).then_some(&held), false, ITS_OWN)
             && done.exit == Exit::Code(0)
             && done.error.is_empty()
             && !done.output.is_empty()
             && done.output.len() < held.len()
-            && comes_back(function, &done.output, &held)
+            && comes_back(function, &done.output, &held, ITS_OWN)
         {
             write_all(1, &done.output);
             leave(0)
@@ -162,9 +167,16 @@ struct Done {
     error: Vec<u8>,
 }
 
-/// Runs the tool and holds everything back. Gives nothing when it was too slow or printed too much.
-fn capture(function: &Function, call: &[Vec<u8>], input: Option<&[u8]>, together: bool) -> Option<Done> {
-    held(call, &function.env, Duration::from_millis(function.wait_ms), input, together)
+/// Runs the tool and holds everything back. Gives nothing when it was slower than its own limit or `most`, or printed
+/// too much.
+fn capture(
+    function: &Function,
+    call: &[Vec<u8>],
+    input: Option<&[u8]>,
+    together: bool,
+    most: Duration,
+) -> Option<Done> {
+    held(call, &function.env, Duration::from_millis(function.wait_ms).min(most), input, together)
 }
 
 /// What a program printed, or the reason why there is nothing. `most` is the longest time that it gets.
