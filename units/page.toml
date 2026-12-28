@@ -1,0 +1,30 @@
+unit = "page"
+version = "0.1.0"
+licence = "MIT"
+home = "https://github.com/versatile-sh/setsuzoku"
+files = ["page"]
+
+[source]
+kind = "file"
+url = "{release}/setsuzoku-page-linux-x86_64"
+hash = "a29ab1f5580ce2c6be13247b76012a2caf82feac7ebd853d153e33caf08ba968"
+
+[[function]]
+name = "page"
+title = 'a web page without its markup, texts and addresses kept'
+what = "a web page as short text that keeps the texts, addresses, tables, headings, forms and code"
+category = "Web page"
+way = "filter"
+command = ["cat"]
+endings = [".html"]
+output = { kind = "html", least = 1000, most = 1000000 }
+call = ["{unit}/page"]
+
+[[function]]
+name = "pasted-page"
+title = 'a pasted web page without its markup, texts and addresses kept'
+what = "a web page that you hand over, without styles, scripts and class names, and with every text and address"
+category = "Web page"
+way = "paste"
+output = { kind = "html", least = 1000, most = 1000000 }
+call = ["{unit}/page"]

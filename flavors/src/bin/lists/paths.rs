@@ -1,12 +1,11 @@
-//! A list of paths, as `find` prints it: each folder once, with its names after it.
+//! A list of paths, as `find` prints it: names of one folder stand after its whole path.
 
-use crate::words::{below, heading, read, row, shared, split, word};
+use crate::words::{read, row, split, word};
 
 pub fn shorten(text: &str) -> Result<String, String> {
-    let root = shared(text.split('\n'));
     let mut groups: Vec<(&str, Vec<&str>)> = Vec::new();
     for line in text.split('\n') {
-        let (folder, name) = split(&line[root.len()..]);
+        let (folder, name) = split(line);
         match groups.last_mut().filter(|last| last.0 == folder) {
             Some(last) => last.1.push(name),
             None => groups.push((folder, vec![name])),
@@ -20,19 +19,18 @@ pub fn shorten(text: &str) -> Result<String, String> {
             _ => format!("{}: {}", word(folder)?, row(&names)?),
         });
     }
-    Ok(heading(root)? + &lines.join("\n"))
+    Ok(lines.join("\n"))
 }
 
 pub fn back(short: &str) -> Result<String, String> {
-    let (root, lines) = below(short);
     let mut paths = Vec::new();
-    for line in lines.split('\n') {
+    for line in short.split('\n') {
         let words = read(line).ok_or("a line that is not made of names")?;
         let (folder, names) = match words.split_first() {
             Some((first, names)) if first.heads => (first.name, names),
             _ => ("", &words[..]),
         };
-        paths.extend(names.iter().map(|word| format!("{root}{folder}{}", word.name)));
+        paths.extend(names.iter().map(|word| format!("{folder}{}", word.name)));
     }
     Ok(paths.join("\n"))
 }

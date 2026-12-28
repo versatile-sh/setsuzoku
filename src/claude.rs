@@ -2,14 +2,18 @@
 
 use crate::store::Store;
 use crate::text::{Doing, NAME, Result, hash, write_whole};
-use crate::{map, plan, run, sentence, shell};
+use crate::{map, plan, run, sentence, shell, skills};
 use serde_json::{Map, Value, json};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
 /// The event of Claude Code, the name of our hook, and the tools of Claude that it looks at.
-const EVENTS: [(&str, &str, &str); 3] = [("PostToolUse", "after", "Bash"), ("SessionStart", "start", ""), PROMPT];
-const PROMPT: (&str, &str, &str) = ("UserPromptSubmit", "prompt", "");
+const EVENTS: [(&str, &str, &str); 4] =
+    [("PostToolUse", "after", "Bash"), ("SessionStart", "start", ""), OPTIONAL[0], OPTIONAL[1]];
+
+/// These are there only while something needs them.
+const OPTIONAL: [(&str, &str, &str); 2] =
+    [("UserPromptSubmit", "prompt", ""), ("UserPromptExpansion", "skill", skills::TESTED)];
 
 /// A command that took longer than this does not run a second time inside a tool.
 const LONGEST_AGAIN_MS: u64 = 1000;
@@ -24,6 +28,7 @@ pub fn hook(which: &str) {
         "after" => after(&store, &news).map(|a| a.to_string().into_bytes()),
         "start" => start(&store, &news, &input),
         "prompt" => sentence::prompt(&store, &news).map(|a| a.to_string().into_bytes()),
+        "skill" => skills::price(&store, &news).map(|a| a.to_string().into_bytes()),
         _ => None,
     };
     if let Some(answer) = answer {
@@ -161,24 +166,26 @@ fn add(settings: &mut Value, path: &Path, event: &str, entry: Value) -> Result<(
     Ok(())
 }
 
-/// The hook at each prompt is there only while a sentence is on. This adds or takes it in a setup that is there, and
-/// says what changed in the settings. Without a setup nothing is written.
-pub fn follow(store: &Store, wanted: bool) -> Result<String> {
+/// An optional hook is there only while something needs it. This adds or takes them in a setup that is there, and says
+/// what changed in the settings. Without a setup nothing is written.
+pub fn follow(store: &Store, wanted: &[&str]) -> Result<String> {
     let path = settings_folder().join("settings.json");
     let (now, mut settings) = load(&path)?;
     let has = |event: &str| settings["hooks"][event].as_array().into_iter().flatten().any(ours);
-    let (event, which, tools) = PROMPT;
-    if !has("SessionStart") || has(event) == wanted {
+    let wrong: Vec<_> = OPTIONAL.into_iter().filter(|(event, which, _)| has(event) != wanted.contains(which)).collect();
+    if !has("SessionStart") || wrong.is_empty() {
         return Ok(String::new());
     }
-    if wanted {
-        add(&mut settings, &path, event, entry(&own_path()?, which, tools))?;
-    } else if let Some(hooks) = settings["hooks"].as_object_mut() {
-        if let Some(entries) = hooks.get_mut(event).and_then(Value::as_array_mut) {
-            entries.retain(|e| !ours(e));
-        }
-        if hooks.get(event).and_then(Value::as_array).is_some_and(Vec::is_empty) {
-            hooks.shift_remove(event);
+    for (event, which, tools) in wrong {
+        if wanted.contains(&which) {
+            add(&mut settings, &path, event, entry(&own_path()?, which, tools))?;
+        } else if let Some(hooks) = settings["hooks"].as_object_mut() {
+            if let Some(entries) = hooks.get_mut(event).and_then(Value::as_array_mut) {
+                entries.retain(|e| !ours(e));
+            }
+            if hooks.get(event).and_then(Value::as_array).is_some_and(Vec::is_empty) {
+                hooks.shift_remove(event);
+            }
         }
     }
     let change = Change { path, now, then: Some(print(&settings)?), notes: Vec::new() };
@@ -200,7 +207,7 @@ fn print(settings: &Value) -> Result<Vec<u8>> {
 }
 
 /// What setting up would change.
-pub fn setup(prompt: bool) -> Result<Change> {
+pub fn setup(wanted: &[&str]) -> Result<Change> {
     let path = settings_folder().join("settings.json");
     let (now, mut settings) = load(&path)?;
     let own = own_path()?;
@@ -216,7 +223,7 @@ pub fn setup(prompt: bool) -> Result<Change> {
         }
     }
     for (event, which, tools) in EVENTS {
-        if prompt || which != PROMPT.1 {
+        if wanted.contains(&which) || !OPTIONAL.iter().any(|o| o.1 == which) {
             add(&mut settings, &path, event, entry(&own, which, tools))?;
         }
     }

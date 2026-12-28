@@ -560,6 +560,7 @@ fn help(app: &App) -> Vec<Line<'static>> {
         "c       sorted by state, or by what you do: a web page, data, code and so on",
         "p       only what is proven, or also what is only shorter",
         "o       everything off at once, or on again",
+        "l       the page of the ledger: what got shorter on this computer",
         "u       new results of ai-tool-bench: first what would change, then yes or no",
         "r       a program changed: look again now, not only at the next session",
         "",

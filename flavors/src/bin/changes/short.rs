@@ -1,4 +1,4 @@
-//! The short form: a mark for each file, and sign and line number once in front of each block of changed lines.
+//! The short form: a mark for each file, and sign and line numbers once in front of each block of changed lines.
 
 /// One piece of a change. Lines that did not change are no piece, so they are left out.
 #[derive(Debug, PartialEq)]
@@ -35,7 +35,13 @@ pub fn write(parts: &[Part]) -> String {
             Part::Said(line) | Part::Note(line) => out += line,
             Part::File(name) => out += &format!("{FILE}{name}"),
             Part::Place(name) => out += &format!("{PLACE}{name}"),
-            Part::Block { sign, number, lines } => out += &format!("{sign}{number}:{}", lines.join("\n")),
+            Part::Block { sign, number, lines } => {
+                let last = match lines.len() {
+                    0 | 1 => String::new(),
+                    count => format!("-{}", number + count - 1),
+                };
+                out += &format!("{sign}{number}{last}:{}", lines.join("\n"));
+            }
         }
         out.push('\n');
     }
@@ -53,6 +59,7 @@ pub fn ended(short: String) -> String {
 /// Reads the short form again. Nothing when it is not one.
 pub fn read(short: &str) -> Option<Vec<Part>> {
     let mut parts = Vec::new();
+    let mut counts = Vec::new();
     let mut in_file = false;
     let lines = short.strip_suffix('\n')?;
     let lines = lines.strip_suffix(END).and_then(|before| before.strip_suffix('\n')).unwrap_or(lines);
@@ -67,14 +74,19 @@ pub fn read(short: &str) -> Option<Vec<Part>> {
             parts.push(Part::Place(name.into()));
         } else if line.starts_with(NOTE) {
             parts.push(Part::Note(line.into()));
-        } else if let Some((sign, number, text)) = starts_block(line) {
+        } else if let Some((sign, number, count, text)) = starts_block(line) {
+            counts.push(count);
             parts.push(Part::Block { sign, number, lines: vec![text.into()] });
         } else {
             let Some(Part::Block { lines, .. }) = parts.last_mut() else { return None };
             lines.push(line.into());
         }
     }
-    Some(parts)
+    let held = parts.iter().filter_map(|part| match part {
+        Part::Block { lines, .. } => Some(lines.len()),
+        _ => None,
+    });
+    held.eq(counts).then_some(parts)
 }
 
 fn starts_commit(line: &str) -> bool {
@@ -82,9 +94,16 @@ fn starts_commit(line: &str) -> bool {
     id.is_some_and(|id| id.len() == ID && id.bytes().all(|b| b.is_ascii_hexdigit()))
 }
 
-fn starts_block(line: &str) -> Option<(char, usize, &str)> {
+/// Sign, first line, how many lines the head says, and the text of the first one.
+fn starts_block(line: &str) -> Option<(char, usize, usize, &str)> {
     let sign = line.chars().next().filter(|c| matches!(c, '+' | '-'))?;
-    let (number, text) = line[1..].split_once(':')?;
-    let is_number = !number.is_empty() && number.bytes().all(|b| b.is_ascii_digit());
-    Some((sign, number.parse().ok().filter(|_| is_number)?, text))
+    let (numbers, text) = line[1..].split_once(':')?;
+    let (first, last) = numbers.split_once('-').map_or((numbers, None), |(first, last)| (first, Some(last)));
+    let number = |digits: &str| digits.parse::<usize>().ok().filter(|_| digits.bytes().all(|b| b.is_ascii_digit()));
+    let first = number(first)?;
+    let count = match last {
+        Some(last) => number(last)?.checked_sub(first).filter(|more| *more > 0)?.checked_add(1)?,
+        None => 1,
+    };
+    Some((sign, first, count, text))
 }

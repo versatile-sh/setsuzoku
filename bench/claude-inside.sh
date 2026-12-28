@@ -118,7 +118,7 @@ start=("$NAME" claude)
 session tools-off "echo done"
 check "the start command alone is plain claude" "$(tools tools-off)" "$(tools tools-plain)"
 "$NAME" switch claude-short.gentle on > /dev/null
-data="$HOME/.local/share/$NAME"
+data="$HOME/.$NAME"
 cp -a "$data" /tmp/moved && mv "$data" /tmp/before-the-move && mv /tmp/moved "$data"
 session tools-unused "echo done"
 gone="Workflow\|ScheduleWakeup\|ReportFindings\|ListAgents"

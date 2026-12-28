@@ -1,6 +1,7 @@
 //! Keeps maps of projects for the kinds of question where a map was proven, and tells Claude Code how to ask them.
 //! Every problem ends in the original way: Claude then searches the code itself.
 
+use crate::ledger::{self, End};
 use crate::plan::{Function, Plan, Way};
 use crate::store::{Store, is_older_than_a_month};
 use crate::text::{Doing, NAME, Result, hash, write_whole};
@@ -281,6 +282,7 @@ pub fn command(store: &Store, name: &[u8], words: &[&[u8]]) -> ! {
         run::leave(1);
     }
     let _ = write_whole(&place.folder.join(USED), b"");
+    ledger::note(place.map.command.as_bytes(), End::Given, [None; 3], None);
     let words: Vec<String> = words.iter().map(|w| String::from_utf8_lossy(w).into_owned()).collect();
     let call = place.call(&words, &here, &place.made(), place.map.ask_seconds);
     run::become_command(&call.iter().map(Vec::as_slice).collect::<Vec<_>>())

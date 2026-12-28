@@ -16,6 +16,18 @@ pub struct Store {
     pub root: PathBuf,
 }
 
+/// `~/.setsuzoku`, or the folder of an older version when it is there, so that nothing has to move.
+fn usual() -> Option<PathBuf> {
+    let home = std::env::var_os("HOME").map(PathBuf::from);
+    let data = std::env::var_os("XDG_DATA_HOME").map(PathBuf::from);
+    let before = data.or_else(|| Some(home.as_ref()?.join(".local/share"))).map(|d| d.join(NAME));
+    let new = home.map(|h| h.join(format!(".{NAME}")));
+    match (before, new) {
+        (Some(before), Some(new)) => Some(if before.is_absolute() && before.is_dir() { before } else { new }),
+        (before, new) => new.or(before),
+    }
+}
+
 /// Which table counts, which switches the user set by hand, and which losses the user accepted, word for word.
 /// Without `commands` only what was also tested in whole jobs, without harm, is on.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -69,9 +81,7 @@ impl Status {
 impl Store {
     pub fn open() -> Result<Store> {
         let own = std::env::var_os(format!("{}_HOME", NAME.to_uppercase())).map(PathBuf::from);
-        let data = || std::env::var_os("XDG_DATA_HOME").map(|d| PathBuf::from(d).join(NAME));
-        let home = || std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share").join(NAME));
-        let root = own.or_else(data).or_else(home).filter(|p| p.is_absolute());
+        let root = own.or_else(usual).filter(|p| p.is_absolute());
         root.map(|root| Store { root }).ok_or("this program needs a HOME".into())
     }
 

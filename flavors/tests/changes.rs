@@ -74,17 +74,27 @@ fn each_block_has_its_sign_and_line_once() {
 == src/lib.rs
 @ fn first() {
 -10:    old(a);
-+10:    new(a);
++10-11:    new(a);
     new(b);
 -31:    gone();
 @ fn second() {
 +41:
 == a file.md (new file mode 100644)
-+1:# Title
++1-2:# Title
 - a point
 ";
     assert_eq!(shortened("diff", TWO_FILES), short);
     assert_eq!(shortened("diff", TWO_FILES.trim_end()), short);
+}
+
+/// A reader counted to the last line of a removed block and missed by one, so the head says it.
+#[test]
+fn a_block_of_several_lines_says_its_first_and_last_line() {
+    let body: String = (0..33).map(|n| format!("-line {n}\n")).collect();
+    let diff = format!("{HEAD}@@ -1031,33 +1031 @@\n{body}+one\n");
+    let short = shortened("diff", &diff);
+    assert!(short.starts_with("== src/x\n-1031-1063:line 0\nline 1\n"), "{short}");
+    assert!(short.ends_with("\nline 32\n+1031:one\n"), "{short}");
 }
 
 #[test]
@@ -129,11 +139,13 @@ fn other_letters_and_no_letters_before_a_name() {
 
 #[test]
 fn a_line_that_looks_like_a_mark_keeps_the_original() {
-    for line in ["== src/lib.rs", "@ fn second() {", "-12:x", "+7:", "\\ No newline at end of file"] {
+    let lines =
+        ["== src/lib.rs", "@ fn second() {", "-12:x", "+7:", "-12-14:x", "+7-8:", "\\ No newline at end of file"];
+    for line in lines {
         stays("diff", TWO_FILES.replace("+    new(b);", &format!("+{line}")), "looks like a mark");
     }
     let first_of_a_block = TWO_FILES.replace("+    new(a);", "+-12:x");
-    assert!(shortened("diff", &first_of_a_block).contains("\n+10:-12:x\n"));
+    assert!(shortened("diff", &first_of_a_block).contains("\n+10-11:-12:x\n"));
 }
 
 #[test]
@@ -268,7 +280,8 @@ fn many_random_diffs() {
                             let text = texts[below(texts.len())];
                             let line = if sign == '-' { &mut old } else { &mut new };
                             writeln!(body, "{sign}{text}").unwrap();
-                            let start = if at == 0 { format!("{sign}{line}:") } else { String::new() };
+                            let last = if count > 1 { format!("-{}", *line + count - 1) } else { String::new() };
+                            let start = if at == 0 { format!("{sign}{line}{last}:") } else { String::new() };
                             writeln!(short, "{start}{text}").unwrap();
                             *line += 1;
                         }
@@ -295,11 +308,11 @@ const HEAD: &str = "diff --git a/src/x b/src/x\nindex 0123456789..abcdef0123 100
 fn every_ending_arrives_after_the_cut() {
     for (block, short) in [
         ("-a\n+b\n", "-1:a\n+1:b\n".to_string()),
-        ("-a\n+b\n+\n", format!("-1:a\n+1:b\n\n{END}")),
-        ("-a\n+b\n+\n+\n", format!("-1:a\n+1:b\n\n\n{END}")),
+        ("-a\n+b\n+\n", format!("-1:a\n+1-2:b\n\n{END}")),
+        ("-a\n+b\n+\n+\n", format!("-1:a\n+1-3:b\n\n\n{END}")),
         ("-a\n+\n", "-1:a\n+1:\n".to_string()),
-        ("-a\n-\n", format!("-1:a\n\n{END}")),
-        ("+b\n-a\n-\n", format!("+1:b\n-1:a\n\n{END}")),
+        ("-a\n-\n", format!("-1-2:a\n\n{END}")),
+        ("+b\n-a\n-\n", format!("+1:b\n-1-2:a\n\n{END}")),
         ("-a\n+b\n+\\ x\n", String::new()),
     ] {
         let count = |sign| block.lines().filter(|line| line.starts_with(sign)).count();

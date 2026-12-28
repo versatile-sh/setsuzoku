@@ -27,10 +27,14 @@ install "$place/release" > "$place/said"
 install "$place/release" > "$place/again"
 cmp "$place/said" "$place/again" || wrong "the second installation says something else"
 grep -q "is in $place/home/.local/bin" "$place/said" || wrong "it does not say where the program is"
-cd "$place/home/.local/share/$name-start"
+cd "$place/home/.$name/start"
 export HOME="$place/home" PATH="$place/home/.local/bin:$PATH"
 cmp "$(command -v "$name")" "$here/dist/$name" || wrong "another program was installed"
 "$name" table use table.tsv > /dev/null
 "$name" unit add units/wc-short.toml > /dev/null
 "$name" list | grep -q "wc-short.lines" || wrong "the installed descriptions do not work"
+mkdir -p "$place/earlier/.local/share/$name-start"
+env HOME="$place/earlier" INSTALL_FROM="file://$place/release" sh "$here/install.sh" > /dev/null
+[ -f "$place/earlier/.local/share/$name-start/table.tsv" ] && [ ! -e "$place/earlier/.$name" ] ||
+    wrong "the folder of an earlier install is not kept in use"
 echo "ok: a changed or missing download installs nothing, and a good one works from its own folder"

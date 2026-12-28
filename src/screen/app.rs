@@ -230,6 +230,7 @@ impl App {
             KeyCode::Char('a') => self.accept(),
             KeyCode::Char('/') => self.mode = Mode::Search,
             KeyCode::Char('u') => self.mode = Mode::Place(String::new()),
+            KeyCode::Char('l') => self.run(&["page"], None),
             KeyCode::Char('o') => {
                 let word = if self.board.off { "on" } else { "off" };
                 self.run(&[word], None);

@@ -17,7 +17,7 @@ State: 24 December 2026.
 - The program is a wrapper. It looks at one command, asks a local table whether a tool is proven for it, and then calls that tool unchanged. In every other case nothing changes.
 - The table is made by a program from one file of the benchmark, `best.json`. The rule for on and off is in the benchmark and nowhere else.
 - A tool is a text file plus the unchanged original program. The table is a text file that only says on or off. Neither needs a new build.
-- <!-- made: today -->Today the table switches on 4 (`flavors.json`, `graphify.how-reaches`, `graphify.what-breaks`, `jq.pasted-json`) of 48 functions. 6 more are proven shorter on their command and wait for whole jobs or for `policy commands`. 6 made whole jobs cheaper, leave something out and wait for a yes.<!-- /made --> `table today` writes these numbers, and a test compares them with this page.
+- <!-- made: today -->Today the table switches on 4 (`flavors.json`, `graphify.how-reaches`, `graphify.what-breaks`, `jq.pasted-json`) of 50 functions. 6 more are proven shorter on their command and wait for whole jobs or for `policy commands`. 6 made whole jobs cheaper, leave something out and wait for a yes.<!-- /made --> `table today` writes these numbers, and a test compares them with this page.
 - "Best in every case" is a claim that nobody can promise in advance. Our own checks show ways in which it fails. This page says what has to be measured before we may say it.
 
 <a id="parts"></a>
@@ -38,11 +38,13 @@ State: 24 December 2026.
 | `src/evidence.rs` | how to turn `best.json` into a table | the rule for on and off |
 | `src/claude.rs` | the hooks and the settings of Claude Code | everything about tools |
 | `src/start.rs` | which built-in tools a start leaves out, and which ones the person named | everything else about Claude Code |
+| `src/ledger.rs` | one line of sizes for each handled call, and how old lines are added up | texts, paths and command lines |
+| `src/report.rs` | how the page about the ledger looks | how a call runs |
 | `src/map.rs` | how to make and keep [the map of a project](GRAPHIFY.md) and how to hand it to Claude | which tool makes the map |
 
 The table names functions such as `rtk.git-log`. A line counts only when the installed tool has the version and the hash that were measured. So a table can never bring in a program. The worst thing a wrong table can do is to switch on a function of a tool that you installed yourself.
 
-Units, tables and plans live in `~/.local/share/setsuzoku`. Tables and plans are named by their SHA-256 and never change. A session of Claude Code gets the plan of the moment when it starts, and keeps it. "Back" points to the state before. "Off" is a file that every call looks for, so it counts at once, also in sessions that run.
+Units, tables and plans live in `~/.setsuzoku`, or in `~/.local/share/setsuzoku` when an earlier version made that folder; `SETSUZOKU_HOME` names another one. The ledger of calls and its page live there too. Tables and plans are named by their SHA-256 and never change. A session of Claude Code gets the plan of the moment when it starts, and keeps it. "Back" points to the state before. "Off" is a file that every call looks for, so it counts at once, also in sessions that run.
 
 <a id="the-form-and-the-forms-that-lost"></a>
 
