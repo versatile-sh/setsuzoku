@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [ubuntu-24.04, ubuntu-22.04]
+        runner: [ubuntu-24.04, ubuntu-22.04, ubuntu-24.04-arm]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -56,6 +56,8 @@ jobs:
       - run: ./demo/run.sh
       - name: Install from the built files into an empty home folder
         run: ./install.test.sh
+      - name: The npm package and the plugin in a clean container, and the formula with the real Homebrew
+        run: ./packaging/pack.sh && ./packaging/pack.test.sh && ./packaging/brew.test.sh
       - name: Every refusal of a release, without a tag
         run: ./release.test.sh
 

@@ -1,0 +1,19 @@
+{
+  "name": "setsuzoku",
+  "description": "Setsuzoku, which calls an AI tool only where it is proven",
+  "owner": {
+    "name": "Versatile",
+    "url": "https://github.com/versatile-sh"
+  },
+  "plugins": [
+    {
+      "name": "setsuzoku",
+      "description": "Claude reads the shorter output of a command where a tool is proven for it, and otherwise nothing changes. For Linux on x86-64 and arm64",
+      "source": {
+        "source": "archive",
+        "url": "https://github.com/versatile-sh/setsuzoku/releases/download/v0.3.0/setsuzoku-claude-plugin.zip",
+        "sha256": "0b5af2f6b2079ae5092a608ccdb5032251e5922e59bbf815d15fa56c94e72bc3"
+      }
+    }
+  ]
+}

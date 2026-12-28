@@ -1,0 +1,27 @@
+# The public projects of the exam for search, history, paths and joined lines: name, address, commit
+sharkdp_hyperfine	https://github.com/sharkdp/hyperfine	c5161524980522320c7d3425e714cc0965a869a5
+ogham_dog	https://github.com/ogham/dog	721440b12ef01a812abe5dc6ced69af6e221fad5
+tokio-rs_mini-redis	https://github.com/tokio-rs/mini-redis	3d93b42bc363220f85af4fc9e1bebd35b588a4a3
+serde-rs_json	https://github.com/serde-rs/json	fb0e0849a5f39efdf2847519d762fd130ec9f290
+redis_hiredis	https://github.com/redis/hiredis	19a4db2a35f566e1d3f515b11d031020e090bd2f
+madler_zlib	https://github.com/madler/zlib	3a4e51569cbdf19726935cd308e69d395d051935
+julienschmidt_httprouter	https://github.com/julienschmidt/httprouter	484018016424d215c0b87c42f4c9b57d980fbd00
+gorilla_websocket	https://github.com/gorilla/websocket	e064f32e3674d9d79a8fd417b5bc06fa5c6cad8f
+psf_black	https://github.com/psf/black	f958484d6643629abad0bed06a971d19e323ad3e
+pallets_werkzeug	https://github.com/pallets/werkzeug	48d43973bb934b4dd918a071f88c59deea84fdf0
+arrow-py_arrow	https://github.com/arrow-py/arrow	2224255c4acc594d734cef0bbc83360452a67983
+prettier_prettier-vscode	https://github.com/prettier/prettier-vscode	b3d5ea136fadf5a4cac835df074dc12fcb398b0c
+chalk_chalk	https://github.com/chalk/chalk	96a79b9fd859b1d0b9e2d2a6ea53803262f22a7f
+expressjs_morgan	https://github.com/expressjs/morgan	b1272e70812dbc504321eeb5a43d14b0822c150d
+jekyll_minima	https://github.com/jekyll/minima	4de322363fca5927e6f4012cb94f6dad69ab5e6c
+heartcombo_devise	https://github.com/heartcombo/devise	05811fb8366edd08874111d0f6fb44543e1c91ef
+slimphp_slim	https://github.com/slimphp/Slim	ac00f5b242be32668e39e11c72cf301b97bec331
+google_gson	https://github.com/google/gson	e44a74aa314719656369f5f6773fe0d358f8a8cd
+jakewharton_timber	https://github.com/JakeWharton/timber	04536ba8dabeb4dff89c0dac1e98709da9570c26
+automapper_automapper	https://github.com/AutoMapper/AutoMapper	6fb123e235695267d63355a5871773c206db200b
+snapkit_snapkit	https://github.com/SnapKit/SnapKit	250529bec615066185ff328984855101820fcbee
+phoenixframework_phoenix_html	https://github.com/phoenixframework/phoenix_html	15ba2aaf2902f8e30fe02c727768b217880370dd
+tldr-pages_tldr-node-client	https://github.com/tldr-pages/tldr-node-client	02ef6b2f4e7328b88ee693c130ff188f8d8a6168
+vuejs_petite-vue	https://github.com/vuejs/petite-vue	9ff3b98b844033b935143c221176c81244aae32e
+mbostock_stack	https://github.com/mbostock/stack	e6eaf2d07df4bff9cf87e35773e03839379d4e77
+rust-lang_rustlings	https://github.com/rust-lang/rustlings	a9a8c703bfd7acafe2939a0248e81a5b3f38d4b6

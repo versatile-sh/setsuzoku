@@ -1,6 +1,22 @@
 # flavors
 
-Five filters that make a text shorter before a model reads it: `page` for web pages, `flavors` for JSON, `lists` for `find` and `ls` and `blame` for `git blame`, which lose nothing, and `changes` for `git diff` and `git show`, which keeps every changed line. Each reads the standard input and writes the standard output. No files, no network, no settings.
+Eleven filters that make a text shorter before a model reads it. Each reads the standard input and writes the standard output. No network, no settings.
+
+| Program | For | What is lost |
+|---|---|---|
+| `page` | web pages | layout, scripts and most attributes, [as listed below](#flavors) |
+| `flavors` | JSON | only the space outside of strings |
+| `changes` | `git diff`, `git show` | the unchanged lines around a change, and a few ids |
+| `lists` | `find`, `ls` | nothing |
+| `blame` | `git blame` | nothing |
+| `search` | `grep`, `git grep`, `rg` | nothing |
+| `history` | `git log` | nothing |
+| `paths` | `git ls-files` | nothing |
+| `status` | `git status --short` | nothing |
+| `counts` | `wc -l` with more than one file | nothing |
+| `joined` | what a line of several commands printed | nothing |
+
+`search` and `joined` read the files that the output names, to be sure about a line. They never print anything from them. The others open no file.
 
 `page` writes a web page in the manner of Markdown. It drops scripts, styles, comments, drawing paths, class names and most other attributes. It keeps every text, link address, image address and alt text, title, heading level, list, table cell, form field and option, and every block of code letter by letter with its language:
 
@@ -103,6 +119,51 @@ index 0123456789..abcdef0123 100644
 
 `changes show` does the same for `git show`. Above it stands the commit in one line, `commit 0123456789 Ada Lovelace 2026-12-03`, and then its message.
 
+`search` writes each path once above its lines. Only lines that follow each other in the same file are put together, and a single hit stays as it is. A line counts as a hit only when the file holds this text at this place, so a path with a colon or a number in its name is no trouble:
+
+```
+src/deep/one.rs:2:fn first() {}
+src/deep/one.rs-3-
+src/deep/two.rs:4:fn second() {
+```
+```
+== src/deep/one.rs
+2:fn first() {}
+3-
+src/deep/two.rs:4:fn second() {
+```
+
+`history` writes id, author and date of a commit in one line, and its message below. An author who comes again right after has no e-mail address the second time. The columns of `--stat` lose the space that only makes them straight, and the head of a change with `-p` becomes one line:
+
+```
+commit 0123456789abcdef0123456789abcdef01234567
+Author: Ada Lovelace <ada@example.org>
+Date:   Thu Dec 24 10:12:33 2026 +0100
+
+    Say it once
+
+ src/deep/one.rs |  2 ++
+ a.md            | 10 +++++-----
+```
+```
+commit 0123456789abcdef0123456789abcdef01234567, Ada Lovelace <ada@example.org>, Thu Dec 24 10:12:33 2026 +0100
+ Say it once
+ src/deep/one.rs | 2 ++
+ a.md | 10 +++++-----
+```
+
+`paths` writes names of one folder after it, like `lists find`, and at least four names without a folder after `.:`. `status` does the same for files with the same two letters, and `counts` keeps the space of the column in its first line only:
+
+```
+ M src/deep/one.rs
+ M src/deep/two.rs
+```
+```
+ M src/deep/: one.rs two.rs
+```
+
+`joined --line LINE` gets the output of a whole line of the shell and uses these forms, and those for `ls -l` and `git blame`, where it is sure which command printed what. It does not use the form of `changes`, because that one leaves something out. Plain `ls DIR` stays as it is there, because its names do not say their folder. A line `==` ends a group where the next line could be read as part of it. [The design](../docs/DESIGN.md#one-step-of-a-joined-line-tried-and-rejected) has its rules.
+
 **What `changes` leaves out:** the unchanged lines around a change, as `git diff -U0` does, and the ids of the two versions of a file. For a commit also the e-mail, the hour, and the id after its tenth letter. Everything else stays: each changed line letter by letter, new and old names, modes, and a missing line break at the end.
 
 **Empty lines at the end.** Claude Code cuts what is empty at the end of an output, before a program reads it and again before Claude reads the result. So `changes` accepts a last hunk that misses only unchanged empty lines: its head counts them, at most three, and as many on both sides. A cut with other numbers leaves the output as it is. When the short form would end in an empty line that was added or removed, it says `\ End of the change` after it, so that nothing can be cut. `blame` accepts an empty last line without the space after its bracket, and the way back gives the same bytes. `lists` needed no change.
@@ -111,7 +172,7 @@ index 0123456789..abcdef0123 100644
 
 **Nothing is switched on** before the benchmark has proven it in whole jobs. [The exams they took so far](EXAM.md).
 
-`./build.sh` (Docker) builds the programs that a release publishes, `dist/flavors`, `dist/lists`, `dist/blame`, `dist/changes` and `dist/page`, and prints the SHA-256 of each. Each hash stands in the unit file of the same name in `units/`, so a change of the source needs a new hash in the same commit. They are five programs so that a change of one leaves the others, and what was tested with them, as they were. To try one: `setsuzoku unit add units/lists.toml --from flavors/dist/lists`.
+`./build.sh` (Docker) builds the programs that a release publishes, one file for each in `dist/`, and prints the SHA-256 of each. Each hash stands in the unit file of the same name in `units/`, so a change of the source needs a new hash in the same commit. They are separate programs so that a change of one leaves the others, and what was tested with them, as they were. To try one: `setsuzoku unit add units/lists.toml --from flavors/dist/lists`.
 
 A new program needs its folder in `src/bin/` and its unit file. The build, the release and the checks find it there.
 

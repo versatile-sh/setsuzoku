@@ -1,0 +1,22 @@
+unit = "counts"
+version = "0.3.0"
+licence = "MIT"
+home = "https://github.com/versatile-sh/setsuzoku"
+files = ["counts"]
+
+[source]
+kind = "file"
+url = "{release}/setsuzoku-counts-linux-x86_64"
+hash = "e3d1b69794bc17113a2424ba653109006cd57bb851e420989c59f3cff0a0b9ea"
+
+[[function]]
+name = "wc"
+title = '`wc -l` without the column'
+what = "only the first count keeps the space of its column, nothing lost"
+category = "Command output"
+way = "filter"
+command = ["wc", "-l"]
+flags = ["--"]
+output = { kind = "text", least = 60, most = 200000 }
+call = ["{unit}/counts"]
+back = ["{unit}/counts", "--back"]

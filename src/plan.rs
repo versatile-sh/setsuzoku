@@ -8,6 +8,8 @@ pub enum Way {
     Instead,
     /// The tool reads what the command printed.
     Filter,
+    /// The tool reads what a whole line of the shell printed, together with the line.
+    Line,
     /// The tool speaks once, when a session starts.
     Session,
     /// The tool holds a map of the project for one kind of question.
@@ -81,6 +83,8 @@ pub struct Plan {
 }
 
 const FIRST_LINE: &[u8] = b"choice-plan\t1";
+/// The word of a call that stands for the line of the shell.
+pub const LINE: &[u8] = b"{line}";
 const MOST_FUNCTIONS: usize = 256;
 
 fn number(text: &[u8]) -> Option<u64> {
@@ -125,6 +129,7 @@ pub fn parse(text: &[u8]) -> Option<Plan> {
                 way: match *way {
                     b"instead" => Way::Instead,
                     b"filter" => Way::Filter,
+                    b"line" => Way::Line,
                     b"session" => Way::Session,
                     b"question" => Way::Question,
                     b"start" => Way::Start,
@@ -214,6 +219,10 @@ fn is_whole(function: &Function) -> bool {
     let shaped = match function.way {
         Way::Instead => !function.command.is_empty() && !function.exits.is_empty() && function.output.is_none(),
         Way::Filter => !function.command.is_empty() && function.output.is_some(),
+        Way::Line => {
+            let asks = function.call.iter().any(|word| word == LINE);
+            function.command.is_empty() && function.output.is_some() && function.back.is_some() && asks
+        }
         Way::Session => function.command.is_empty() && (function.text.is_none() || function.env.is_empty()),
         Way::Question => function.command.is_empty() && function.output.is_none() && function.env.is_empty(),
         Way::Start => {
@@ -223,13 +232,14 @@ fn is_whole(function: &Function) -> bool {
         Way::Paste => false,
     };
     let asks = function.way == Way::Question;
+    let reads = matches!(function.way, Way::Filter | Way::Line);
     let starts = function.way == Way::Start;
     let speaks = function.way == Way::Session && function.text.is_some();
     let is_kept = |path: &Vec<u8>| speaks && function.stamps.iter().any(|stamp| stamp.path == *path);
     shaped
         && function.call.is_empty() == (asks || speaks || starts)
         && (starts || function.without.is_empty() && function.keeps.is_empty() && function.skills_by_name.is_empty())
-        && function.back.as_ref().is_none_or(|(same, _)| function.way == Way::Filter && same.suits(function.output))
+        && function.back.as_ref().is_none_or(|(same, _)| reads && same.suits(function.output))
         && function.text.as_ref().is_none_or(is_kept)
         && !function.stamps.is_empty()
 }
@@ -275,7 +285,17 @@ pub fn decide(plan: &Plan, command: &[&[u8]]) -> Option<usize> {
 
 /// The one function that speaks at the start of a session, or nothing.
 pub fn at_start(plan: &Plan) -> Option<&Function> {
-    let mut all = plan.functions.iter().filter(|f| f.way == Way::Session);
+    only(plan, Way::Session)
+}
+
+/// The one function for what a line printed. It has no say where a function was made for the command.
+pub fn for_line<'a>(plan: &'a Plan, command: &[&[u8]]) -> Option<&'a Function> {
+    let has_own = plan.functions.iter().any(|function| matches(function, command));
+    only(plan, Way::Line).filter(|_| !has_own)
+}
+
+fn only(plan: &Plan, way: Way) -> Option<&Function> {
+    let mut all = plan.functions.iter().filter(|f| f.way == way);
     match (all.next(), all.next()) {
         (Some(only), None) => Some(only),
         _ => None,
@@ -348,12 +368,12 @@ pub fn file<'a>(function: &Function, command: &[&'a [u8]]) -> Option<&'a [u8]> {
     rest.copied().find(|word| named && word.first() != Some(&b'-'))
 }
 
-/// Puts the words of the command into the call of the tool.
+/// Puts the words of the command into the call of the tool. A function for a line gets the line as its only word.
 pub fn fill(function: &Function, command: &[&[u8]]) -> Vec<Vec<u8>> {
     let mut call = Vec::new();
     for word in &function.call {
         match word.as_slice() {
-            b"{command}" => call.extend(command.iter().map(|w| w.to_vec())),
+            LINE | b"{command}" => call.extend(command.iter().map(|w| w.to_vec())),
             b"{rest}" => call.extend(command.iter().skip(function.command.len()).map(|w| w.to_vec())),
             b"{file}" => call.extend(file(function, command).map(<[u8]>::to_vec)),
             other => call.push(other.to_vec()),

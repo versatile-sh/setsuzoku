@@ -1,5 +1,5 @@
 [0m ▄████▄      [0;1mSetsuzoku[0m                                                                                  [0m
-[0m ████▀▀[0;38;2;255;109;155m▄██▄[0m  [0;1m4 on[0;2m · 6 ask you · 20 ours · tested 25 Dec[0m                                                 [0m
+[0m ████▀▀[0;38;2;255;109;155m▄██▄[0m  [0;1m4 on[0;2m · 6 ask you · 28 ours · tested 25 Dec[0m                                                 [0m
 [0m ▀██▀[0;38;2;255;109;155m▄▄████[0m  [0;1;38;2;255;109;155m● [0;1mby state[0m   [0;2m○ by what you do[0;1;38;2;255;109;155m   c[0m                                                          [0m
 [0m     [0;38;2;255;109;155m▀████▀[0m  [0;1;38;2;255;109;155m● [0;1monly what is proven[0m   [0;2m○ also what is only shorter[0;1;38;2;255;109;155m   p[0m                                    [0m
 [0m                                                                                                        [0m
@@ -17,7 +17,7 @@
 [0m ◐ setsuzoku claude [0;2m only 4 tools             [0;38;5;3m 29% less[0;2m ours [0m [0;2m│[0m [0;2mlost      [0;38;5;2mnothing[0m                       [0m
 [0m ◐ paste JavaScript [0;2m esbuild                  [0;38;5;3m 25% less[0;2m      [0m [0;2m│[0m [0;2manswers   [0;38;5;2m130 of 130 right with it, 130[0m [0m
 [0m                                                              [0;2m│[0m [0;38;5;2mof 130 without[0m                          [0m
-[0;1;38;2;255;109;155mWaits for a last proof[0;2m  7[0m                                     [0;2m│[0m [0;2malso      cat *.json (waits for a last[0m  [0m
+[0;1;38;2;255;109;155mWaits for a last proof[0;2m  11[0m                                    [0;2m│[0m [0;2malso      cat *.json (waits for a last[0m  [0m
 [0m ○ find             [0;2m no folder                 53% less ours [0m [0;2m│[0m [0;2mproof)[0m                                  [0m
 [0m ○ wc -l            [0;2m no file names             28% less ours [0m [0;2m│[0m                                         [0m
 [0m ○ git status       [0;2m git-short                 23% less ours [0m [0;2m│[0m [0;2menter: why, and the proof[0m               [0m
@@ -25,9 +25,9 @@
 [0m ○ cat *.json       [0;2m no spacing                16% less      [0m [0;2m│[0m                                         [0m
 [0m ○ git show         [0;2m no e-mail, hour and unch… 15% less ours [0m [0;2m│[0m                                         [0m
 [0m ○ git blame        [0;2m blame                reads as well ours [0m [0;2m│[0m                                         [0m
-[0m                                                              [0;2m│[0m                                         [0m
-[0;1;38;2;255;109;155mLeft alone[0;2m  33[0m                                                [0;2m│[0m                                         [0m
-[0;2m   ↓ more, 49 after this one[0m                                  [0;2m│[0m                                         [0m
+[0m ○ git diff         [0;2m no unchanged lines,… reads as well ours [0m [0;2m│[0m                                         [0m
+[0m ○ git show         [0;2m no unchanged lines,… reads as well ours [0m [0;2m│[0m                                         [0m
+[0;2m   ↓ more, 57 after this one[0m                                  [0;2m│[0m                                         [0m
 [0m                                                                                                        [0m
 [0m                                                                                                        [0m
 [0;1;38;2;255;109;155m↑↓[0;2m move[0m [0;2m·[0m [0;1;38;2;255;109;155mspace[0;2m switch[0m [0;2m·[0m [0;1;38;2;255;109;155menter[0;2m proof[0m [0;2m·[0m [0;1;38;2;255;109;155ma[0;2m accept[0m [0;2m·[0m [0;1;38;2;255;109;155m/[0;2m search[0m [0;2m·[0m [0;1;38;2;255;109;155mc[0;2m sort[0m [0;2m·[0m [0;1;38;2;255;109;155mp[0;2m policy[0m [0;2m·[0m [0;1;38;2;255;109;155mu[0;2m update[0m [0;2m·[0m [0;1;38;2;255;109;155mo[0;2m all[0m       [0m

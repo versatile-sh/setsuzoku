@@ -15,9 +15,9 @@ switch	caveman.megacave	What Claude writes	5.1.0	35c0b3066f039a5e49f07faec258527
 title	caveman.megacave	the skill megacave
 switch	caveman.ultracave	What Claude writes	5.1.0	35c0b3066f039a5e49f07faec2585270da15e37f	off	-	0	no-test	no test has measured this call
 title	caveman.ultracave	the skill ultracave
-switch	changes.diff	Command output	0.3.0	149adbbef36cd495856884568aa10531b29417e343079edf18bb126fc1ee26ec	off	-	0	no-test	no test has measured this call
+switch	changes.diff	Command output	0.3.0	149adbbef36cd495856884568aa10531b29417e343079edf18bb126fc1ee26ec	off	short-outputs-again	34	read-as-well	Claude reads it as well, so you may switch it on. It is not on by itself, because no saving in whole jobs is proven. Right answers from the short form: `git diff` 102 of 102, and 94 from the plain output.
 title	changes.diff	`git diff` with sign and line number once for each block
-switch	changes.show	Command output	0.3.0	149adbbef36cd495856884568aa10531b29417e343079edf18bb126fc1ee26ec	off	-	0	no-test	no test has measured this call
+switch	changes.show	Command output	0.3.0	149adbbef36cd495856884568aa10531b29417e343079edf18bb126fc1ee26ec	off	short-outputs-again	34	read-as-well	Claude reads it as well, so you may switch it on. It is not on by itself, because no saving in whole jobs is proven. Right answers from the short form: `git show` 101 of 102, and 98 from the plain output. One answer was wrong only from the short form: it counted one line too far inside a block.
 title	changes.show	`git show` with sign and line number once for each block
 switch	claude-short.four-tools	Start of the conversation	1	-	off	small-start	16	named-loss	Your choice, because helpers, skills, web pages and the search for more tools are gone, and the tools of MCP servers are all described at the start. Whole jobs cost 29% less, a typical one 34% less. The proof: It is our own, and its plan leaves it to a person, whatever the numbers are. Right after another session Claude Code finds a part of its start in the cache, and whole jobs then cost 13% less in total.
 title	claude-short.four-tools	Claude Code with only Bash, Edit, Read and Write
@@ -26,6 +26,8 @@ loss	claude-short.four-tools	Claude Code with only Bash, Edit, Read and Write	he
 switch	claude-short.gentle	Start of the conversation	1	-	off	small-start	16	ours-fewer-right	It is our own, and of 142 whole jobs 130 were right with it and 131 without it. For a way of our own that is not enough.
 title	claude-short.gentle	Claude Code without four unused tools, and its own skills listed by name
 right	claude-short.gentle	small-start	130	131	142
+switch	counts.wc	Command output	0.3.0	e3d1b69794bc17113a2424ba653109006cd57bb851e420989c59f3cff0a0b9ea	off	-	0	no-test	no test has measured this call
+title	counts.wc	`wc -l` without the column
 switch	difftastic.git-diff	Command output	0.72.0	27b9c1fe038a95682eed241265a3cacb781227730f106104b617e10067d38ff4	off	difftastic-diff	40	no-saving	No saving is proven: 56% more to read.
 title	difftastic.git-diff	difftastic for `git diff` in two columns
 switch	difftastic.git-diff-inline	Command output	0.72.0	27b9c1fe038a95682eed241265a3cacb781227730f106104b617e10067d38ff4	off	difftastic-diff	40	no-saving	No saving is proven: 34% more to read.
@@ -69,6 +71,8 @@ title	graphify.who-calls	Graphify for "who calls this?"
 right	graphify.who-calls	graphify-2-callers	112	113	120
 switch	grep-short.tree	Command output	1	-	off	rtk-grep	13	luck	With 55 questions asked at once, this one could be luck.
 title	grep-short.tree	`git grep` for `grep -rn`
+switch	history.log	Command output	0.3.0	90dcf5eac0b47e5dea5126d4ac9c21fea1da35aaf57fe12ba08bea725275cf8b	off	-	0	no-test	no test has measured this call
+title	history.log	`git log` with one line above each message
 switch	html-text.page	Web page	1	-	off	html-to-markdown	7	named-loss	Won with a named loss: 567 of 568 link addresses, 4 of 48 titles and 37 of 1,002 paragraph starts are missing. Whole jobs with Claude cost 45.7% less in 11 independent examples, and their quality held. That is recorded for these jobs only: 11 questions about one page of documentation each, in five wordings. The recording is "Working from a page that html-to-markdown made shorter: the page is pasted".
 title	html-text.page	a web page as plain text
 right	html-text.page	work-html-to-markdown	101	101	101
@@ -85,6 +89,8 @@ switch	html-to-markdown.pasted-page	Web page	2.5.3	a6e92fbbfc91d5288888a43c76da7
 title	html-to-markdown.pasted-page	html-to-markdown on a pasted web page
 right	html-to-markdown.pasted-page	work-html-to-markdown	101	101	101
 loss	html-to-markdown.pasted-page	read a web page, pasted	12 of 568 link addresses and 8 of 1,002 paragraph starts are missing	-42.0	-44.9	11	11 questions about one page of documentation each, in five wordings	Working from a page that html-to-markdown made shorter: the page is pasted	work-html-to-markdown
+switch	joined.lines	Command output	0.3.0	651d6b68d3b14d50a1b6104af244688c18644eb8a5a18c2f85ad80b642005e1e	off	-	0	no-test	no test has measured this call
+title	joined.lines	short forms in a line of several commands
 switch	jq.json-compact	Data	1.8.1	020468de7539ce70ef1bceaf7cde2e8c4f2ca6c3afb84642aabc5c97d9fc2a0d	off	toon-json	16	candidate	It wins on this command: 16% less to read, a typical output 19% less, in 16 independent examples, and nothing is lost. Nobody has proven an effect on a whole job. All such ways together take at most 1.4% off a usual one.
 title	jq.json-compact	jq on a JSON file
 win	jq.json-compact	cat FILE.json	jq -c . FILE	-19.3	-15.5
@@ -93,9 +99,9 @@ title	jq.pasted-json	jq on pasted JSON
 win	jq.pasted-json	pasted json	jq -c .	-6.7	-7.7
 right	jq.pasted-json	work-toon	130	130	130
 over	jq.pasted-json	toon.pasted-json
-switch	lists.find	Command output	0.3.0	1c39c5bddad5d2014c7b17af783c33879b097694c0932a8f35d18f2e0bb0289b	off	-	0	no-test	no test has measured this call
+switch	lists.find	Command output	0.3.0	1c39c5bddad5d2014c7b17af783c33879b097694c0932a8f35d18f2e0bb0289b	off	short-outputs-again	34	read-as-well	Claude reads it as well, so you may switch it on. It is not on by itself, because no saving in whole jobs is proven. Right answers from the short form: `find` 102 of 102, and 102 from the plain output.
 title	lists.find	`find` with each folder once
-switch	lists.ls	Command output	0.3.0	1c39c5bddad5d2014c7b17af783c33879b097694c0932a8f35d18f2e0bb0289b	off	-	0	no-test	no test has measured this call
+switch	lists.ls	Command output	0.3.0	1c39c5bddad5d2014c7b17af783c33879b097694c0932a8f35d18f2e0bb0289b	off	short-outputs-again	34	read-as-well	Claude reads it as well, so you may switch it on. It is not on by itself, because no saving in whole jobs is proven. Right answers from the short form: `ls` 102 of 102, and 102 from the plain output.
 title	lists.ls	`ls` with names beside each other
 switch	ls-short.tree	Command output	1	-	off	rtk-ls	13	luck	With 55 questions asked at once, this one could be luck.
 title	ls-short.tree	a short `ls -R`
@@ -103,6 +109,8 @@ switch	page.page	Web page	0.1.0	a29ab1f5580ce2c6be13247b76012a2caf82feac7ebd853d
 title	page.page	a web page without its markup, texts and addresses kept
 switch	page.pasted-page	Web page	0.1.0	a29ab1f5580ce2c6be13247b76012a2caf82feac7ebd853d153e33caf08ba968	off	-	0	no-test	no test has measured this call
 title	page.pasted-page	a pasted web page without its markup, texts and addresses kept
+switch	paths.ls-files	Command output	0.3.0	5d5db4a865044222d1916129a9f77a64fb7076b16e54d290518d6a937b41f171	off	-	0	no-test	no test has measured this call
+title	paths.ls-files	`git ls-files` with each folder once
 switch	ponytail.rules	What Claude writes	5.4.0	4b36f09c2754e7663f93afe1ee8b79b684e59356	off	agent-sessions	16	no-saving	No saving is proven: 3% off whole jobs can be luck.
 title	ponytail.rules	the skill ponytail
 right	ponytail.rules	agent-sessions	130	132	140
@@ -129,6 +137,14 @@ title	rtk.read	rtk for `cat`
 switch	rtk.wc	Command output	1.4.0	73a40ba6c7a1c4d2dc92f59976dfb043203e52d714d20efc906297a254a7a838	off	rtk-wc	13	not-held-in-whole-jobs	68.3% less than raw in 13 independent examples, and nothing is lost. But of 140 whole jobs with Claude 125 were right with it and 132 without it, and that does not exclude a loss. These jobs used rtk for all commands, not only for this one.
 title	rtk.wc	rtk for `wc -l`
 right	rtk.wc	agent-sessions	125	132	140
+switch	search.git-grep	Command output	0.3.0	d5bd9338eec4c875fc15c5d9d5217494fdfb532f5b6c6e0f69cdaf6d7e1d6387	off	-	0	no-test	no test has measured this call
+title	search.git-grep	`git grep` with each path once
+switch	search.grep	Command output	0.3.0	d5bd9338eec4c875fc15c5d9d5217494fdfb532f5b6c6e0f69cdaf6d7e1d6387	off	-	0	no-test	no test has measured this call
+title	search.grep	`grep` with each path once
+switch	search.rg	Command output	0.3.0	d5bd9338eec4c875fc15c5d9d5217494fdfb532f5b6c6e0f69cdaf6d7e1d6387	off	-	0	no-test	no test has measured this call
+title	search.rg	`rg` with each path once
+switch	status.status	Command output	0.3.0	a1d10d6bd96b526ec6f19974b20432091a2eca8df961c511175aeae2ed21ceff	off	-	0	no-test	no test has measured this call
+title	status.status	`git status --short` with each folder once
 switch	toon.json	Data	4.4.0	d1840d9c07b108b97311498052ebb68b68e0414a3a84e6d04f4ea2588fb98064	off	toon-json	16	simpler-way	It is not proven to be better than the simple way jq-compact.
 title	toon.json	TOON for a JSON file
 switch	toon.pasted-json	Data	4.4.0	d1840d9c07b108b97311498052ebb68b68e0414a3a84e6d04f4ea2588fb98064	off	work-toon	13	simpler-way	It is not proven to be better than the simple way compact-json.
@@ -147,4 +163,4 @@ tested	graphify-2.tokensave	Code	tokensave 7.19.1	ask how a code base hangs toge
 tested	memory.ai-memory	Start of the conversation	ai-memory 3.8.1	remember what an earlier session learned	not	not-better	It is not proven that it remembers better.
 tested	toon-json.yaml	Data	yq 4.55.1	read a JSON file	not	no-saving	No saving is proven: 42% more to read.
 tested	yek-packer.yek	Code	yek 0.26.0	read a whole folder	not	loses-in-whole-jobs	In whole jobs with Claude it loses (cost in dollars).
-end	143
+end	159

@@ -14,6 +14,111 @@
   <a href="https://github.com/versatile-sh/ai-tool-bench">Every result behind each switch</a>
 </p>
 
+<a id="install"></a>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/section-the-first-minute-dark.svg">
+  <img src="docs/assets/section-the-first-minute-light.svg" alt="Install" width="100%">
+</picture>
+
+For Linux on x86-64 and arm64. Take one line:
+
+| Where | Install | Take it away |
+| --- | --- | --- |
+| **Claude Code** | `claude plugin marketplace add versatile-sh/setsuzoku && claude plugin install setsuzoku@setsuzoku` | `claude plugin uninstall setsuzoku@setsuzoku` |
+| **npm** | `npm install -g setsuzoku` | `setsuzoku removal --yes; npm uninstall -g setsuzoku` |
+| **Homebrew** | `brew install versatile-sh/tap/setsuzoku` | `setsuzoku removal --yes; brew uninstall setsuzoku` |
+
+Then take the first tool and the table: `setsuzoku unit add jq && setsuzoku table use`. All three work from version 0.3.0 on.
+
+<details>
+<summary><b>What each way does, and the archive by hand</b></summary>
+
+All of them give the same program, byte for byte the one of the [GitHub release](https://github.com/versatile-sh/setsuzoku/releases). None builds anything, and none runs a script while it installs.
+
+- **The plugin brings the hooks,** so you need no `setsuzoku setup`. If you ran it too, only one of the two answers. Inside Claude Code the lines are `/plugin marketplace add versatile-sh/setsuzoku` and `/plugin install setsuzoku@setsuzoku`. Claude Code checks the SHA-256 of the plugin before it unpacks it. The shell of Claude then knows the command `setsuzoku`, and your own terminal does not: for `setsuzoku paste` or the screen, install it with npm or Homebrew too.
+- **npm and Homebrew bring the program only.** `setsuzoku setup` adds the hooks when you want them. Take them out with `setsuzoku removal --yes` **before** you uninstall, as in the table, because neither npm nor Homebrew can do that for you.
+- **Another system gets a clear no.** On a Mac, npm and Homebrew refuse to install, and the plugin says once that it does nothing there. [What a Mac would need](docs/DESIGN.md#decided).
+- **On arm64 fewer ways work.** Most tools that we tested, and our own programs in `flavors/`, are x86-64 programs. `setsuzoku unit add` refuses them there. The ways that only call your own programs work, such as `git-short`, and `setsuzoku claude`.
+- **Your choices and the ledger stay** in `~/.setsuzoku` after each way of removing. Delete that folder to forget them too.
+
+**The archive by hand.** This downloads the newest release, checks its SHA-256, unpacks it into a folder of its own and runs it once:
+
+```sh
+from=https://github.com/versatile-sh/setsuzoku/releases/latest/download
+archive=setsuzoku-linux-$(uname -m).tar.gz
+curl -fsSL -O $from/$archive -O $from/checksums.txt &&
+  sha256sum --check --ignore-missing checksums.txt &&
+  mkdir -p setsuzoku && tar -xzf $archive -C setsuzoku &&
+  ./setsuzoku/setsuzoku --version
+```
+
+Then copy `setsuzoku/setsuzoku` into a folder of your `PATH`. The folder also holds the descriptions of the tools (`units/`) and the table (`table.tsv`). [`install.sh`](install.sh) does the same and puts the files into their places. With [GitHub's command line](https://cli.github.com), `gh attestation verify $archive --repo versatile-sh/setsuzoku` shows that this repository built the file.
+
+To build it yourself you need Docker, and `./build.sh` makes the file `dist/setsuzoku`.
+
+</details>
+
+**One real run,** on 24 December 2026: a tool, the table, then a pasted JSON file gets shorter.
+
+```console
+$ setsuzoku unit add units/jq.toml
+jq 1.8.1 is installed, and its hash is right. Licence MIT, https://github.com/jqlang/jq
+Functions: jq.json-compact, jq.pasted-json
+$ setsuzoku table use tables/today.tsv
+$ setsuzoku paste data.json > short.json
+setsuzoku: JSON, by jq.pasted-json: 37% shorter, 13863 to 8739 bytes. Our tests: nothing of the text is lost.
+```
+
+<details>
+<summary><b>The whole first minute: a web page, your yes, the clipboard</b></summary>
+
+Long data, code or web pages that you hand to an AI cost money each time it reads them. `paste` makes them shorter first. The lines below come from a real run on 24 December 2026; `data.json` and `page.html` are a list of browser versions and a page of documentation.
+
+**Take the first tools and the table,** from this folder. In the folder of a release the table is `table.tsv`, not `tables/today.tsv`:
+
+```console
+$ setsuzoku unit add units/jq.toml
+jq 1.8.1 is installed, and its hash is right. Licence MIT, https://github.com/jqlang/jq
+Functions: jq.json-compact, jq.pasted-json
+$ setsuzoku unit add units/html-to-markdown.toml
+html-to-markdown 2.5.3 is installed, and its hash is right. Licence MIT, https://github.com/JohannesKaufmann/html-to-markdown
+Functions: html-to-markdown.page, html-to-markdown.pasted-page
+$ setsuzoku table use tables/today.tsv
+```
+
+The last line also prints what this table turns on, and why.
+
+**JSON** gets shorter without another question, because our tests found nothing missing:
+
+```console
+$ setsuzoku paste data.json > short.json
+setsuzoku: JSON, by jq.pasted-json: 37% shorter, 13863 to 8739 bytes. Our tests: nothing of the text is lost.
+```
+
+**A web page** waits for your yes, because something is missing afterwards. Until then you get it back as it was:
+
+```console
+$ setsuzoku paste page.html > page.md
+setsuzoku: unchanged: this is HTML, and html-to-markdown.pasted-page waits for your yes. Whole jobs cost 45% less with it, a typical one 42% less, and in our tests 12 of 568 link addresses and 8 of 1,002 paragraph starts are missing. If you want it: setsuzoku accept 'html-to-markdown.pasted-page: 12 of 568 link addresses and 8 of 1,002 paragraph starts are missing'
+```
+
+**To say yes,** copy the end of that line:
+
+```console
+$ setsuzoku accept 'html-to-markdown.pasted-page: 12 of 568 link addresses and 8 of 1,002 paragraph starts are missing'
+html-to-markdown.pasted-page is on: you accepted that 12 of 568 link addresses and 8 of 1,002 paragraph starts are missing.
+It counts from the next `paste` on.
+$ setsuzoku paste page.html > page.md
+setsuzoku: HTML, by html-to-markdown.pasted-page: 69% shorter, 63245 to 19447 bytes. In our tests of this way 12 of 568 link addresses and 8 of 1,002 paragraph starts are missing.
+```
+
+The percent in these lines is the length of your text. A whole job costs less by another number, which stands in the tables above. `setsuzoku accept --not html-to-markdown.pasted-page` takes the yes back.
+
+**From the clipboard:** copy, run `setsuzoku paste --clipboard`, paste. This was tested only with stand-ins for the clipboard, and never with a real one.
+
+</details>
+
 <a id="what-it-is"></a>
 
 <picture>
@@ -99,7 +204,7 @@ Many tools promise to save tokens for AI coding agents; some do it only for one 
 </details>
 
 <!-- made: counts -->
-**4** on · **6** ask you first · **7** wait for a last proof · **43** left alone
+**4** on · **6** ask you first · **11** wait for a last proof · **47** left alone
 <!-- /made -->
 
 <details>
@@ -111,7 +216,7 @@ Many tools promise to save tokens for AI coding agents; some do it only for one 
 | **On** | proven | pasted JSON as tables, nothing lost; jq on pasted JSON; Graphify for "how does this reach that?"; Graphify for "what breaks when this changes?" |
 | **Asks you first** | it leaves something out, and whole jobs were still cheaper and as good | a web page as plain text; a pasted web page as plain text; html-to-markdown on a web page; html-to-markdown on a pasted web page; esbuild on pasted JavaScript; Claude Code with only Bash, Edit, Read and Write |
 | **Waits for a last proof** | proven on the command, and not in whole jobs | jq on a JSON file; `find` with short paths; a short `git log`; a short `git show`; a short `git status`; a short `wc -l` |
-|  | Claude reads it as well, and no saving in whole jobs is proven | `git blame` with each commit once |
+|  | Claude reads it as well, and no saving in whole jobs is proven | `git blame` with each commit once; `git diff` with sign and line number once for each block; `git show` with sign and line number once for each block; `find` with each folder once; `ls` with names beside each other |
 | **Left alone** | it loses something | ast-grep on a Python file; esbuild on a JavaScript file; esbuild on a JavaScript file (only spacing and comments); the sentence "Follow YAGNI principles, and prefer one-liner solutions"; rtk for `find`; rtk for `git diff`; rtk for `git log`; rtk for `git show`; rtk for `ls` |
 |  | no saving is proven | yq 4.55.1 to read a JSON file (42% more to read); Graphify for "who calls this?"; codemod 2.2.1 to make the same change in many places (whole jobs cost 4% more); comby 1.9.0 to make the same change in many places (whole jobs cost 18% more); serena 2.1.0 to find who calls a function (whole jobs cost 18% more); tokensave 7.19.1 to find who calls a function (whole jobs cost 34% more); serena 2.1.0 to ask how a code base hangs together (whole jobs cost 21% more); tokensave 7.19.1 to ask how a code base hangs together (whole jobs cost 26% more); the skill caveman (whole jobs cost 3% more); the skill ponytail (3% off whole jobs can be luck); difftastic for `git diff` in two columns (56% more to read); difftastic for `git diff` in one column (34% more to read); rtk for `diff` (the output is as long); rtk for `grep` (15% less to read can be luck); rtk for `cat` (the output is as long) |
 |  | it is not proven to remember better | ai-memory 3.8.1 to remember what an earlier session learned |
@@ -120,7 +225,7 @@ Many tools promise to save tokens for AI coding agents; some do it only for one 
 |  | our own way, and fewer whole jobs were right with it | Claude Code without four unused tools, and its own skills listed by name |
 |  | a simpler way is as good | TOON for a JSON file; TOON for pasted JSON; rtk for `git status` |
 |  | its win could be luck | a short `git diff`; `git grep` for `grep -rn`; a short `ls -R` |
-|  | not tested | a web page without its markup, texts and addresses kept; a pasted web page without its markup, texts and addresses kept; the skill megacave; the skill ultracave; `git diff` with sign and line number once for each block; `git show` with sign and line number once for each block; `find` with each folder once; `ls` with names beside each other; rtk for `git branch` |
+|  | not tested | a web page without its markup, texts and addresses kept; a pasted web page without its markup, texts and addresses kept; the skill megacave; the skill ultracave; `wc -l` without the column; `git log` with one line above each message; short forms in a line of several commands; `git ls-files` with each folder once; rtk for `git branch`; `git grep` with each path once; `grep` with each path once; `rg` with each path once; `git status --short` with each folder once |
 <!-- /made -->
 
 In brackets stands what the test measured. `setsuzoku list` says the same for the tools that you have, with the short names that the commands need. [All results, also the bad ones](docs/TABLES.md).
@@ -156,92 +261,13 @@ For these commands a way is proven shorter and loses nothing:
 - **They wait, and are off.** Nobody has proven yet that a whole job with Claude gets cheaper or stays as good. All such ways together take at most <!-- made: most -->1.4%<!-- /made --> off a usual job.
 - **You want them now?** `setsuzoku policy commands` turns them on, and `setsuzoku back` takes it back.
 
-**One more way, which Claude reads as well:** `blame.lines`. In [a test](https://github.com/versatile-sh/ai-tool-bench/blob/main/sessions/short-outputs-result/README.md) every answer about `git blame` was right from the short form, 60 of 60. It says nothing about money, so it stays off until you say `setsuzoku switch blame.lines on`. `lists.find`, `lists.ls`, `changes.diff` and `changes.show` were in the same test, and their programs have changed since: no test has read them as they are now, so they say nothing about it until they are measured again.
+**Five more ways, which Claude reads as well:** `lists.find`, `lists.ls`, `changes.diff`, `changes.show` and `blame.lines`. The first four passed [a test](https://github.com/versatile-sh/ai-tool-bench/blob/main/sessions/short-outputs-again-result/README.md) with 34 public projects, and `git blame` passed [an earlier one](https://github.com/versatile-sh/ai-tool-bench/blob/main/sessions/short-outputs-result/README.md). Claude answered questions about one output. Neither test says anything about the price or the time of a whole job, so all five stay off until you say, for example, `setsuzoku switch lists.find on`.
 
-**Who gains from this:** people, and agents that write the plain commands. Claude Code mostly does not. In [1,266 recorded sessions](https://github.com/versatile-sh/ai-tool-bench/blob/main/docs/FUNCTIONS.md#how-often-a-wrapper-would-act) it wrote a short form of `git status` by itself, 349 of 349 times. It also joins commands in one line, and there the wrapper does not touch anything. It would have acted in one of these sessions.
+**Six new ways, which Claude has not read in a test:** `search` for `grep`, `git grep` and `rg`, `history.log`, `paths.ls-files`, `status.status`, `counts.wc`, and `joined.lines` for a line of several commands. Each output can be made again from its short form byte for byte, and Setsuzoku does that in every call before Claude gets the text. On 26 public projects and one of ours a typical output had 9% to 42% fewer tokens, counted with o200k, which is not the count of Claude ([the exam](flavors/EXAM.md#search-history-paths-and-lines-of-several-commands-2026-12-28)). Whether Claude answers as well from them is not tested, and no saving in whole jobs is proven, so they are off.
+
+**Who gains from this:** people, and agents that write the plain commands. Claude Code mostly does not. In [1,266 recorded sessions](https://github.com/versatile-sh/ai-tool-bench/blob/main/docs/FUNCTIONS.md#how-often-a-wrapper-would-act) it wrote a short form of `git status` by itself, 349 of 349 times. It also joins commands in one line, and there the wrapper does not touch anything unless you turn on `joined.lines`, which is newer than this count. It would have acted in one of these sessions.
 
 Everything else stays untouched. [All results, also the bad ones](docs/TABLES.md), are on a page of their own.
-
-</details>
-
-<a id="install"></a>
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/section-the-first-minute-dark.svg">
-  <img src="docs/assets/section-the-first-minute-light.svg" alt="Install" width="100%">
-</picture>
-
-On Linux with an x86-64 processor, this downloads the newest release, checks its SHA-256, unpacks it into a folder of its own and runs it once:
-
-```sh
-from=https://github.com/versatile-sh/setsuzoku/releases/latest/download
-curl -fsSL -O $from/setsuzoku-linux-x86_64.tar.gz -O $from/checksums.txt &&
-  sha256sum --check --ignore-missing checksums.txt &&
-  mkdir -p setsuzoku && tar -xzf setsuzoku-linux-x86_64.tar.gz -C setsuzoku &&
-  ./setsuzoku/setsuzoku --version
-```
-
-Then copy `setsuzoku/setsuzoku` into a folder of your `PATH`. The folder also holds the descriptions of the tools (`units/`) and the table (`table.tsv`). With [GitHub's command line](https://cli.github.com), `gh attestation verify setsuzoku-linux-x86_64.tar.gz --repo versatile-sh/setsuzoku` shows that this repository built the file.
-
-This works from the first release on. Until then, build it: you need Docker, and `./build.sh` makes the file `dist/setsuzoku`. It is not on crates.io, npm or Homebrew.
-
-**One real run,** on 24 December 2026: a tool, the table, then a pasted JSON file gets shorter.
-
-```console
-$ setsuzoku unit add units/jq.toml
-jq 1.8.1 is installed, and its hash is right. Licence MIT, https://github.com/jqlang/jq
-Functions: jq.json-compact, jq.pasted-json
-$ setsuzoku table use tables/today.tsv
-$ setsuzoku paste data.json > short.json
-setsuzoku: JSON, by jq.pasted-json: 37% shorter, 13863 to 8739 bytes. Our tests: nothing of the text is lost.
-```
-
-<details>
-<summary><b>The whole first minute: a web page, your yes, the clipboard</b></summary>
-
-Long data, code or web pages that you hand to an AI cost money each time it reads them. `paste` makes them shorter first. The lines below come from a real run on 24 December 2026; `data.json` and `page.html` are a list of browser versions and a page of documentation.
-
-**Take the first tools and the table,** from this folder. In the folder of a release the table is `table.tsv`, not `tables/today.tsv`:
-
-```console
-$ setsuzoku unit add units/jq.toml
-jq 1.8.1 is installed, and its hash is right. Licence MIT, https://github.com/jqlang/jq
-Functions: jq.json-compact, jq.pasted-json
-$ setsuzoku unit add units/html-to-markdown.toml
-html-to-markdown 2.5.3 is installed, and its hash is right. Licence MIT, https://github.com/JohannesKaufmann/html-to-markdown
-Functions: html-to-markdown.page, html-to-markdown.pasted-page
-$ setsuzoku table use tables/today.tsv
-```
-
-The last line also prints what this table turns on, and why.
-
-**JSON** gets shorter without another question, because our tests found nothing missing:
-
-```console
-$ setsuzoku paste data.json > short.json
-setsuzoku: JSON, by jq.pasted-json: 37% shorter, 13863 to 8739 bytes. Our tests: nothing of the text is lost.
-```
-
-**A web page** waits for your yes, because something is missing afterwards. Until then you get it back as it was:
-
-```console
-$ setsuzoku paste page.html > page.md
-setsuzoku: unchanged: this is HTML, and html-to-markdown.pasted-page waits for your yes. Whole jobs cost 45% less with it, a typical one 42% less, and in our tests 12 of 568 link addresses and 8 of 1,002 paragraph starts are missing. If you want it: setsuzoku accept 'html-to-markdown.pasted-page: 12 of 568 link addresses and 8 of 1,002 paragraph starts are missing'
-```
-
-**To say yes,** copy the end of that line:
-
-```console
-$ setsuzoku accept 'html-to-markdown.pasted-page: 12 of 568 link addresses and 8 of 1,002 paragraph starts are missing'
-html-to-markdown.pasted-page is on: you accepted that 12 of 568 link addresses and 8 of 1,002 paragraph starts are missing.
-It counts from the next `paste` on.
-$ setsuzoku paste page.html > page.md
-setsuzoku: HTML, by html-to-markdown.pasted-page: 69% shorter, 63245 to 19447 bytes. In our tests of this way 12 of 568 link addresses and 8 of 1,002 paragraph starts are missing.
-```
-
-The percent in these lines is the length of your text. A whole job costs less by another number, which stands in the tables above. `setsuzoku accept --not html-to-markdown.pasted-page` takes the yes back.
-
-**From the clipboard:** copy, run `setsuzoku paste --clipboard`, paste. This was tested only with stand-ins for the clipboard, and never with a real one.
 
 </details>
 
@@ -267,7 +293,7 @@ The percent in these lines is the length of your text. A whole job costs less by
 - **Tools stay the originals.** We copy no code and change nothing in them. Each has its own licence; the list is in the [design](docs/DESIGN.md#licences).
 - **It is no sandbox.** Tools run with your rights, and we do not check their code. [SECURITY.md](SECURITY.md) says more, and where to report a hole.
 
-Linux on x86-64 is the only system that we tried.
+Linux is the only system that it runs on. We work on x86-64; on arm64 the same tests run before each release.
 
 </details>
 
@@ -289,7 +315,7 @@ setsuzoku setup --yes    # makes it
 setsuzoku removal --yes  # takes it back, byte for byte
 ```
 
-Your command always runs first, unchanged, under your own rules. If a tool is proven for it, Claude then reads the shorter text of the tool. So no new question about permission comes up. Commands with a pipe, a variable or a star are left alone. Today no tool is on for a command by itself, so this counts for the ways that you turn on. A running session keeps its choices; a change counts from the next one.
+Your command always runs first, unchanged, under your own rules. If a tool is proven for it, Claude then reads the shorter text of the tool. So no new question about permission comes up. Commands with a pipe, a variable or a star, and several commands in one line, are left alone, unless you turn on `joined.lines`. Today no tool is on for a command by itself, so this counts for the ways that you turn on. A running session keeps its choices; a change counts from the next one.
 
 **Start Claude Code without tools that you do not need:** Claude Code sends the description of each built-in tool with every session. `setsuzoku claude` starts it with your words as they are, and can shorten this in two ways. We tried both in 41 jobs, 142 sessions for each way and 142 without one. A skill or a setting of your own stays as it is, and until you choose a way the command is plain `claude`. A tool that you name on the command line always stays. If you like it: `alias claude='setsuzoku claude'`.
 
@@ -307,7 +333,29 @@ Your command always runs first, unchanged, under your own rules. If a tool is pr
 | `setsuzoku tested` | the results about tools that are not installed here |
 | `setsuzoku sentences` | sentences for your own instructions that are proven to help; today there is none. You put them there yourself, never the program |
 
-**What it did for you:** `setsuzoku page` opens one page from a small ledger in `~/.setsuzoku`, with what got shorter and where a way did not help. The ledger holds only times, sizes and names of ways, never a text, a path or a command line, and it is never sent anywhere. `setsuzoku ledger off` stops it and `setsuzoku ledger clear` empties it.
+**What it did for you:** `setsuzoku gain` says it in a few lines, and `setsuzoku gain --json` says it to a program:
+
+```console
+$ setsuzoku gain
+Today     1 of 2 calls got shorter: 12,000 to 8,000 bytes, 33% less, about 1,000 tokens less
+All time  3 of 7 calls got shorter: 36,000 to 19,000 bytes, 47% less, about 4,250 tokens less
+Best      jq.pasted-json, 16,000 bytes less in all
+No help   lists.find, the original was given in 4 of 5 calls
+Left out  1 of 8 calls, because the size of the original is not known
+Tokens are an estimate, 4 bytes to a token. More: setsuzoku page
+```
+
+These numbers are invented, from a test. No line speaks of money, because only tests of whole jobs measure that. `setsuzoku page` opens one page with every way. Both read a small ledger in `~/.setsuzoku`, which holds only times, sizes and names of ways, never a text, a path or a command line, and is never sent anywhere. `setsuzoku ledger off` stops it and `setsuzoku ledger clear` empties it.
+
+**What the ledger takes on disk:** about 46 bytes for each call that a way handled, so 1,000 calls are 46 KB. At 1 MiB, after about 22,800 calls, older calls are added up by day, and the file is small again: 27 KB in our measurement. The page beside it takes about 9 KB.
+
+**In the status line of Claude Code,** if you want it. It is off, and Setsuzoku never writes this setting, because Claude Code has room for only one status line and it may be yours. Without one, add this to `~/.claude/settings.json`:
+
+```json
+"statusLine": { "type": "command", "command": "setsuzoku gain --line" }
+```
+
+With a script of your own, add the line `setsuzoku gain --line` at its end. It prints, for example, `setsuzoku: 33% less to read in 2 calls today`, and nothing on a day without a call. It needs `setsuzoku` in your own `PATH`.
 
 **Sentences at the end of a request.** After your yes, a request that ends with `+NAME` also tells Claude one sentence. All are off until then. `+holes` asks it to repair the security holes that are already there, `+defects` to name only real defects with an input and a wrong result, and `+decided` to note what you decided for the next session. **Nobody has tested these three in whole jobs**, so their price and their use are not known. `+attacker` is the one with a measured price, 73.5% more for a typical job. To switch one on: `setsuzoku accept 'holes: nobody has tested it in whole jobs'`, and `setsuzoku accept --not holes` takes it back.
 
@@ -382,7 +430,9 @@ Nobody writes a table by hand. New results make the table, the tables of these p
 | Command | What it does |
 | --- | --- |
 | `mise run check` | lint, all tests and Semgrep, before every push |
-| `./build.sh` | builds `dist/setsuzoku` and the archive for the installer, in a container |
+| `./build.sh` | builds `dist/setsuzoku` and the archives for x86-64 and arm64, in a container |
+| `mise run packages` | builds the files of a release, packs them for npm, Claude Code and Homebrew, and tries them in clean containers |
+| `bench/plugin.sh CLAUDE FAKEMODEL` | the plugin in the real Claude Code, from `marketplace add` to `uninstall`, without a way out to the internet |
 | `./demo/run.sh` | shows two **invented** tables and two invented tools in an empty folder: one goes off, another goes on, without a new build |
 | `bench/claude.sh CLAUDE FAKEMODEL` | the real Claude Code in a container without network, with a scripted model |
 | `bench/all-tools.sh CLAUDE FAKEMODEL FOLDER` | the same with every tool installed: only what is on may change an output |

@@ -20,6 +20,7 @@ flags = ["-name", "-iname", "-path", "-type", "-not", "-o", "-prune", "-print", 
 output = { kind = "text", least = 200, most = 200000 }
 call = ["{unit}/lists", "find"]
 back = ["{unit}/lists", "find", "--back"]
+read = { test = "short-outputs-again" }
 
 [[function]]
 name = "ls"
@@ -32,4 +33,4 @@ flags = ["-l", "-a", "-A", "-1", "-la", "-al", "-lA", "-R"]
 output = { kind = "text", least = 60, most = 200000 }
 call = ["{unit}/lists", "ls"]
 back = ["{unit}/lists", "ls", "--back"]
-read = { test = "short-outputs" }
+read = { test = "short-outputs-again" }

@@ -2,11 +2,12 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 name=$(sed -n 's/^name = "\(.*\)"$/\1/p' "$here/Cargo.toml")
+archive=$name-linux-$(uname -m).tar.gz
 place=$(mktemp -d)
 unset XDG_DATA_HOME "$(echo "$name" | tr '[:lower:]' '[:upper:]')_HOME"
 trap 'rm -rf "$place"' EXIT
 mkdir "$place/home" "$place/release"
-cp "$here/dist/$name-linux-x86_64.tar.gz" "$here/dist/checksums.txt" "$place/release/"
+cp "$here/dist/$archive" "$here/dist/checksums.txt" "$place/release/"
 
 install() { env HOME="$place/home" INSTALL_FROM="file://$1" PATH="$place/home/.local/bin:$PATH" sh "$here/install.sh"; }
 wrong() {
@@ -16,11 +17,16 @@ wrong() {
 
 mkdir "$place/changed"
 cp "$place/release/"* "$place/changed/"
-printf x >> "$place/changed/$name-linux-x86_64.tar.gz"
+printf x >> "$place/changed/$archive"
 if install "$place/changed" 2> "$place/said"; then wrong "a changed download was installed"; fi
 grep -q "has not the hash" "$place/said" || wrong "a changed download gets another message"
 if install "$place/nothing" 2> "$place/said"; then wrong "a missing release was installed"; fi
 grep -q "there is no file at" "$place/said" || wrong "a missing release gets another message"
+mkdir "$place/other"
+printf '#!/bin/sh\necho Darwin\n' > "$place/other/uname"
+chmod +x "$place/other/uname"
+if env HOME="$place/home" PATH="$place/other:$PATH" sh "$here/install.sh" 2> "$place/said"; then wrong "it installs on a Mac"; fi
+grep -q "there is no program for Darwin" "$place/said" || wrong "another system gets another message"
 [ -z "$(ls -A "$place/home")" ] || wrong "a failed installation left something behind"
 
 install "$place/release" > "$place/said"

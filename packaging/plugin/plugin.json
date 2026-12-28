@@ -1,0 +1,9 @@
+{
+  "name": "setsuzoku",
+  "version": "0.0.0",
+  "description": "Claude reads the shorter output of a command where a tool is proven for it, and otherwise nothing changes",
+  "author": { "name": "Versatile", "url": "https://github.com/versatile-sh" },
+  "homepage": "https://github.com/versatile-sh/setsuzoku",
+  "repository": "https://github.com/versatile-sh/setsuzoku",
+  "license": "MIT"
+}

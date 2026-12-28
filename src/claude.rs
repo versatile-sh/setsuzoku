@@ -36,6 +36,20 @@ pub fn hook(which: &str) {
     }
 }
 
+/// Answers a hook of the plugin, unless the settings hold the hooks of `setup` too. Then those answer alone.
+pub fn hook_of_plugin(which: &str) {
+    let set_up = load(&settings_folder().join("settings.json")).is_ok_and(|(_, settings)| {
+        let entries = settings["hooks"]["SessionStart"].as_array();
+        entries.into_iter().flatten().filter(|entry| ours(entry)).any(|entry| {
+            let commands = entry["hooks"].as_array().into_iter().flatten().filter_map(|hook| hook["command"].as_str());
+            commands.map(Path::new).any(|program| program.file_name() == Some(NAME.as_ref()) && program.is_file())
+        })
+    });
+    if !set_up {
+        hook(which);
+    }
+}
+
 /// Fixes the plan of a session at its start. Then the one session function speaks, and the tool with a map.
 fn start(store: &Store, news: &Value, input: &[u8]) -> Option<Vec<u8>> {
     let plan = store.plan(&store.pin(news["session_id"].as_str()?)?)?;
@@ -66,9 +80,17 @@ fn after(store: &Store, news: &Value) -> Option<Value> {
         return None;
     }
     let plan = store.plan(&store.pinned(news["session_id"].as_str()?)?)?;
-    let words = shell::simple(news["tool_input"]["command"].as_str()?)?;
-    let words: Vec<&[u8]> = words.iter().map(Vec::as_slice).collect();
-    let function = &plan.functions[plan::decide(&plan, &words)?];
+    let line = news["tool_input"]["command"].as_str()?;
+    let words = shell::simple(line).unwrap_or_default();
+    let mut words: Vec<&[u8]> = words.iter().map(Vec::as_slice).collect();
+    let function = match plan::decide(&plan, &words) {
+        Some(place) => &plan.functions[place],
+        None => {
+            let function = plan::for_line(&plan, &words)?;
+            words = vec![line.as_bytes()];
+            function
+        }
+    };
     let response = &news["tool_response"];
     let output = response["stdout"].as_str().filter(|_| is_plain(response))?;
     let slow = news["duration_ms"].as_u64().is_some_and(|took| took > LONGEST_AGAIN_MS);
@@ -153,8 +175,19 @@ fn entry(own: &str, which: &str, tools: &str) -> Value {
 }
 
 fn own_path() -> Result<String> {
-    let own = std::env::current_exe().doing("cannot find this program")?;
+    let own = lasting(std::env::current_exe().doing("cannot find this program")?);
     Ok(own.to_str().ok_or("the path of this program is not plain text")?.into())
+}
+
+/// Homebrew keeps each version in a folder of its own and takes the old one away. Its folder `opt` always leads to the
+/// one in use, so the settings name that one.
+fn lasting(own: PathBuf) -> PathBuf {
+    let words: Vec<_> = own.iter().collect();
+    let Some(cellar) = words.iter().position(|word| *word == "Cellar") else { return own };
+    let (before, after) = (&words[..cellar], &words[cellar + 1..]);
+    let [formula, _version, rest @ ..] = after else { return own };
+    let kept: PathBuf = before.iter().copied().chain(["opt".as_ref(), *formula]).chain(rest.iter().copied()).collect();
+    if kept.canonicalize().is_ok_and(|real| real == own) { kept } else { own }
 }
 
 fn add(settings: &mut Value, path: &Path, event: &str, entry: Value) -> Result<()> {

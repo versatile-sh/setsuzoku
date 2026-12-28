@@ -1,0 +1,46 @@
+unit = "search"
+version = "0.3.0"
+licence = "MIT"
+home = "https://github.com/versatile-sh/setsuzoku"
+files = ["search"]
+
+[source]
+kind = "file"
+url = "{release}/setsuzoku-search-linux-x86_64"
+hash = "d5bd9338eec4c875fc15c5d9d5217494fdfb532f5b6c6e0f69cdaf6d7e1d6387"
+
+[[function]]
+name = "grep"
+title = '`grep` with each path once'
+what = "found lines below the path of their file, nothing lost"
+category = "Command output"
+way = "filter"
+command = ["grep"]
+flags = ["-r", "-n", "-R", "-H", "-E", "-F", "-w", "-i", "-I", "-A", "-B", "-C", "-e", "-rn", "-nr", "-Rn", "-nH", "-rE", "-rF", "-ri", "-rw", "-rnE", "-rnF", "-rni", "-rnw", "-rnI", "-rniE", "-rnEi", "-rnwE", "--"]
+output = { kind = "text", least = 60, most = 200000 }
+call = ["{unit}/search"]
+back = ["{unit}/search", "--back"]
+
+[[function]]
+name = "git-grep"
+title = '`git grep` with each path once'
+what = "found lines below the path of their file, nothing lost"
+category = "Command output"
+way = "filter"
+command = ["git", "grep"]
+flags = ["-n", "-E", "-F", "-G", "-P", "-w", "-i", "-I", "-A", "-B", "-C", "-e", "-nE", "-nF", "-nP", "-ni", "-nw", "-nwE", "-niE", "-nEi", "--untracked", "--"]
+output = { kind = "text", least = 60, most = 200000 }
+call = ["{unit}/search"]
+back = ["{unit}/search", "--back"]
+
+[[function]]
+name = "rg"
+title = '`rg` with each path once'
+what = "found lines below the path of their file, nothing lost"
+category = "Command output"
+way = "filter"
+command = ["rg"]
+flags = ["-n", "-F", "-w", "-i", "-S", "-A", "-B", "-C", "-e", "-t", "-g", "-ni", "-nw", "-nF", "--hidden", "--no-heading", "--"]
+output = { kind = "text", least = 60, most = 200000 }
+call = ["{unit}/search"]
+back = ["{unit}/search", "--back"]
