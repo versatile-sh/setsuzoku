@@ -16,6 +16,8 @@ const NEWEST_KEPT: usize = 200;
 const LONGEST_WAIT: Duration = Duration::from_millis(50);
 const BETWEEN_PAGES: Duration = Duration::from_secs(2);
 const EARLIER: &str = "earlier";
+/// An estimate, and every place that uses it says so.
+pub const BYTES_TO_A_TOKEN: u64 = 4;
 
 /// How a handled call ended.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -103,6 +105,28 @@ impl Sum {
 pub struct Ledger {
     pub days: BTreeMap<(String, String), Sum>,
     pub calls: Vec<Call>,
+}
+
+impl Ledger {
+    /// Everything of each way, added up.
+    pub fn ways(&self) -> BTreeMap<&str, Sum> {
+        let mut ways: BTreeMap<&str, Sum> = BTreeMap::new();
+        for ((_, way), sum) in &self.days {
+            ways.entry(way).or_default().join(sum);
+        }
+        for call in &self.calls {
+            ways.entry(&call.way).or_default().add(call);
+        }
+        ways
+    }
+
+    /// Everything of one local day, added up.
+    pub fn of_day(&self, day: &str) -> Sum {
+        let mut all = Sum::default();
+        self.days.iter().filter(|((of, _), _)| of == day).for_each(|(_, sum)| all.join(sum));
+        self.calls.iter().filter(|call| day_and_clock(call.time).0 == day).for_each(|call| all.add(call));
+        all
+    }
 }
 
 /// Keeps one line about a call, and brings the page up to date in the background.

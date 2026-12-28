@@ -305,6 +305,7 @@ impl Unit {
             "{command}" => command.clone(),
             "{rest}" => String::new(),
             "{file}" => "FILE".into(),
+            "{line}" => "LINE".into(),
             other => other.rsplit('/').next().unwrap_or(other).into(),
         });
         words.filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" ")
@@ -497,6 +498,9 @@ impl Entry {
         if self.way == "start" {
             return START.into();
         }
+        if self.way == "line" {
+            return "several commands".into();
+        }
         let ending = self.endings.first().map(|e| format!(" FILE{e}"));
         self.command.join(" ") + &ending.unwrap_or_default()
     }
@@ -510,11 +514,12 @@ impl Entry {
         match self.way.as_str() {
             "instead" => Ok(Way::Instead),
             "filter" => Ok(Way::Filter),
+            "line" => Ok(Way::Line),
             "session" => Ok(Way::Session),
             "question" => Ok(Way::Question),
             "start" => Ok(Way::Start),
             "paste" => Ok(Way::Paste),
-            other => Err(format!("{other}: a function works instead, filter, session, question, start or paste")),
+            other => Err(format!("{other}: a function works instead, filter, line, session, question, start or paste")),
         }
     }
 
@@ -564,8 +569,12 @@ impl Entry {
         if !self.text.is_empty() && (!speaks || !self.env.is_empty()) {
             return Err("only a session function speaks a text, and then it calls nothing".into());
         }
-        let taken = ["{command}", "{rest}", "{file}"];
-        if !self.back.is_empty() && !matches!(way, Way::Filter | Way::Paste) {
+        let taken = ["{command}", "{rest}", "{file}", "{line}"];
+        let has_line = self.call.iter().any(|word| word == "{line}");
+        if has_line != (way == Way::Line) || has_line && self.call.iter().any(|w| taken[..3].contains(&w.as_str())) {
+            return Err("a function for a line gets the whole line as {line}, and no other function does".into());
+        }
+        if !self.back.is_empty() && !matches!(way, Way::Filter | Way::Line | Way::Paste) {
             return Err("only a function that reads a text can give it back".into());
         }
         if self.back.is_empty() && self.same.is_some() || !self.same()?.suits(kind) {
@@ -592,6 +601,9 @@ impl Entry {
             Way::Filter if self.command.is_empty() || kind.is_none() => {
                 Err("a filter needs a command and the kind and size of its output".into())
             }
+            Way::Line if !self.command.is_empty() || kind.is_none() || self.back.is_empty() => {
+                Err("a function for a line has no command, and needs the kind and size of the output and a way back".into())
+            }
             Way::Question if self.says.is_empty() || !self.command.is_empty() || kind.is_some() || !self.env.is_empty() => {
                 Err("a function for questions says when to ask the map, and has no command".into())
             }
@@ -606,7 +618,7 @@ impl Entry {
             Way::Paste if matches!(kind, Some((Kind::Text, ..))) && self.back.is_empty() => {
                 Err("nobody can check a plain text that is handed over, so such a function needs a way back".into())
             }
-            Way::Instead | Way::Filter if matches!(kind, Some((Kind::JavaScript, ..))) => {
+            Way::Instead | Way::Filter | Way::Line if matches!(kind, Some((Kind::JavaScript, ..))) => {
                 Err("nobody can see that an output is JavaScript, so only a function for text that is handed over can ask for it".into())
             }
             _ => Ok(()),
@@ -768,8 +780,28 @@ pub mod checked {
     }
 }
 
+/// The processor that a program of Linux was made for, when it is not the one of this computer.
+fn made_for_another(program: &Path) -> Option<&'static str> {
+    const MACHINES: [(u8, &str); 2] = [(62, "x86_64"), (183, "aarch64")];
+    let mut head = [0; 20];
+    std::io::Read::read_exact(&mut std::fs::File::open(program).ok()?, &mut head).ok()?;
+    let (_, name) = MACHINES.into_iter().find(|(number, _)| head.starts_with(b"\x7fELF") && head[18] == *number)?;
+    (name != std::env::consts::ARCH).then_some(name)
+}
+
 /// Writes the manifest and the hashes beside the files.
 pub fn seal(manifest: &Path, unit: &Unit, folder: &Path) -> Result<()> {
+    for file in unit.files.iter().filter(|file| !file.ends_with('/')) {
+        if let Some(other) = made_for_another(&folder.join("files").join(file)) {
+            return Err(format!(
+                "{} {} is a program for {other} processors, and this computer has {}. It is not tested for yours, so \
+                 nothing was installed",
+                unit.unit,
+                unit.version,
+                std::env::consts::ARCH
+            ));
+        }
+    }
     let bytes = std::fs::read(manifest).doing("cannot read the manifest")?;
     text::write_whole(&folder.join("unit.toml"), &bytes)?;
     text::write_whole(&folder.join("lock"), locked(unit, folder)?.as_bytes())

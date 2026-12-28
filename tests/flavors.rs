@@ -19,10 +19,14 @@ fn tool(script: &'static str) -> Tool<'static> {
 }
 
 fn reads(home: &Home, output: &str) -> Option<String> {
+    after(home, "show", output, "")
+}
+
+fn after(home: &Home, line: &str, output: &str, stderr: &str) -> Option<String> {
     let session = json!({"session_id": "s", "source": "startup"});
     home.hook("start", &session.to_string());
-    let news = json!({"session_id": "s", "cwd": home.path("work"), "tool_name": "Bash", "tool_input": {"command": "show"},
-        "tool_response": {"stdout": output, "stderr": "", "interrupted": false, "isImage": false}});
+    let news = json!({"session_id": "s", "cwd": home.path("work"), "tool_name": "Bash", "tool_input": {"command": line},
+        "tool_response": {"stdout": output, "stderr": stderr, "interrupted": false, "isImage": false}});
     let answer = home.hook("after", &news.to_string());
     let answer: Value = serde_json::from_str(&answer).ok()?;
     Some(answer["hookSpecificOutput"]["updatedToolOutput"]["stdout"].as_str().unwrap().into())
@@ -39,6 +43,39 @@ fn a_short_text_is_used_only_when_it_makes_the_original_again() {
     home.command("show", &format!("printf '%s\\n' '{}'", trap.replace('\n', "' '")));
     assert_eq!(home.run(&["show"]).stdout, format!("{trap}\n").as_bytes(), "`same` in the original would be lost");
     assert_eq!(reads(&home, trap), None);
+}
+
+/// Says `same`, and the line that it got in place of the last word of the output.
+const LINE: &str = r#"case $1 in
+    back) awk '$0 == "same" { print last; next } { last = $0; print }' ;;
+    *) printf %s "$2" > "$HOME/line"; awk '$0 == last { print "same"; next } { last = $0; print }' ;;
+esac"#;
+const LINE_ENTRY: &str = "way = \"line\"\noutput = { kind = \"text\", least = 1, most = 9000 }\n\
+                          call = [\"{unit}/tool\", \"line\", \"{line}\"]\nback = [\"{unit}/tool\", \"back\"]";
+
+#[test]
+fn a_function_for_a_line_gets_the_whole_line_and_its_output() {
+    let home = Home::with(&Tool { name: "lines", script: LINE, entry: LINE_ENTRY });
+    let output = "a long line\na long line\nb";
+    for line in ["show; ls 'a b' && echo \"$HOME\"", "show", "for a in 1 2; do show; done\nshow | head"] {
+        assert_eq!(after(&home, line, output, "").as_deref(), Some("a long line\nsame\nb"), "{line}");
+        assert_eq!(std::fs::read_to_string(home.path("home/line")).unwrap(), line);
+    }
+    assert_eq!(after(&home, "show; ls", output, "ls: no such file"), None, "something went wrong");
+    assert_eq!(after(&home, "show; ls", "same\na long line\na long line", ""), None, "it does not come back");
+    assert_eq!(home.run(&["show"]).status.code(), Some(127), "it changes no command before it runs");
+}
+
+#[test]
+fn a_function_for_the_command_comes_before_one_for_a_line() {
+    let home = Home::with(&Tool { name: "lines", script: LINE, entry: LINE_ENTRY });
+    let shorter = "[ \"$1\" = back ] && { sed 's/^x$/a long line/'; exit; }\nsed 's/^a long line$/x/'";
+    let (manifest, file) = home.manifest(&Tool { name: "own", script: shorter, entry: ENTRY }, "1.0");
+    home.say(&["unit", "add", text(&manifest), "--from", text(&file)]);
+    home.say(&["switch", "own.f", "on"]);
+    let output = "a long line\na long line\nb";
+    assert_eq!(after(&home, "show", output, "").as_deref(), Some("x\nx\nb"));
+    assert_eq!(after(&home, "show; true", output, "").as_deref(), Some("a long line\nsame\nb"));
 }
 
 #[test]
@@ -171,6 +208,12 @@ fn a_description_that_mixes_them_up_is_refused() {
         (format!("{session}text = \"tool\"\nenv = {{ A = \"b\" }}"), "then it calls nothing"),
         (format!("{ENTRY}\ntext = \"tool\""), "only a session function speaks a text"),
         (format!("{session}call = [\"{{unit}}/tool\"]\nback = [\"cat\"]"), "only a function that reads a text"),
+        (LINE_ENTRY.replace("\"{line}\"", "\"x\""), "gets the whole line as {line}"),
+        (LINE_ENTRY.replace("\"line\", \"{line}\"", "\"{command}\", \"{line}\""), "gets the whole line as {line}"),
+        (ENTRY.replace("[\"{unit}/tool\"]", "[\"{unit}/tool\", \"{line}\"]"), "gets the whole line as {line}"),
+        (LINE_ENTRY.split("\nback").next().unwrap().into(), "a function for a line has no command"),
+        (format!("{LINE_ENTRY}\ncommand = [\"show\"]"), "a function for a line has no command"),
+        (LINE_ENTRY.replace("\"back\"", "\"{line}\""), "gets the short text alone"),
         (ENTRY.replace("\"back\"", "\"{command}\""), "gets the short text alone"),
         (ENTRY.replace("\"back\"", "\"--in={file}\""), "gets the short text alone"),
         (format!("{ENTRY}\nsame = \"json\""), "only JSON that comes back"),

@@ -10,6 +10,8 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 const FORM: &str = "ai-tool-bench-best/1";
+/// The tests of reading. The benchmark keeps each one in `sessions/NAME-result`.
+pub const READINGS: [&str; 2] = ["short-outputs", "short-outputs-again"];
 const NAMED_LOSS: &str = "named_loss";
 const CANDIDATE: &str = "candidate";
 /// The reason and the wait of a way of our own that is left to a person, whatever the numbers are.
@@ -251,7 +253,7 @@ fn changed(typical: f64, total: f64) -> Change {
 pub fn make_table(source: &Path, units: &[Unit]) -> Result<Table> {
     let place = if source.is_dir() { source.join("best.json") } else { source.to_path_buf() };
     let bytes = std::fs::read(&place).doing(format!("cannot read {}", place.display()))?;
-    follow(&bytes, most(&place)?, &reading(&place)?, units).doing(place.display())
+    follow(&bytes, most(&place)?, &readings(&place)?, units).doing(place.display())
 }
 
 /// Notes for each proven way for pasted text which other ways were beside it in its test and are not on there.
@@ -309,19 +311,22 @@ struct Asked {
     reads_as_well: bool,
 }
 
-#[derive(Default, Deserialize)]
+#[derive(Deserialize)]
 struct Reading {
     test: String,
     commands: Vec<Asked>,
 }
 
 /// Reads whether Claude answers as well from our short forms. The benchmark keeps it beside its results.
-fn reading(best: &Path) -> Result<Reading> {
-    let place = best.parent().and_then(Path::parent).map(|root| root.join("sessions/short-outputs-result/result.json"));
-    let Some((place, bytes)) = place.and_then(|place| std::fs::read(&place).ok().map(|bytes| (place, bytes))) else {
-        return Ok(Reading::default());
-    };
-    serde_json::from_slice(&bytes).doing(place.display())
+fn readings(best: &Path) -> Result<Vec<Reading>> {
+    let Some(root) = best.parent().and_then(Path::parent) else { return Ok(Vec::new()) };
+    let mut all = Vec::new();
+    for test in READINGS {
+        let place = root.join(format!("sessions/{test}-result/result.json"));
+        let Ok(bytes) = std::fs::read(&place) else { continue };
+        all.push(serde_json::from_slice(&bytes).doing(place.display())?);
+    }
+    Ok(all)
 }
 
 impl Reading {
@@ -352,7 +357,7 @@ impl Reading {
     }
 }
 
-fn follow(bytes: &[u8], whole: Option<String>, reading: &Reading, units: &[Unit]) -> Result<Table> {
+fn follow(bytes: &[u8], whole: Option<String>, readings: &[Reading], units: &[Unit]) -> Result<Table> {
     let best: Best = serde_json::from_slice(bytes).doing("this file is broken")?;
     if best.schema != FORM {
         return Err(format!("this file has the form {}, and {FORM} is needed", best.schema));
@@ -390,15 +395,17 @@ fn follow(bytes: &[u8], whole: Option<String>, reading: &Reading, units: &[Unit]
             let found = measured.and_then(|m| choices.get(&(m.test.as_str(), m.side.as_str())).copied());
             let pasted = found.is_some_and(|row| best.pasted.iter().any(|one| std::ptr::eq(one, row)));
             let (mut win, mut offer, mut reason, mut right) = (None, None, "no-test", None);
-            let read = reading.of(unit, entry).filter(|_| measured.is_none());
+            let read = readings.iter().find_map(|reading| Some((reading, reading.of(unit, entry)?)));
+            let read = read.filter(|_| measured.is_none());
             let win_of = |choice: &Choice| choice.win(entry.taken(), unit.shown(entry));
             let (on, why) = match (measured, found) {
-                (None, _) if read.is_some() => {
-                    let (_, name, words) = read.clone().unwrap_or_default();
-                    reason = name;
-                    (false, words)
-                }
-                (None, _) => (false, "no test has measured this call".to_string()),
+                (None, _) => match &read {
+                    Some((_, (_, name, words))) => {
+                        reason = name;
+                        (false, words.clone())
+                    }
+                    None => (false, "no test has measured this call".to_string()),
+                },
                 (Some(m), None) => (false, format!("there is no result yet of the test {}", m.test)),
                 _ if found.is_some() && pasted != entry.is_for_paste() => {
                     (false, "the test measured the text in another place: pasted by a person is one thing, printed by a command another".to_string())
@@ -452,8 +459,10 @@ fn follow(bytes: &[u8], whole: Option<String>, reading: &Reading, units: &[Unit]
                 unit_version: unit.version.clone(),
                 source: unit.source.hash.clone(),
                 on,
-                test: measured.map_or(if read.is_some() { &reading.test } else { "-" }, |m| m.test.as_str()).into(),
-                examples: read.map_or(found.map_or(0, |choice| choice.examples), |(projects, ..)| projects).to_string(),
+                test: measured.map_or(read.as_ref().map_or("-", |(reading, _)| &reading.test), |m| &m.test).into(),
+                examples: read
+                    .map_or(found.map_or(0, |choice| choice.examples), |(_, (projects, ..))| projects)
+                    .to_string(),
                 reason: reason.into(),
                 why,
                 win,

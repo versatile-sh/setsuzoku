@@ -1559,16 +1559,44 @@ fn a_test_of_reading_gives_a_reason_and_never_switches_on() {
     let row = |hash: &str, as_well: bool| {
         let one = json!({"command": "ls", "way": "lists.ls", "program_sha256": hash, "projects": 20, "of": 60,
             "right_plain": 60, "right_short": 58, "reads_as_well": as_well});
-        let file = json!({"test": "short-outputs", "commands": [one]});
-        home.write("bench/sessions/short-outputs-result/result.json", file.to_string());
+        let file = json!({"test": "short-outputs-again", "commands": [one]});
+        home.write("bench/sessions/short-outputs-again-result/result.json", file.to_string());
         let table = home.say(&["table", "make", text(&best), "--units", text(&home.path("units"))]);
         table.lines().find(|line| line.starts_with("switch\tlists.ls\t")).unwrap().to_string()
     };
     let good = row(hash, true);
-    assert!(good.contains("\toff\tshort-outputs\t20\tread-as-well\tClaude reads it as well, so you may"), "{good}");
+    assert!(
+        good.contains("\toff\tshort-outputs-again\t20\tread-as-well\tClaude reads it as well, so you may"),
+        "{good}"
+    );
     assert!(good.contains("`ls` 58 of 60, and 60 from the plain output"), "{good}");
-    assert!(row(hash, false).contains("\toff\tshort-outputs\t20\tread-worse\t"));
+    assert!(row(hash, false).contains("\toff\tshort-outputs-again\t20\tread-worse\t"));
     assert!(row(&"0".repeat(64), true).contains("\toff\t-\t0\tno-test\t"));
+}
+
+#[test]
+fn a_unit_names_the_test_of_reading_that_it_was_asked_in() {
+    let home = Home::new();
+    let hash = |name: &str| {
+        let unit = std::fs::read_to_string(unit_of(&format!("{name}.toml"))).unwrap();
+        home.write(&format!("units/{name}.toml"), &unit);
+        unit.lines().find_map(|line| line.strip_prefix("hash = \"")).unwrap().trim_end_matches('"').to_string()
+    };
+    let (lists, blame) = (hash("lists"), hash("blame"));
+    let best = json!({"schema": "ai-tool-bench-best/1", "version": "one", "kind": "invented", "from": "a test", "choices": []});
+    let best = home.write("bench/results/best.json", best.to_string());
+    for (test, command, way, program, projects) in [
+        ("short-outputs", "git blame", "blame.lines", &blame, 20),
+        ("short-outputs-again", "find", "lists.find", &lists, 34),
+    ] {
+        let one = json!({"command": command, "way": way, "program_sha256": program, "projects": projects, "of": 60,
+            "right_plain": 60, "right_short": 60, "reads_as_well": true});
+        let file = json!({"test": test, "commands": [one]});
+        home.write(&format!("bench/sessions/{test}-result/result.json"), file.to_string());
+    }
+    let table = home.say(&["table", "make", text(&best), "--units", text(&home.path("units"))]);
+    assert!(table.contains("\toff\tshort-outputs\t20\tread-as-well\t"), "{table}");
+    assert!(table.contains("\toff\tshort-outputs-again\t34\tread-as-well\t"), "{table}");
 }
 
 #[test]

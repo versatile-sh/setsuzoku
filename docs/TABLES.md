@@ -20,14 +20,14 @@ The names are those of `setsuzoku list`.
 | What stays untouched | Why |
 | --- | --- |
 | `claude-short.four-tools`, `esbuild.pasted-js`, `html-text.page`, `html-text.pasted-page`, `html-to-markdown.page`, `html-to-markdown.pasted-page` | it leaves something out, and whole jobs were still cheaper and as good |
-| `blame.lines` | Claude reads it as well, and no saving in whole jobs is proven |
+| `blame.lines`, `changes.diff`, `changes.show`, `lists.find`, `lists.ls` | Claude reads it as well, and no saving in whole jobs is proven |
 | `ast-grep.outline`, `esbuild.js-minify`, `esbuild.js-whitespace`, `rtk.find`, `rtk.git-diff`, `rtk.git-log`, `rtk.git-show`, `rtk.ls` | it loses something |
 | `caveman.caveman`, `difftastic.git-diff`, `difftastic.git-diff-inline`, `graphify.who-calls`, `ponytail.rules`, `rtk.diff`, `rtk.grep`, `rtk.read` | no saving is proven |
 | `rtk.wc` | whole jobs do not exclude a loss |
 | `claude-short.gentle` | our own way, and fewer whole jobs were right with it |
 | `rtk.git-status`, `toon.json`, `toon.pasted-json` | a simpler way is as good |
 | `git-short.diff`, `grep-short.tree`, `ls-short.tree` | its win could be luck |
-| `caveman.megacave`, `caveman.ultracave`, `changes.diff`, `changes.show`, `lists.find`, `lists.ls`, `page.page`, `page.pasted-page`, `rtk.git-branch` | not tested |
+| `caveman.megacave`, `caveman.ultracave`, `counts.wc`, `history.log`, `joined.lines`, `page.page`, `page.pasted-page`, `paths.ls-files`, `rtk.git-branch`, `search.git-grep`, `search.grep`, `search.rg`, `status.status` | not tested |
 <!-- /made -->
 
 Every other call stays as it is, too. The program becomes your command, with the same output, errors and exit code.

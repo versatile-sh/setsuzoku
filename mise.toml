@@ -14,6 +14,14 @@ run = [
 description = "All tests: pass through, failures, signals, tables, sessions, setup, removal and the refusals of a release"
 run = ["cargo test --locked", "./release.test.sh"]
 
+[tasks.packages]
+description = "Build the files of a release, pack them for npm, Claude Code and Homebrew, and try them in clean containers"
+run = ["./build.sh", "./packaging/pack.sh", "./install.test.sh", "./packaging/pack.test.sh"]
+
+[tasks.pin]
+description = "Before a release: write the hash of the plugin into marketplace.json"
+run = ["./build.sh", "./packaging/pack.sh", "./packaging/pack.sh pin"]
+
 [tasks.semgrep]
 description = "Semgrep on the new findings since the merge base"
 run = """

@@ -1,0 +1,13 @@
+{
+  "name": "setsuzoku",
+  "version": "0.0.0",
+  "description": "Calls the AI tool that a benchmark has proven for a situation, and otherwise changes nothing",
+  "keywords": ["ai", "tokens", "claude", "claude-code", "cli"],
+  "homepage": "https://github.com/versatile-sh/setsuzoku",
+  "bugs": "https://github.com/versatile-sh/setsuzoku/issues",
+  "repository": { "type": "git", "url": "git+https://github.com/versatile-sh/setsuzoku.git" },
+  "license": "MIT",
+  "bin": { "setsuzoku": "bin/setsuzoku" },
+  "os": ["linux"],
+  "cpu": ["x64", "arm64"]
+}

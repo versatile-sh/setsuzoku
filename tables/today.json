@@ -166,6 +166,18 @@
           "why": "Claude reads it as well, and no saving in whole jobs is proven"
         },
         {
+          "id": "changes.diff",
+          "name": "`git diff` with sign and line number once for each block",
+          "category": "Command output",
+          "why": "Claude reads it as well, and no saving in whole jobs is proven"
+        },
+        {
+          "id": "changes.show",
+          "name": "`git show` with sign and line number once for each block",
+          "category": "Command output",
+          "why": "Claude reads it as well, and no saving in whole jobs is proven"
+        },
+        {
           "id": "find-short.names",
           "name": "`find` with short paths",
           "category": "Command output",
@@ -196,6 +208,18 @@
           "for": "git status",
           "why": "proven on the command, and not in whole jobs",
           "measured": "23% less to read, a typical output 30% less"
+        },
+        {
+          "id": "lists.find",
+          "name": "`find` with each folder once",
+          "category": "Command output",
+          "why": "Claude reads it as well, and no saving in whole jobs is proven"
+        },
+        {
+          "id": "lists.ls",
+          "name": "`ls` with names beside each other",
+          "category": "Command output",
+          "why": "Claude reads it as well, and no saving in whole jobs is proven"
         },
         {
           "id": "wc-short.lines",
@@ -397,14 +421,8 @@
           "why": "it loses something"
         },
         {
-          "id": "changes.diff",
-          "name": "`git diff` with sign and line number once for each block",
-          "category": "Command output",
-          "why": "not tested"
-        },
-        {
-          "id": "changes.show",
-          "name": "`git show` with sign and line number once for each block",
+          "id": "counts.wc",
+          "name": "`wc -l` without the column",
           "category": "Command output",
           "why": "not tested"
         },
@@ -435,14 +453,14 @@
           "why": "its win could be luck"
         },
         {
-          "id": "lists.find",
-          "name": "`find` with each folder once",
+          "id": "history.log",
+          "name": "`git log` with one line above each message",
           "category": "Command output",
           "why": "not tested"
         },
         {
-          "id": "lists.ls",
-          "name": "`ls` with names beside each other",
+          "id": "joined.lines",
+          "name": "short forms in a line of several commands",
           "category": "Command output",
           "why": "not tested"
         },
@@ -451,6 +469,12 @@
           "name": "a short `ls -R`",
           "category": "Command output",
           "why": "its win could be luck"
+        },
+        {
+          "id": "paths.ls-files",
+          "name": "`git ls-files` with each folder once",
+          "category": "Command output",
+          "why": "not tested"
         },
         {
           "id": "rtk.diff",
@@ -526,6 +550,30 @@
             "without": 132,
             "of": 140
           }
+        },
+        {
+          "id": "search.git-grep",
+          "name": "`git grep` with each path once",
+          "category": "Command output",
+          "why": "not tested"
+        },
+        {
+          "id": "search.grep",
+          "name": "`grep` with each path once",
+          "category": "Command output",
+          "why": "not tested"
+        },
+        {
+          "id": "search.rg",
+          "name": "`rg` with each path once",
+          "category": "Command output",
+          "why": "not tested"
+        },
+        {
+          "id": "status.status",
+          "name": "`git status --short` with each folder once",
+          "category": "Command output",
+          "why": "not tested"
         }
       ]
     }

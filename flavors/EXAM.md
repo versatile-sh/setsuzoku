@@ -170,3 +170,42 @@ This count has no limit that was written down first. It runs the commands of the
 - A list where no folder comes twice in a row now stays as it is. Before, it could still save the starting folder.
 - **Not proven:** that Claude answers these questions rightly from the new forms. The statement "Claude reads it as well" was measured on the programs before, so it no longer stands for `lists find`, `changes diff` and `changes show`, and not for `lists ls`, which stands in the same program as `lists find`. `ls -R` still says its starting folder once at the top.
 
+Later that day [a second test](https://github.com/versatile-sh/ai-tool-bench/blob/main/sessions/short-outputs-again-result/README.md) asked about the new forms in 34 other public projects. `find`, `ls`, `git diff` and `git show` each kept its limit, so the statement stands again, for exactly the tested programs. It says nothing about the price of a job.
+
+## Search, history, paths and lines of several commands, 2026-12-28
+
+Six new programs: `search`, `history`, `paths`, `status`, `counts` and `joined`. No model took part. There was no limit for the length this time, only these three for the rest: every output comes back byte for byte, no fact is missing, and no text of a file is taken for a hit, a path or a commit. The SHA-256 of each program was written down before the run.
+
+**One exam failed first.** On 28 other projects `joined` made one mistake in 3,480 lines: a line of `wc -l` stood right below the last line of a commit message, had as many spaces in front, and became part of the message. The bytes came back, but a reader would have taken it for a word of the author. So the program was changed, it got a test, and the exam was made again on new projects. The numbers below are from that second exam only.
+
+**The projects** are 26 public ones that nobody had used for the design, [with their commits](corpus/lines.tsv), and one of ours with names that mislead: spaces, Unicode, colons, digits, a line break, a quote, files with CRLF, a binary file and commit messages that look like commits. A few files in each were changed and added, so that `git status` and `git diff` have something to say. A program chose the commands by a fixed rule, before any short form was made. Each output has 200 to 30,000 bytes and lost the empty space at its end, as Claude Code does it.
+
+rtk is version 1.4.0, in a container without network, and got each line as its own hook rewrites it. Tokens are o200k. **That is not the count of Claude.** "Typical" is the geometric mean over the projects with its 95% interval. A fact is a name, an id, a number or a line of text. For rtk it counts as lost when it does not stand in the text that rtk printed; rtk often says how to get the rest.
+
+| Command | Outputs | Tokens | rtk: all tokens | rtk: facts lost | Ours: all characters | Ours: all tokens | Ours: typical | Ours: facts lost |
+|---|---:|---:|---:|---:|---:|---:|---|---:|
+| `grep` | 106 | 71,393 | -10.0% | 300 of 2,829 | -17.2% | **-19.5%** | -16.8% (-18.7 to -15.1) | 0 |
+| `git grep` | 81 | 84,422 | 0.0% | 0 of 2,945 | -23.2% | **-23.3%** | -22.9% (-26.2 to -19.6) | 0 |
+| `rg` | 54 | 33,432 | -3.4% | 55 of 1,473 | -19.9% | **-21.3%** | -16.9% (-19.5 to -14.2) | 0 |
+| `git log` | 54 | 50,578 | -66.9% | 558 of 1,821 | -12.6% | **-11.3%** | -12.2% (-13.5 to -11.1) | 0 |
+| `git log --stat` | 54 | 37,660 | 0.0% | 0 of 1,408 | -10.1% | **-8.1%** | -8.8% (-9.8 to -7.9) | 0 |
+| `git ls-files` | 50 | 63,663 | 0.0% | 0 of 5,114 | -40.0% | **-48.7%** | -42.1% (-46.3 to -37.6) | 0 |
+| `grep -l`, `git diff --name-only` | 73 | 20,767 | -4.1% | 0 of 2,048 | -30.9% | **-39.5%** | -32.3% (-35.4 to -29.1) | 0 |
+| `git status --short` | 25 | 4,073 | 0.0% | 0 of 384 | -33.7% | **-38.2%** | -36.1% (-39.5 to -32.6) | 0 |
+| `wc -l` | 50 | 5,002 | -18.3% | 3 of 849 | -7.3% | **-17.1%** | -17.7% (-18.8 to -16.4) | 0 |
+| lines of several commands | 216 | 194,913 | -18.6% | 771 of 5,688 | -11.6% | **-13.4%** | -18.2% (-20.6 to -15.8) | 0 |
+
+- **Nothing was lost.** Each of the 763 outputs came back byte for byte, and no output had more tokens than before. 707 got shorter and 56 stayed as they were, most of them because no two lines in a row had the same path.
+- **rtk is shorter for `git log`, `wc -l` and lines of several commands,** and there it leaves something out. It leaves `git grep`, `git ls-files`, `git log --stat` and a short `git status` as they are.
+- **For some lists a flag does more.** `git log --format="%h %an %as%n%B"` is shorter than `history`, but has to be written before the command runs and leaves out the address and the hour.
+- `git status` in its long form stays as it is. All that could go are the hints of git, and then a reader would no longer see them.
+- The older forms were measured on the same projects with 223 more outputs: `find` -47.5%, `ls` -16.6%, `ls -l` -61.7%, `git diff` -50.9%, `git show` -29.0% and `git blame` -68.9% of all tokens.
+- In lines of several commands `git diff` and `git show` get only a shorter head for each file. The unchanged lines stay, because every byte has to come back.
+
+**Is a text of a file ever taken for something else?** For this count the origin of every line has to be known, so a program joined two to five commands and also ran each of them alone. In 5,077 lines on these 27 projects and 2,724 on the 29 of the first exam, 5,437 had source text from `cat`, `sed`, `head`, `tail` or a search in one file, and 3,132 of them printed a file in which a real output of `grep`, `git log`, `git ls-files`, `ls -l` or `git blame` was kept, the hardest case. **No part was taken wrongly in any of them.** A line that Claude writes can still hold something that nobody has thought of; then the bytes come back all the same.
+
+**On recorded lines of public sessions,** which were the practice for `joined`, 3,953 outputs of 91 projects were tried again. 1,659 got shorter, and all printed text together got 6.3% shorter. On those that changed it was 13.4% of the tokens. This is practice and no proof.
+
+**The time** of the whole hook, with all programs on, was 2.5 ms for a typical output and 7.1 ms at most for 95 of 100, against 0.8 ms and 2.1 ms with nothing on. That is one computer with Linux, with the files in memory.
+
+**Not proven:** that Claude answers as well from any of these forms, and that a whole job costs less. No test has asked. All six are off.

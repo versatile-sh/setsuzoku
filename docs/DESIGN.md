@@ -17,7 +17,7 @@ State: 24 December 2026.
 - The program is a wrapper. It looks at one command, asks a local table whether a tool is proven for it, and then calls that tool unchanged. In every other case nothing changes.
 - The table is made by a program from one file of the benchmark, `best.json`. The rule for on and off is in the benchmark and nowhere else.
 - A tool is a text file plus the unchanged original program. The table is a text file that only says on or off. Neither needs a new build.
-- <!-- made: today -->Today the table switches on 4 (`flavors.json`, `graphify.how-reaches`, `graphify.what-breaks`, `jq.pasted-json`) of 50 functions. 6 more are proven shorter on their command and wait for whole jobs or for `policy commands`. 6 made whole jobs cheaper, leave something out and wait for a yes.<!-- /made --> `table today` writes these numbers, and a test compares them with this page.
+- <!-- made: today -->Today the table switches on 4 (`flavors.json`, `graphify.how-reaches`, `graphify.what-breaks`, `jq.pasted-json`) of 58 functions. 6 more are proven shorter on their command and wait for whole jobs or for `policy commands`. 6 made whole jobs cheaper, leave something out and wait for a yes.<!-- /made --> `table today` writes these numbers, and a test compares them with this page.
 - "Best in every case" is a claim that nobody can promise in advance. Our own checks show ways in which it fails. This page says what has to be measured before we may say it.
 
 <a id="parts"></a>
@@ -82,7 +82,7 @@ Read for this on 24 December 2026: the page on shims of [mise](https://mise.jdx.
 3. **A tool that fails was never there.** A wrong exit code, a crash, too much time or too much output throws away what the tool said, and the original runs. So a tool may stand in for a command only if its description says that the command reads and changes nothing.
 4. **Broken means pass through.** A plan with one different byte, a tool file that changed, an unknown flag, two functions for one situation, a session that we did not see start: in each case the original runs.
 
-A function works in one of three ways. `instead`: the tool runs in place of the command. `filter`: the command runs, and the tool reads its output. `session`: the tool speaks once, when a session starts.
+A function for a command works in one of four ways. `instead`: the tool runs in place of the command. `filter`: the command runs, and the tool reads its output. `line`: a whole line of the shell ran in Claude Code, and the tool reads the line and everything that it printed. `session`: the tool speaks once, when a session starts.
 
 A filter gets the output only if the command ended with exit code 0 and the output has the kind and size that were measured. If the command takes longer than two seconds, its output flows on unchanged. A text that is not shorter than the original is thrown away. Only a filter with a way back may give as many bytes: names beside each other have as many as names below each other, and fewer tokens.
 
@@ -92,7 +92,7 @@ Where the wrapper can be noticed, when it is used on a command line:
 - A filter gives the output at the end of the command and not bit by bit, for at most two seconds.
 - When somebody sends a signal to the whole group of processes, a tool can get it twice. Signals from the terminal come once.
 - A tool is started without the shell, so an alias or a shell function with the same name does not count.
-- A line with a pipe, a variable or a star would need a whole shell. Such lines are left alone. That covers many real commands; how many is not measured.
+- A line with a pipe, a variable or a star would need a whole shell. Such lines are left alone on a command line. In Claude Code a function of the way `line` can read what they printed, [as described below](#one-step-of-a-joined-line-tried-and-rejected).
 - The "kind of request" is not looked at, because no test measures it yet.
 - A file that was changed on purpose without a trace in size, times and number is not noticed in a call. `list` and `renew` read the whole file and notice it.
 
@@ -275,7 +275,7 @@ Three of them need care, because the plain change can lose something. Their call
   <img src="assets/section-design-sentences-for-the-instructions-light.svg" alt="Sentences for the instructions" width="100%">
 </picture>
 
-The benchmark also keeps a test of reading, `sessions/short-outputs-result/result.json`. It says whether Claude answers questions as well from our short form as from the plain output. A unit names it with `read`. It counts only for the program with the same hash, and it never switches a way on, because it says nothing about the price of a job. `table make` writes the reason `read-as-well` or `read-worse`.
+The benchmark also keeps tests of reading, each in `sessions/NAME-result/result.json`: `short-outputs` and `short-outputs-again`. Such a test says whether Claude answers questions as well from our short form as from the plain output. A unit names its test with `read`. It counts only for the program with the same hash, and it never switches a way on, because it says nothing about the price of a job. `table make` writes the reason `read-as-well` or `read-worse`.
 
 `best.json` has a third list, `sentences`. The benchmark judges it by the same rule, from whole jobs. `table make` copies each one into a line of the table: `sentence`, then its name, on or off, the test, the number of examples, the reason and the text. A sentence belongs to no unit.
 
@@ -434,6 +434,17 @@ Most lines of Claude Code hold several commands. After they ran, nobody can say 
 
 So the folder would add a start to every call of `git`, for all programs, and gain almost nothing. The time of a call was not measured, and macOS was not tried. It is worth another look if Claude Code stops bringing its own `grep`, or if a shorter `git diff` is proven.
 
+**What is there instead: the finished output of the whole line.** A function of the way `line` changes no command and starts none again. After the line ended with exit code 0 and without a word on the standard error, it gets the line and the whole output. A function that was made for the command goes first. `joined` is the only such tool today. It has to find out itself which lines belong together, so it follows these rules:
+
+- A line counts as a hit of `grep` only when the file that it names holds this text, at this line number when there is one. The tool reads the files for this and never prints anything from them.
+- A path counts only when it is there. A list of `wc -l` counts only up to the line `total`, and only when that number is the sum of the ones above it. Commits, changes, long lists and `git blame` count only when the line asks for them.
+- What `cat`, `sed`, `head`, `tail` or `grep` on one file printed is the text of that file. The tool reads the file and leaves each such line alone, also when it looks like a hit.
+- With a loop, `$(...)`, a script or any program that it does not know, only hits with a line number count. Where such a program could print a file that the line does not name, nothing counts.
+- A group ends with `==` where the next line could be read as one more line of it.
+- The output is made again from the short text, once in the tool and once more by Setsuzoku. A part that does not come back stays as it was.
+
+It costs saving to be this careful. On recorded lines of public sessions all printed text together got 6.3% shorter. Without the last sentence about unknown programs it was 6.9%.
+
 <a id="decided"></a>
 
 <picture>
@@ -441,7 +452,11 @@ So the folder would add a start to every call of `git`, for all programs, and ga
   <img src="assets/section-design-decided-light.svg" alt="Decided" width="100%">
 </picture>
 
-- The name of the program stands in `Cargo.toml`, and all code takes it from there. Tables and plans do not hold it. We publish nothing on crates.io or npm, so what stands there under our name is not ours.
+- The name of the program stands in `Cargo.toml`, and all code takes it from there. Tables and plans do not hold it. On npm the package `setsuzoku` is ours from version 0.3.0 on. We publish nothing on crates.io, so what stands there under our name is not ours.
+- **Every way to install gives the files of the GitHub release.** `packaging/pack.sh` puts the two archives into one npm package, one plugin and one Homebrew formula, and only the release workflow publishes them, from a tag. The npm package has no install script and no dependency, so a person who blocks scripts gets the same. One package holds both processors, 2 MB to download, because a package for each would need an owner and a publisher of its own.
+- **The plugin comes as an archive with its SHA-256 in `.claude-plugin/marketplace.json`,** and Claude Code refuses another file. We did not take a hook that downloads the program at the first start, because a hook that fetches a program is a surprise. The hash has to be known before the tag, so the build gives the same bytes each time: `mise run pin` writes it, and the release stops when it differs. Do that last before a release, since every change of the program, a unit or the table changes it.
+- **Two sets of hooks, one answer.** A hook of the plugin looks for the hooks of `setsuzoku setup` in the settings and is silent when they are there and their program is, too. It costs about 2 ms more for each command than the hook of the setup, because a small script first looks for the right program.
+- **A Mac has to wait.** The program does not compile there, because it starts and watches your command with calls that only Linux has: `signalfd`, `pidfd_open`, `memfd_create`, `pipe2`, `close_range`, and `prctl` for the end of the parent. The promise that nothing differs rests on them, so each needs another way and the tests on a Mac. The units would also need programs for the Mac, each with a hash and a test of its own.
 - The normal policy is `proven`: a way that needs the proof in whole jobs waits for it. `commands` is there for a person who asks.
 - The wrapper changes the output after a command, and never the command.
 - One rule, in the benchmark. "Off" counts at once, also in the middle of a session. Every other change waits for the next session.

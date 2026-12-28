@@ -1,0 +1,22 @@
+unit = "history"
+version = "0.3.0"
+licence = "MIT"
+home = "https://github.com/versatile-sh/setsuzoku"
+files = ["history"]
+
+[source]
+kind = "file"
+url = "{release}/setsuzoku-history-linux-x86_64"
+hash = "90dcf5eac0b47e5dea5126d4ac9c21fea1da35aaf57fe12ba08bea725275cf8b"
+
+[[function]]
+name = "log"
+title = '`git log` with one line above each message'
+what = "git log with id, author and date in one line above the message, nothing lost"
+category = "Command output"
+way = "filter"
+command = ["git", "log"]
+flags = ["--", "-n", "--stat", "-p", "--all", "--no-merges", "--merges", "--first-parent", "--reverse", "--name-only", "--name-status", "-1", "-2", "-3", "-4", "-5", "-10", "-20"]
+output = { kind = "text", least = 200, most = 200000 }
+call = ["{unit}/history"]
+back = ["{unit}/history", "--back"]

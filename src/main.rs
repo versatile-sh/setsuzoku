@@ -6,6 +6,7 @@ mod category;
 mod claude;
 mod clipboard;
 mod evidence;
+mod gain;
 mod ledger;
 mod map;
 mod page;
@@ -17,6 +18,7 @@ mod run;
 mod screen;
 mod sentence;
 mod shell;
+mod shipped;
 mod short;
 mod skills;
 mod start;
@@ -46,6 +48,8 @@ See
   log                         the changes so far
 
 What was counted
+  gain [--json]               a few lines: today and in all, how much shorter, and which way did not help
+  gain --line                 one very short line about today, for a status line; nothing when nothing was counted
   page                        writes and opens one page: what got shorter on this computer, and where a way did not help
   ledger off|on|clear         stop counting, count again, or forget what was counted; nothing is ever sent anywhere
 
@@ -60,13 +64,14 @@ Text that you hand over
   ... --as KIND               says what the text is, when its name does not: html, json, js, ts or text
 
 Tools
-  unit add FILE [--from PATH] install a tool from its description; its download is checked by its hash
+  unit add FILE [--from PATH] install a tool from its description; its download is checked by its hash.
+                              A plain name, such as jq, takes the description that came with this program
   unit remove NAME            take a tool away
 
 Choices
   update SOURCE [--look]      make the table again from new results of ai-tool-bench, show what changes, and use it;
                               SOURCE is the folder with the results or the file best.json; --look changes nothing
-  table use FILE [--invented] use this table from the next session on
+  table use [FILE]            use this table from the next session on; without FILE the one that came with this program
   table compare FILE          what this table would change
   switch FUNCTION on|off|auto overrule the table for one function
   policy proven|commands      how much proof a way needs before it is on. proven: it was also tested in whole jobs, without
@@ -112,6 +117,7 @@ pub unsafe extern "C" fn main(count: i32, words: *const *const libc::c_char) -> 
             run::command(plan.as_ref(), command)
         }
         [b"hook", which] => claude::hook(std::str::from_utf8(which).unwrap_or_default()),
+        [b"hook", which, b"--plugin"] => claude::hook_of_plugin(std::str::from_utf8(which).unwrap_or_default()),
         [b"decide", place, b"--", command @ ..] => {
             let plan = std::fs::read(OsStr::from_bytes(place)).ok().and_then(|b| plan::parse(&b));
             let chosen = plan.as_ref().and_then(|p| Some(p.functions[plan::decide(p, command)?].id.as_slice()));
@@ -179,6 +185,9 @@ fn said(store: &Store, words: &[&str]) -> Result<String> {
         ["accept", line] => accept(store, line),
         ["log"] => Ok(store.log().iter().map(|(name, why)| format!("{}  {why}\n", &name[..12])).collect()),
         ["page"] => show_page(store),
+        ["gain"] => Ok(gain::lines(store)),
+        ["gain", "--json"] => Ok(gain::json(store)),
+        ["gain", "--line"] => Ok(gain::line(store)),
         ["ledger", "clear"] => ledger::clear(store).map(|()| "The ledger is empty.\n".into()),
         ["ledger", wish @ ("on" | "off")] => ledger::switch(store, *wish == "on").map(|()| match *wish {
             "on" => "Calls are counted again, on this computer only.\n".into(),
@@ -187,6 +196,7 @@ fn said(store: &Store, words: &[&str]) -> Result<String> {
         ["unit", "add", manifest] => add(store, manifest, None),
         ["unit", "add", manifest, "--from", place] => add(store, manifest, Some(Path::new(place))),
         ["unit", "remove", name] => store.remove(name).map(|()| format!("{name} is gone.\n")),
+        ["table", "use"] => use_table(store, &shipped::table(store)?, false),
         ["table", "use", place] => use_table(store, place, false),
         ["table", "use", place, "--invented"] => use_table(store, place, true),
         ["table", "compare", place] => {
@@ -360,7 +370,7 @@ fn explain(store: &Store, command: &[&str]) -> Result<String> {
 }
 
 fn add(store: &Store, manifest: &str, from: Option<&Path>) -> Result<String> {
-    let unit = store.add(Path::new(manifest), from)?;
+    let unit = store.add(&shipped::description(store, manifest)?, from)?;
     let names: Vec<_> = unit.functions.iter().map(|e| unit.id(e)).collect();
     let from = if unit.source.kind == "none" { "it only calls your own programs" } else { "its hash is right" };
     Ok(format!(
@@ -543,9 +553,10 @@ const PROOF: &str = "https://github.com/versatile-sh/ai-tool-bench/blob/main/";
 
 /// The page of a test. The test of reading has no page among the results, because it proves no saving.
 fn proof_of(test: &str) -> String {
-    match test {
-        "short-outputs" => format!("{PROOF}sessions/short-outputs-result/README.md"),
-        _ => format!("{PROOF}results/{test}.md"),
+    if evidence::READINGS.contains(&test) {
+        format!("{PROOF}sessions/{test}-result/README.md")
+    } else {
+        format!("{PROOF}results/{test}.md")
     }
 }
 

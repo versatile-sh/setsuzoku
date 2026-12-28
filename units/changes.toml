@@ -19,6 +19,7 @@ command = ["git", "diff"]
 flags = ["--"]
 output = { kind = "text", least = 1000, most = 30000 }
 call = ["{unit}/changes", "diff"]
+read = { test = "short-outputs-again" }
 
 [[function]]
 name = "show"
@@ -30,3 +31,4 @@ command = ["git", "show"]
 flags = ["--"]
 output = { kind = "text", least = 1000, most = 30000 }
 call = ["{unit}/changes", "show"]
+read = { test = "short-outputs-again", weakness = "One answer was wrong only from the short form: it counted one line too far inside a block." }

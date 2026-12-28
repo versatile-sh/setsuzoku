@@ -1,0 +1,7 @@
+#!/bin/sh
+own=$(readlink -f -- "$0" 2> /dev/null) || own=$0
+program=${own%/bin/*}/$(uname -s)-$(uname -m)/setsuzoku
+[ -x "$program" ] && exec "$program" "$@"
+echo "setsuzoku: there is no program for $(uname -s) on $(uname -m) in this package. It runs on Linux, x86_64 and aarch64." >&2
+echo "https://github.com/versatile-sh/setsuzoku#install says what there is." >&2
+exit 1

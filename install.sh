@@ -4,7 +4,7 @@ name=setsuzoku
 
 usage() {
     cat <<TEXT
-Install $name for Linux on an x86-64 processor.
+Install $name for Linux on an x86-64 or arm64 processor.
 
   curl -fsSLO https://raw.githubusercontent.com/versatile-sh/$name/main/install.sh
   less install.sh && sh install.sh
@@ -32,7 +32,7 @@ case ${1:-} in
     *) usage >&2 && exit 2 ;;
 esac
 
-archive=$name-linux-x86_64.tar.gz
+archive=$name-linux-$(uname -m).tar.gz
 releases=https://github.com/versatile-sh/$name/releases
 from=${INSTALL_VERSION:+$releases/download/$INSTALL_VERSION}
 from=${INSTALL_FROM:-${from:-$releases/latest/download}}
@@ -40,7 +40,10 @@ bin=${INSTALL_BIN:-${HOME:?HOME is not set}/.local/bin}
 start=$HOME/.local/share/$name-start
 [ -d "$start" ] || start=$HOME/.$name/start
 
-[ "$(uname -s) $(uname -m)" = "Linux x86_64" ] || stop "it runs only on Linux with an x86-64 processor"
+case "$(uname -s) $(uname -m)" in
+    "Linux x86_64" | "Linux aarch64") ;;
+    *) stop "there is no program for $(uname -s) on $(uname -m). It runs on Linux, x86-64 and arm64" ;;
+esac
 for program in curl tar sha256sum; do
     command -v "$program" > /dev/null || stop "$program is missing"
 done

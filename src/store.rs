@@ -531,7 +531,7 @@ fn overlap(a: &Function, b: &Function) -> bool {
         let unit = |f: &Function| f.id.split(|b| *b == b'.').next().map(<[u8]>::to_vec);
         return a.way == b.way && unit(a) != unit(b);
     }
-    if [a.way, b.way].iter().any(|way| matches!(way, Way::Session | Way::Start)) {
+    if [a.way, b.way].iter().any(|way| matches!(way, Way::Line | Way::Session | Way::Start)) {
         return a.way == b.way;
     }
     if a.way == Way::Paste || b.way == Way::Paste {
@@ -561,6 +561,7 @@ pub fn print(table: &str, functions: &[Function]) -> Vec<u8> {
         let way: &[u8] = match f.way {
             Way::Instead => b"instead",
             Way::Filter => b"filter",
+            Way::Line => b"line",
             Way::Session => b"session",
             Way::Question => b"question",
             Way::Start => b"start",

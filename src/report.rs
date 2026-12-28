@@ -1,6 +1,6 @@
 //! The one page about the ledger: a single file with its own style, which loads nothing and renews itself.
 
-use crate::ledger::{self, Call, End, Ledger, Sum};
+use crate::ledger::{self, BYTES_TO_A_TOKEN, Call, End, Ledger, Sum};
 use crate::store::Store;
 use crate::table::{Switch, Table};
 use crate::text::{NAME, Result, write_whole};
@@ -8,7 +8,6 @@ use std::collections::BTreeMap;
 use std::fmt::Write;
 use std::path::PathBuf;
 
-const BYTES_TO_A_TOKEN: u64 = 4;
 const LAST: usize = 20;
 
 const STYLE: &str = "\
@@ -46,20 +45,7 @@ pub fn write(store: &Store) -> Result<PathBuf> {
 
 fn page(kept: &Ledger, table: Option<&Table>, now: u64, off: bool) -> String {
     let (today, clock) = ledger::day_and_clock(now);
-    let mut ways: BTreeMap<&str, Sum> = BTreeMap::new();
-    for ((_, way), sum) in &kept.days {
-        ways.entry(way).or_default().join(sum);
-    }
-    for call in &kept.calls {
-        ways.entry(&call.way).or_default().add(call);
-    }
-    let mut of_today = Sum::default();
-    for (_, sum) in kept.days.iter().filter(|((day, _), _)| *day == today) {
-        of_today.join(sum);
-    }
-    for call in kept.calls.iter().filter(|call| ledger::day_and_clock(call.time).0 == today) {
-        of_today.add(call);
-    }
+    let (ways, of_today) = (kept.ways(), kept.of_day(&today));
     let mut all = Sum::default();
     for sum in ways.values() {
         all.join(sum);
@@ -248,7 +234,7 @@ fn bytes(n: u64) -> String {
 }
 
 /// A number with a comma after each three digits.
-fn number(n: u64) -> String {
+pub fn number(n: u64) -> String {
     let digits = n.to_string();
     let mut text = String::new();
     for (place, digit) in digits.chars().enumerate() {

@@ -1,0 +1,22 @@
+unit = "paths"
+version = "0.3.0"
+licence = "MIT"
+home = "https://github.com/versatile-sh/setsuzoku"
+files = ["paths"]
+
+[source]
+kind = "file"
+url = "{release}/setsuzoku-paths-linux-x86_64"
+hash = "5d5db4a865044222d1916129a9f77a64fb7076b16e54d290518d6a937b41f171"
+
+[[function]]
+name = "ls-files"
+title = '`git ls-files` with each folder once'
+what = "names beside each other after their folder, nothing lost"
+category = "Command output"
+way = "filter"
+command = ["git", "ls-files"]
+flags = ["--", "-m", "-o", "-d", "-c", "--cached", "--modified", "--others", "--deleted", "--exclude-standard"]
+output = { kind = "text", least = 60, most = 200000 }
+call = ["{unit}/paths"]
+back = ["{unit}/paths", "--back"]

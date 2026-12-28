@@ -1,0 +1,20 @@
+unit = "joined"
+version = "0.3.0"
+licence = "MIT"
+home = "https://github.com/versatile-sh/setsuzoku"
+files = ["joined"]
+
+[source]
+kind = "file"
+url = "{release}/setsuzoku-joined-linux-x86_64"
+hash = "651d6b68d3b14d50a1b6104af244688c18644eb8a5a18c2f85ad80b642005e1e"
+
+[[function]]
+name = "lines"
+title = 'short forms in a line of several commands'
+what = "the short forms of found lines, commits, `ls -l`, `git blame`, `git status --short`, `wc -l` and lists of paths, where a line of several commands printed them, nothing lost"
+category = "Command output"
+way = "line"
+output = { kind = "text", least = 60, most = 200000 }
+call = ["{unit}/joined", "--line", "{line}"]
+back = ["{unit}/joined", "--back"]

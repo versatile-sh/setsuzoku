@@ -27,7 +27,7 @@ pub fn command(plan: Option<&Plan>, words: &[&[u8]]) -> ! {
         match function.way {
             Way::Instead => instead(function, words),
             Way::Filter => filter(function, words),
-            Way::Session | Way::Question | Way::Start | Way::Paste => {}
+            Way::Line | Way::Session | Way::Question | Way::Start | Way::Paste => {}
         }
     }
     become_command(words)
@@ -69,8 +69,8 @@ pub fn afterwards(function: &Function, words: &[&[u8]], output: &[u8]) -> Option
     let done = match function.way {
         Way::Session | Way::Question | Way::Start | Way::Paste => return None,
         Way::Instead => capture(function, &call, None, false, left()),
-        Way::Filter if !plan::fits(function, output) => return None,
-        Way::Filter => {
+        Way::Filter | Way::Line if !plan::fits(function, output) => return None,
+        Way::Filter | Way::Line => {
             let file = plan::file(function, words);
             if let Some(file) = file {
                 let bytes = std::fs::read(OsStr::from_bytes(file)).ok()?;

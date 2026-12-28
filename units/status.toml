@@ -1,0 +1,22 @@
+unit = "status"
+version = "0.3.0"
+licence = "MIT"
+home = "https://github.com/versatile-sh/setsuzoku"
+files = ["status"]
+
+[source]
+kind = "file"
+url = "{release}/setsuzoku-status-linux-x86_64"
+hash = "a1d10d6bd96b526ec6f19974b20432091a2eca8df961c511175aeae2ed21ceff"
+
+[[function]]
+name = "status"
+title = '`git status --short` with each folder once'
+what = "files with the same state beside each other after their folder, nothing lost"
+category = "Command output"
+way = "filter"
+command = ["git", "status"]
+flags = ["-s", "--short", "--porcelain", "-uall", "--untracked-files=all"]
+output = { kind = "text", least = 40, most = 200000 }
+call = ["{unit}/status"]
+back = ["{unit}/status", "--back"]
