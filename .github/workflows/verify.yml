@@ -94,12 +94,16 @@ jobs:
       - run: cargo test --locked
       - name: Fetch the real files, and try them
         run: ./corpus/fetch.sh && cargo test --release --locked --test corpus -- --ignored
-      - name: The program that people get has the hash of the unit file
+      - name: The programs that people get have the hashes of the unit files
         run: |
           ./build.sh
-          built=$(sha256sum dist/flavors | cut -d ' ' -f 1)
-          wanted=$(sed -n 's/^hash = "\(.*\)"$/\1/p' ../units/flavors.toml)
-          test "$built" = "$wanted" || { echo "built $built, units/flavors.toml says $wanted"; exit 1; }
+          for one in dist/*; do
+            one=${one#dist/}
+            if [ "$one" = LIBRARIES.txt ]; then continue; fi
+            built=$(sha256sum "dist/$one" | cut -d ' ' -f 1)
+            wanted=$(sed -n 's/^hash = "\(.*\)"$/\1/p' "../units/$one.toml")
+            test "$built" = "$wanted" || { echo "built $built, units/$one.toml says $wanted"; exit 1; }
+          done
 
   ci-ok:
     if: always()

@@ -19,7 +19,7 @@ box --env RUSTUP_TOOLCHAIN="$version" "$image" sh -euc "
     rustup toolchain install --profile minimal --target $target $version
     cargo fetch --locked"
 box --env RUSTUP_TOOLCHAIN="$version" --network none "$image" cargo build --release --locked --offline --target "$target"
-cp "$kept/target/$target/release/flavors" "$here/dist/"
+find "$kept/target/$target/release" -maxdepth 1 -type f -perm -u+x -exec cp {} "$here/dist/" ';'
 box --env RUSTUP_TOOLCHAIN="$version" --network none "$image" sh -euc "
     cargo tree --locked --offline --edges normal --prefix none --target $target --format '{p} {l}' |
         grep -v '^flavors ' | grep -v '(\*)' | sort -u | while read -r crate number licence; do
@@ -31,4 +31,4 @@ box --env RUSTUP_TOOLCHAIN="$version" --network none "$image" sh -euc "
     printf '==== The Rust standard library %s, Apache-2.0 OR MIT, The Rust Project Developers, https://thanks.rust-lang.org\n\n' $version
     printf '==== musl, MIT, Copyright 2005-2020 Rich Felker, et al.\n'" > "$here/dist/LIBRARIES.txt"
 
-(cd "$here/dist" && sha256sum flavors)
+(cd "$here/dist" && sha256sum -- *)

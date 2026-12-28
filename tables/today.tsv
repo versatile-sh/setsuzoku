@@ -1,22 +1,31 @@
 choice-table	1
-version	3b88522e1b7f
+version	e9b6bd45adde
 kind	measured
-from	results sha256 3b88522e1b7f3595d1d0ece839a53a153fcd5c6b2dbb36856bc57852af5f3de1
-recorded	2026-12-24
+from	results sha256 e9b6bd45adde07f9893e55d62743c3d2ab95821a41cc3bcf806e38d50a11f6e8
+recorded	2026-12-25
 whole	1.4
 switch	ast-grep.outline	Code	0.51.4	a2030b4b2751ae86be87c8943ae8d136c0ca4756b5ebf47e9fd23f5a5f386826	off	ast-grep-outline	16	no-quality	The output is smaller, but something is lost.
 title	ast-grep.outline	ast-grep on a Python file
+switch	blame.lines	Command output	0.2.0	93c201c6e38af96817533781b77c2efc3c22fa396d0cd03967395b6b6ae1c2c2	off	short-outputs	20	read-as-well	Claude reads it as well, so you may switch it on. It is not on by itself, because no saving in whole jobs is proven. Right answers from the short form: `git blame` 60 of 60, and 60 from the plain output.
+title	blame.lines	`git blame` with each commit once
 switch	caveman.caveman	What Claude writes	5.1.0	35c0b3066f039a5e49f07faec2585270da15e37f	off	agent-sessions	16	no-saving	No saving is proven: whole jobs cost 3% more.
 title	caveman.caveman	the skill caveman
-right	caveman.caveman	agent-sessions	129	137	141
+right	caveman.caveman	agent-sessions	125	132	140
 switch	caveman.megacave	What Claude writes	5.1.0	35c0b3066f039a5e49f07faec2585270da15e37f	off	-	0	no-test	no test has measured this call
 title	caveman.megacave	the skill megacave
 switch	caveman.ultracave	What Claude writes	5.1.0	35c0b3066f039a5e49f07faec2585270da15e37f	off	-	0	no-test	no test has measured this call
 title	caveman.ultracave	the skill ultracave
-switch	claude-short.four-tools	Start of the conversation	1	-	off	-	0	no-test	no test has measured this call
+switch	changes.diff	Command output	0.2.0	d0844c8b992fe872b7d75071e50ee2de66d0dcbfbec546c296d99b2cf5911ae6	off	short-outputs	20	read-as-well	Claude reads it as well, so you may switch it on. It is not on by itself, because no saving in whole jobs is proven. Right answers from the short form: `git diff` 58 of 60, and 60 from the plain output. Two wrong answers to `git diff` missed the last line number of a block by one, because the short form says only the first.
+title	changes.diff	`git diff` with sign and line number once for each block
+switch	changes.show	Command output	0.2.0	d0844c8b992fe872b7d75071e50ee2de66d0dcbfbec546c296d99b2cf5911ae6	off	short-outputs	20	read-as-well	Claude reads it as well, so you may switch it on. It is not on by itself, because no saving in whole jobs is proven. Right answers from the short form: `git show` 60 of 60, and 60 from the plain output.
+title	changes.show	`git show` with sign and line number once for each block
+switch	claude-short.four-tools	Start of the conversation	1	-	off	small-start	16	named-loss	Your choice, because helpers, skills, web pages and the search for more tools are gone, and the tools of MCP servers are all described at the start. Whole jobs cost 29% less, a typical one 34% less. The proof: It is our own, and its plan leaves it to a person, whatever the numbers are. Right after another session Claude Code finds a part of its start in the cache, and whole jobs then cost 13% less in total.
 title	claude-short.four-tools	Claude Code with only Bash, Edit, Read and Write
-switch	claude-short.gentle	Start of the conversation	1	-	off	-	0	no-test	no test has measured this call
+right	claude-short.four-tools	small-start	134	131	142
+loss	claude-short.four-tools	Claude Code with only Bash, Edit, Read and Write	helpers, skills, web pages and the search for more tools are gone, and the tools of MCP servers are all described at the start	-33.6	-29.0	16	the jobs of the test small-start	small-start	small-start
+switch	claude-short.gentle	Start of the conversation	1	-	off	small-start	16	ours-fewer-right	It is our own, and of 142 whole jobs 130 were right with it and 131 without it. For a way of our own that is not enough.
 title	claude-short.gentle	Claude Code without four unused tools, and its own skills listed by name
+right	claude-short.gentle	small-start	130	131	142
 switch	difftastic.git-diff	Command output	0.72.0	27b9c1fe038a95682eed241265a3cacb781227730f106104b617e10067d38ff4	off	difftastic-diff	40	no-saving	No saving is proven: 56% more to read.
 title	difftastic.git-diff	difftastic for `git diff` in two columns
 switch	difftastic.git-diff-inline	Command output	0.72.0	27b9c1fe038a95682eed241265a3cacb781227730f106104b617e10067d38ff4	off	difftastic-diff	40	no-saving	No saving is proven: 34% more to read.
@@ -32,9 +41,13 @@ loss	esbuild.pasted-js	read a JavaScript file, pasted	500 of 533 comment starts,
 switch	find-short.names	Command output	1	-	off	rtk-find	13	candidate	It wins on this command: 53% less to read, a typical output 53% less, in 13 independent examples, and nothing is lost. Nobody has proven an effect on a whole job. All such ways together take at most 1.4% off a usual one.
 title	find-short.names	`find` with short paths
 win	find-short.names	find	find -printf %P	-53.2	-52.8
-switch	flavors.json	Data	0.1.0	6fbfa2cafa333f8608f0dc754ec827585708324636c9c5e61cb054076e19abe4	off	-	0	no-test	no test has measured this call
+switch	flavors.json	Data	0.1.0	6fbfa2cafa333f8608f0dc754ec827585708324636c9c5e61cb054076e19abe4	on	work-flavors-confirm	60	proven	Whole jobs cost 8% less, a typical one 6% less. The proof: Whole jobs with Claude cost 6.4% less in 60 independent examples, and their quality held. The shorter text leaves nothing out in the test flavors-json/flavors. All but one of the answers named the right value, 298 of 299. In 6 of 299 Claude also said something false beside the right value, against 1 of 299 with plain JSON.
 title	flavors.json	pasted JSON as tables, nothing lost
-switch	git-short.diff	Command output	1	-	off	rtk-git-diff	13	luck	With 40 questions asked at once, this one could be luck.
+win	flavors.json	pasted json	flavors json	-6.4	-7.6
+right	flavors.json	work-flavors-confirm	298	297	299
+over	flavors.json	jq.pasted-json
+over	flavors.json	toon.pasted-json
+switch	git-short.diff	Command output	1	-	off	rtk-git-diff	13	luck	With 55 questions asked at once, this one could be luck.
 title	git-short.diff	a short `git diff`
 switch	git-short.log	Command output	1	-	off	rtk-git-log	13	candidate	It wins on this command: 16% less to read, a typical output 18% less, in 13 independent examples, and nothing is lost. Nobody has proven an effect on a whole job. All such ways together take at most 1.4% off a usual one.
 title	git-short.log	a short `git log`
@@ -45,15 +58,17 @@ win	git-short.show	git show	git show -U0 --format	-22.4	-14.7
 switch	git-short.status	Command output	1	-	off	rtk-git-status	11	candidate	It wins on this command: 23% less to read, a typical output 30% less, in 11 independent examples, and nothing is lost. Nobody has proven an effect on a whole job. All such ways together take at most 1.4% off a usual one.
 title	git-short.status	a short `git status`
 win	git-short.status	git status	git status -sb	-29.7	-22.8
-switch	graphify.how-reaches	Code	0.9.133	ad28346253898d79d75c36bd7a9ec8090482e5a01dc3683bcc3076f43a20b662	off	graphify-sessions	15	own-way	Graphify won in whole jobs; our way of calling it is not tested yet
+switch	graphify.how-reaches	Code	0.9.133	ad28346253898d79d75c36bd7a9ec8090482e5a01dc3683bcc3076f43a20b662	on	graphify-2	15	proven	Whole jobs cost 14% less, a typical one 15% less. The proof: 14.7% less than no-tool in 15 independent examples, and nothing is lost. Whole jobs with Claude stayed as good, and show no proven loss in price or time.
 title	graphify.how-reaches	Graphify for "how does this reach that?"
-switch	graphify.what-breaks	Code	0.9.133	ad28346253898d79d75c36bd7a9ec8090482e5a01dc3683bcc3076f43a20b662	off	graphify-sessions	15	own-way	Graphify won in whole jobs; our way of calling it is not tested yet
+right	graphify.how-reaches	graphify-2	109	96	120
+switch	graphify.what-breaks	Code	0.9.133	ad28346253898d79d75c36bd7a9ec8090482e5a01dc3683bcc3076f43a20b662	on	graphify-2	15	proven	Whole jobs cost 14% less, a typical one 15% less. The proof: 14.7% less than no-tool in 15 independent examples, and nothing is lost. Whole jobs with Claude stayed as good, and show no proven loss in price or time.
 title	graphify.what-breaks	Graphify for "what breaks when this changes?"
-switch	graphify.who-calls	Code	0.9.133	ad28346253898d79d75c36bd7a9ec8090482e5a01dc3683bcc3076f43a20b662	off	graphify-sessions	15	no-saving	for this kind of question alone no saving is proven: who calls it
+right	graphify.what-breaks	graphify-2	109	96	120
+switch	graphify.who-calls	Code	0.9.133	ad28346253898d79d75c36bd7a9ec8090482e5a01dc3683bcc3076f43a20b662	off	graphify-2-callers	15	no-saving	for this kind of question alone no saving is proven: who calls it
 title	graphify.who-calls	Graphify for "who calls this?"
-switch	grep-short.tree	Command output	1	-	off	rtk-grep	13	candidate	It wins on this command: 34% less to read, a typical output 35% less, in 13 independent examples, and nothing is lost. Nobody has proven an effect on a whole job. All such ways together take at most 1.4% off a usual one.
+right	graphify.who-calls	graphify-2-callers	112	113	120
+switch	grep-short.tree	Command output	1	-	off	rtk-grep	13	luck	With 55 questions asked at once, this one could be luck.
 title	grep-short.tree	`git grep` for `grep -rn`
-win	grep-short.tree	grep -rn	git grep -n --heading	-34.7	-33.8
 switch	html-text.page	Web page	1	-	off	html-to-markdown	7	named-loss	Won with a named loss: 567 of 568 link addresses, 4 of 48 titles and 37 of 1,002 paragraph starts are missing. Whole jobs with Claude cost 45.7% less in 11 independent examples, and their quality held. That is recorded for these jobs only: 11 questions about one page of documentation each, in five wordings. The recording is "Working from a page that html-to-markdown made shorter: the page is pasted".
 title	html-text.page	a web page as plain text
 right	html-text.page	work-html-to-markdown	101	101	101
@@ -73,16 +88,20 @@ loss	html-to-markdown.pasted-page	read a web page, pasted	12 of 568 link address
 switch	jq.json-compact	Data	1.8.1	020468de7539ce70ef1bceaf7cde2e8c4f2ca6c3afb84642aabc5c97d9fc2a0d	off	toon-json	16	candidate	It wins on this command: 16% less to read, a typical output 19% less, in 16 independent examples, and nothing is lost. Nobody has proven an effect on a whole job. All such ways together take at most 1.4% off a usual one.
 title	jq.json-compact	jq on a JSON file
 win	jq.json-compact	cat FILE.json	jq -c . FILE	-19.3	-15.5
-switch	jq.pasted-json	Data	1.8.1	020468de7539ce70ef1bceaf7cde2e8c4f2ca6c3afb84642aabc5c97d9fc2a0d	on	work-toon	13	proven	Whole jobs cost 8% less, a typical one 7% less. The proof: Whole jobs with Claude cost 6.7% less in 13 independent examples, and their quality held. The shorter text leaves nothing out in the test toon-json/jq-compact.
+switch	jq.pasted-json	Data	1.8.1	020468de7539ce70ef1bceaf7cde2e8c4f2ca6c3afb84642aabc5c97d9fc2a0d	on	work-toon	13	proven	Whole jobs cost 8% less, a typical one 7% less. The proof: Whole jobs with Claude cost 6.7% less in 13 independent examples, and their quality held. The shorter text leaves nothing out in the test toon-json/jq-compact. It stays on by that test of its own. flavors.json did better in work-flavors-confirm. There whole jobs with this way cost 4.1% less than with the text as it was, and 297 of 299 answers were right against 297. The benchmark keeps it off there only because: It is not proven to be better than the simple way toon.
 title	jq.pasted-json	jq on pasted JSON
 win	jq.pasted-json	pasted json	jq -c .	-6.7	-7.7
 right	jq.pasted-json	work-toon	130	130	130
-switch	ls-short.tree	Command output	1	-	off	rtk-ls	13	candidate	It wins on this command: 2% less to read, a typical output 9% less, in 13 independent examples, and nothing is lost. Nobody has proven an effect on a whole job. All such ways together take at most 1.4% off a usual one.
+over	jq.pasted-json	toon.pasted-json
+switch	lists.find	Command output	0.2.0	bef72dff6db3631945adfd7cca6cd8772f9702fcfe232a003e2af52a887a387d	off	short-outputs	20	read-as-well	Claude reads it as well, so you may switch it on. It is not on by itself, because no saving in whole jobs is proven. Right answers from the short form: `find` 58 of 60, and 60 from the plain output. Two wrong answers to `find` gave a path without the starting folder, which the short form says once at the top.
+title	lists.find	`find` with each folder once
+switch	lists.ls	Command output	0.2.0	bef72dff6db3631945adfd7cca6cd8772f9702fcfe232a003e2af52a887a387d	off	short-outputs	20	read-as-well	Claude reads it as well, so you may switch it on. It is not on by itself, because no saving in whole jobs is proven. Right answers from the short form: `ls` 59 of 60, and 60 from the plain output; `ls -R` 60 of 60, and 60 from the plain output; `ls -l` 60 of 60, and 60 from the plain output.
+title	lists.ls	`ls` with names beside each other
+switch	ls-short.tree	Command output	1	-	off	rtk-ls	13	luck	With 55 questions asked at once, this one could be luck.
 title	ls-short.tree	a short `ls -R`
-win	ls-short.tree	ls -R	ls -R in the folder	-9.0	-2.3
 switch	ponytail.rules	What Claude writes	5.4.0	4b36f09c2754e7663f93afe1ee8b79b684e59356	off	agent-sessions	16	no-saving	No saving is proven: 3% off whole jobs can be luck.
 title	ponytail.rules	the skill ponytail
-right	ponytail.rules	agent-sessions	135	137	141
+right	ponytail.rules	agent-sessions	130	132	140
 switch	rtk.diff	Command output	1.4.0	73a40ba6c7a1c4d2dc92f59976dfb043203e52d714d20efc906297a254a7a838	off	rtk-diff	10	no-saving	No saving is proven: the output is as long.
 title	rtk.diff	rtk for `diff`
 switch	rtk.find	Command output	1.4.0	73a40ba6c7a1c4d2dc92f59976dfb043203e52d714d20efc906297a254a7a838	off	rtk-find	13	no-quality	The output is smaller, but something is lost.
@@ -103,10 +122,9 @@ switch	rtk.ls	Command output	1.4.0	73a40ba6c7a1c4d2dc92f59976dfb043203e52d714d20
 title	rtk.ls	rtk for `ls`
 switch	rtk.read	Command output	1.4.0	73a40ba6c7a1c4d2dc92f59976dfb043203e52d714d20efc906297a254a7a838	off	rtk-read	13	no-saving	No saving is proven: the output is as long.
 title	rtk.read	rtk for `cat`
-switch	rtk.wc	Command output	1.4.0	73a40ba6c7a1c4d2dc92f59976dfb043203e52d714d20efc906297a254a7a838	on	rtk-wc	13	proven	36% less to read, a typical output 68% less. The proof: 68.3% less than raw in 13 independent examples, and nothing is lost. Whole jobs with Claude show no proven loss in quality, price or time.
+switch	rtk.wc	Command output	1.4.0	73a40ba6c7a1c4d2dc92f59976dfb043203e52d714d20efc906297a254a7a838	off	rtk-wc	13	not-held-in-whole-jobs	68.3% less than raw in 13 independent examples, and nothing is lost. But of 140 whole jobs with Claude 125 were right with it and 132 without it, and that does not exclude a loss. These jobs used rtk for all commands, not only for this one.
 title	rtk.wc	rtk for `wc -l`
-win	rtk.wc	wc -l	rtk wc -l	-68.3	-36.2
-right	rtk.wc	agent-sessions	134	137	141
+right	rtk.wc	agent-sessions	125	132	140
 switch	toon.json	Data	4.4.0	d1840d9c07b108b97311498052ebb68b68e0414a3a84e6d04f4ea2588fb98064	off	toon-json	16	simpler-way	It is not proven to be better than the simple way jq-compact.
 title	toon.json	TOON for a JSON file
 switch	toon.pasted-json	Data	4.4.0	d1840d9c07b108b97311498052ebb68b68e0414a3a84e6d04f4ea2588fb98064	off	work-toon	13	simpler-way	It is not proven to be better than the simple way compact-json.
@@ -115,9 +133,14 @@ right	toon.pasted-json	work-toon	129	130	130
 switch	wc-short.lines	Command output	1	-	off	rtk-wc	13	candidate	It wins on this command: 28% less to read, a typical output 66% less, in 13 independent examples, and nothing is lost. Nobody has proven an effect on a whole job. All such ways together take at most 1.4% off a usual one.
 title	wc-short.lines	a short `wc -l`
 win	wc-short.lines	wc -l	wc -l < file	-65.9	-27.7
-sentence	agent-sessions.one-sentence	What Claude writes	off	agent-sessions	16	The output is smaller, but something is lost.	Follow YAGNI principles, and prefer one-liner solutions.
+sentence	agent-sessions.one-sentence	What Claude writes	off	agent-sessions	16	The output is smaller, but it is not proven that nothing is lost.	Follow YAGNI principles, and prefer one-liner solutions.
 tested	agent-rewrite-codemod.codemod	Code	codemod 2.2.1	make the same change in many places	not	no-saving	No saving is proven: whole jobs cost 4% more.
 tested	agent-rewrite-comby.comby	Code	comby 1.9.0	make the same change in many places	not	no-saving	No saving is proven: whole jobs cost 18% more.
+tested	graphify-2-callers.serena	Code	serena 2.1.0	find who calls a function	not	no-saving	No saving is proven: whole jobs cost 18% more.
+tested	graphify-2-callers.tokensave	Code	tokensave 7.19.1	find who calls a function	not	no-saving	No saving is proven: whole jobs cost 34% more.
+tested	graphify-2.serena	Code	serena 2.1.0	ask how a code base hangs together	not	no-saving	No saving is proven: whole jobs cost 21% more.
+tested	graphify-2.tokensave	Code	tokensave 7.19.1	ask how a code base hangs together	not	no-saving	No saving is proven: whole jobs cost 26% more.
+tested	memory.ai-memory	Start of the conversation	ai-memory 3.8.1	remember what an earlier session learned	not	not-better	It is not proven that it remembers better.
 tested	toon-json.yaml	Data	yq 4.55.1	read a JSON file	not	no-saving	No saving is proven: 42% more to read.
-tested	yek-packer.yek	Code	yek 0.26.0	read a whole folder	not	no-quality	The output is smaller, but something is lost.
-end	116
+tested	yek-packer.yek	Code	yek 0.26.0	read a whole folder	not	loses-in-whole-jobs	In whole jobs with Claude it loses (cost in dollars).
+end	139

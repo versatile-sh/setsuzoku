@@ -17,7 +17,7 @@ State: 24 December 2026.
 - The program is a wrapper. It looks at one command, asks a local table whether a tool is proven for it, and then calls that tool unchanged. In every other case nothing changes.
 - The table is made by a program from one file of the benchmark, `best.json`. The rule for on and off is in the benchmark and nowhere else.
 - A tool is a text file plus the unchanged original program. The table is a text file that only says on or off. Neither needs a new build.
-- <!-- made: today -->Today the table switches on 2 (`jq.pasted-json`, `rtk.wc`) of 43 functions. 8 more are proven shorter on their command and wait for whole jobs or for `policy commands`. 5 made whole jobs cheaper, leave something out and wait for a yes.<!-- /made --> `table today` writes these numbers, and a test compares them with this page.
+- <!-- made: today -->Today the table switches on 4 (`flavors.json`, `graphify.how-reaches`, `graphify.what-breaks`, `jq.pasted-json`) of 48 functions. 6 more are proven shorter on their command and wait for whole jobs or for `policy commands`. 6 made whole jobs cheaper, leave something out and wait for a yes.<!-- /made --> `table today` writes these numbers, and a test compares them with this page.
 - "Best in every case" is a claim that nobody can promise in advance. Our own checks show ways in which it fails. This page says what has to be measured before we may say it.
 
 <a id="parts"></a>
@@ -82,7 +82,7 @@ Read for this on 24 December 2026: the page on shims of [mise](https://mise.jdx.
 
 A function works in one of three ways. `instead`: the tool runs in place of the command. `filter`: the command runs, and the tool reads its output. `session`: the tool speaks once, when a session starts.
 
-A filter gets the output only if the command ended with exit code 0 and the output has the kind and size that were measured. If the command takes longer than two seconds, its output flows on unchanged. A text that is not shorter than the original is thrown away.
+A filter gets the output only if the command ended with exit code 0 and the output has the kind and size that were measured. If the command takes longer than two seconds, its output flows on unchanged. A text that is not shorter than the original is thrown away. Only a filter with a way back may give as many bytes: names beside each other have as many as names below each other, and fewer tokens.
 
 Where the wrapper can be noticed, when it is used on a command line:
 
@@ -119,7 +119,7 @@ The command of the agent always runs first, untouched, under the rules of the us
 
 The first form of this program changed the command before it ran. It lost for a reason that we measured: a changed command is judged anew. `wc -l text` needs no permission in the normal mode, and the same command behind a wrapper does. And with `--disallowedTools "Bash(wc:*)"` the changed `wc` ran, although the user had forbidden it. That form could help only users who allow every command, and it had to guess the rules of the others.
 
-`bench/all-tools.sh` installs every tool that we describe and gives Claude Code 26 commands. The 2 with `wc -l` came back from `rtk`, and the other 24 came through byte for byte, because a session can reach only what is on.
+`bench/all-tools.sh` installs every tool that we describe and gives Claude Code 26 commands. All 26 have to come through byte for byte, because a session can reach only what is on, and today nothing is on for a command. With the table of 0.1.0 the 2 with `wc -l` came back from `rtk`, and the other 24 came through.
 
 `bench/claude.sh` checks all of this with the real program (2.1.355, in a container without network, with a scripted model, so no model was asked). It also shows:
 
@@ -218,7 +218,7 @@ The benchmark says what is proven. How much proof is enough for a function to ru
   <img src="assets/section-design-won-with-a-named-loss-light.svg" alt="Won with a named loss" width="100%">
 </picture>
 
-`best.json` has a third state, `named_loss`. The benchmark gives it, by [its own rule](https://github.com/versatile-sh/ai-tool-bench/blob/main/docs/EXACT-RULES.md#won-with-a-named-loss): whole jobs were cheaper and as good, the single output leaves something out, and all of it has a name and a count. Here such a function is off. `table make` writes a second line for it, `loss`, with what is missing, the change of the price, the number of examples, the recorded jobs and the test.
+`best.json` has a third state, `named_loss`. The benchmark gives it, by [its own rule](https://github.com/versatile-sh/ai-tool-bench/blob/main/docs/EXACT-RULES.md#won-with-a-named-loss): whole jobs were cheaper and as good, the single output leaves something out, and all of it has a name and a count. Here such a function is off. `table make` writes a second line for it, `loss`, with what is missing, the change of the price, the number of examples, the recorded jobs and the test. A way of our own can also be left to a person by the plan of its test (`ours-waits`, `person`), whatever the numbers are. When it made whole jobs cheaper and its unit names a `loss`, it asks in the same way.
 
 A yes is one line in the kept state: `accept`, the function, and the words of the loss. We looked at three forms:
 
@@ -242,6 +242,7 @@ A yes is one line in the kept state: `accept`, the function, and the words of th
 
 `paste` makes one text shorter and gives it back to the person. It has its own functions, with `way = "paste"` in the unit, because the proof is another one.
 
+- **Two ways for one kind of text.** When the test of a way also had another one beside it, and only the first is on there, the table says so in a line `over`. Both stay on, and `paste` asks the winner first. The other one takes only what the winner was not measured with. Two ways that no test compared are both left out.
 - **The whole job decides.** `measured` names the recording in which somebody pasted such a text, and a side of it. The benchmark judges it in the list `pasted` of `best.json`, by [a rule of its own](https://github.com/versatile-sh/ai-tool-bench/blob/main/docs/EXACT-RULES.md#text-that-a-person-pastes). A line from another list proves nothing for `paste`, and a line from `pasted` nothing for a command.
 - **It says what the text is, or leaves it alone.** The name of the file or `--as` decides. Without both, only what starts like a web page or reads as JSON counts. JavaScript and plain text are never guessed. A file that ends in `.log` or `.txt` is plain text. Nobody can check what a tool did to a plain text, so such a function needs a way back to the original.
 - **It is no part of a plan.** No command and no hook of Claude Code can reach such a function. `policy commands` does not turn one on either.
@@ -271,6 +272,8 @@ Three of them need care, because the plain change can lose something. Their call
   <source media="(prefers-color-scheme: dark)" srcset="assets/section-design-sentences-for-the-instructions-dark.svg">
   <img src="assets/section-design-sentences-for-the-instructions-light.svg" alt="Sentences for the instructions" width="100%">
 </picture>
+
+The benchmark also keeps a test of reading, `sessions/short-outputs-result/result.json`. It says whether Claude answers questions as well from our short form as from the plain output. A unit names it with `read`. It counts only for the program with the same hash, and it never switches a way on, because it says nothing about the price of a job. `table make` writes the reason `read-as-well` or `read-worse`.
 
 `best.json` has a third list, `sentences`. The benchmark judges it by the same rule, from whole jobs. `table make` copies each one into a line of the table: `sentence`, then its name, on or off, the test, the number of examples, the reason and the text. A sentence belongs to no unit.
 

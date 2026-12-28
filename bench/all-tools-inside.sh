@@ -48,18 +48,18 @@ echo "$(ls /tmp/store/units | wc -l) tools and ways are installed, $("$NAME" lis
 
 can=$(cat /tmp/store/plans/* | sed -n 's/^function\t\([^\t]*\).*/\1/p' | sort -u | tr '\n' ' ')
 echo "a session can reach only: $can"
-[ "$can" = "rtk.wc " ] || { echo "FAILED  it should be rtk.wc alone"; failed=1; }
+[ -z "$can" ] || { echo "FAILED  nothing is on for a command"; failed=1; }
 
 same=0 changed=0
 for at in "${!commands[@]}"; do
     before=$(answer plain "$at") after=$(answer all "$at")
     if [ "$before" = "$after" ]; then
         same=$((same + 1))
-        case ${commands[at]} in "wc -l "*) echo "FAILED  ${commands[at]} should come from rtk"; failed=1 ;; esac
     else
         changed=$((changed + 1))
         echo "changed ${commands[at]}: $before -> $after" | head -n 3
-        case ${commands[at]} in "wc -l "*) ;; *) echo "FAILED  ${commands[at]} should stay as it is"; failed=1 ;; esac
+        echo "FAILED  ${commands[at]} should stay as it is"
+        failed=1
     fi
 done
 [ "$(node /bench/script.mjs start /tmp/log/plain.log)" = "$(node /bench/script.mjs start /tmp/log/all.log)" ] \

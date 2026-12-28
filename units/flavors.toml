@@ -6,7 +6,7 @@ files = ["flavors"]
 
 [source]
 kind = "file"
-url = "https://github.com/versatile-sh/setsuzoku/releases/download/v0.1.0/setsuzoku-flavors-linux-x86_64"
+url = "{release}/setsuzoku-flavors-linux-x86_64"
 hash = "6fbfa2cafa333f8608f0dc754ec827585708324636c9c5e61cb054076e19abe4"
 
 [[function]]
@@ -15,7 +15,8 @@ title = "pasted JSON as tables, nothing lost"
 what = "JSON that you hand over, with its lists as tables and every value kept"
 category = "Data"
 way = "paste"
-output = { kind = "json", least = 3000, most = 68000 }
+output = { kind = "json", least = 3000, most = 63000 }
 call = ["{unit}/flavors", "json"]
 back = ["{unit}/flavors", "json", "--back"]
 same = "json"
+measured = { test = "work-flavors-confirm", side = "flavors", weakness = "All but one of the answers named the right value, 298 of 299. In 6 of 299 Claude also said something false beside the right value, against 1 of 299 with plain JSON." }

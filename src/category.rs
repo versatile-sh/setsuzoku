@@ -56,7 +56,9 @@ impl Category {
             | "see what a Python file holds"
             | "read a whole folder"
             | "make the same change in many places"
-            | "ask how a code base hangs together" => Category::Code,
+            | "ask how a code base hangs together"
+            | "find who calls a function" => Category::Code,
+            "remember what an earlier session learned" => Category::Start,
             "compare two files"
             | "count lines"
             | "find files"

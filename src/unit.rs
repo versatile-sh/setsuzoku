@@ -141,6 +141,9 @@ pub struct Entry {
     pub wait_ms: u64,
     #[serde(default)]
     pub measured: Option<Measured>,
+    /// The test in which Claude answered questions about this short form and about the plain output.
+    #[serde(default)]
+    pub read: Option<ReadBy>,
     /// Why it stays off although its test was won, such as a way of calling it that nobody tested yet.
     #[serde(default)]
     pub waits: String,
@@ -148,6 +151,13 @@ pub struct Entry {
 
 /// Claude Code hands on at most so many letters of what a hook says.
 const LONGEST_TEXT: usize = 10_000;
+
+/// Where the programs and the source files of this version stand. A unit file of ours says the short form, so a new
+/// version changes no unit file.
+const OURS: [(&str, &str); 2] = [
+    ("{release}/", concat!(env!("CARGO_PKG_REPOSITORY"), "/releases/download/v", env!("CARGO_PKG_VERSION"), "/")),
+    ("{source}/", concat!(env!("CARGO_PKG_REPOSITORY"), "/raw/v", env!("CARGO_PKG_VERSION"), "/")),
+];
 
 fn nowhere() -> Source {
     Source { kind: "none".into(), url: String::new(), hash: "-".into() }
@@ -165,6 +175,16 @@ pub struct Output {
     pub most: u64,
 }
 
+/// A test of reading. It says nothing about the price of a job, so it never switches a way on.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ReadBy {
+    pub test: String,
+    /// What the wrong answers were, in words for a person.
+    #[serde(default)]
+    pub weakness: String,
+}
+
 /// Where the benchmark measured this call.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -177,6 +197,9 @@ pub struct Measured {
     /// The kind of question inside the test, when only one kind was made for this function.
     #[serde(default)]
     pub kind: String,
+    /// What that test found against the call, in words for a person. It is told where the call is on.
+    #[serde(default)]
+    pub weakness: String,
 }
 
 fn is_name(text: &str) -> bool {
@@ -188,7 +211,12 @@ impl Unit {
     /// Reads a manifest and refuses what could not be used safely.
     pub fn read(path: &Path) -> Result<Unit> {
         let bytes = std::fs::read_to_string(path).doing(format!("cannot read {}", path.display()))?;
-        let unit: Unit = toml::from_str(&bytes).doing(path.display())?;
+        let mut unit: Unit = toml::from_str(&bytes).doing(path.display())?;
+        for (short, long) in OURS {
+            if let Some(file) = unit.source.url.strip_prefix(short) {
+                unit.source.url = format!("{long}{file}");
+            }
+        }
         unit.check().doing(path.display())?;
         Ok(unit)
     }

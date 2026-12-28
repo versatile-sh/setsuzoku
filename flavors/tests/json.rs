@@ -67,3 +67,10 @@ fn broken_json_stays_as_it_is() {
     unchanged(&["json"], "[".repeat(100_000).as_bytes());
     assert_eq!(run(&["yaml"], b"x").status.code(), Some(2));
 }
+
+#[test]
+fn the_note_for_empty_places_stays_short() {
+    let short = there_and_back(r#"[{"name":"a","size":1},{"name":"b"},{"name":"c","size":null}]"#);
+    let note = short.lines().next().unwrap();
+    assert!(note.starts_with('(') && note.len() <= 26, "{note}");
+}

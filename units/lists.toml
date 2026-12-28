@@ -1,0 +1,36 @@
+unit = "lists"
+version = "0.2.0"
+licence = "MIT"
+home = "https://github.com/versatile-sh/setsuzoku"
+files = ["lists"]
+
+[source]
+kind = "file"
+url = "{release}/setsuzoku-lists-linux-x86_64"
+hash = "bef72dff6db3631945adfd7cca6cd8772f9702fcfe232a003e2af52a887a387d"
+
+[[function]]
+name = "find"
+title = '`find` with each folder once'
+what = "found files beside each other after their folder, nothing lost"
+category = "Command output"
+way = "filter"
+command = ["find"]
+flags = ["-name", "-iname", "-path", "-type", "-not", "-o", "-prune", "-print", "-maxdepth", "-mindepth"]
+output = { kind = "text", least = 200, most = 200000 }
+call = ["{unit}/lists", "find"]
+back = ["{unit}/lists", "find", "--back"]
+read = { test = "short-outputs", weakness = "Two wrong answers to `find` gave a path without the starting folder, which the short form says once at the top." }
+
+[[function]]
+name = "ls"
+title = '`ls` with names beside each other'
+what = "names beside each other, and in a long list only what differs, nothing lost"
+category = "Command output"
+way = "filter"
+command = ["ls"]
+flags = ["-l", "-a", "-A", "-1", "-la", "-al", "-lA", "-R"]
+output = { kind = "text", least = 60, most = 200000 }
+call = ["{unit}/lists", "ls"]
+back = ["{unit}/lists", "ls", "--back"]
+read = { test = "short-outputs" }

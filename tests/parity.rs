@@ -37,8 +37,7 @@ fn passes_through_unchanged() {
         "look",
         "echo \"$0 $# $1|$2|$3\"; pwd; env | sort | grep -v '^_=/bin/sh'; ls /proc/self/fd | wc -l; ulimit -c",
     );
-    let plain = home.write("bin/plain", "echo no first line $1\n");
-    std::fs::set_permissions(&plain, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
+    home.program("plain", "echo no first line $1\n");
     home.write("work/closed", "x");
     let cases: [&[&str]; 13] = [
         &["cat", "noise"],

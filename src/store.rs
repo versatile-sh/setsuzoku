@@ -39,6 +39,8 @@ pub struct Status {
     /// What the user can accept. It stays here after the yes.
     pub offer: Option<Offer>,
     pub function: Option<Function>,
+    /// The ways for pasted text that this one did better than.
+    pub over: Vec<String>,
 }
 
 impl Status {
@@ -380,6 +382,7 @@ fn decide(
                     win: None,
                     offer: None,
                     function: None,
+                    over: Vec::new(),
                 });
                 continue;
             }
@@ -391,6 +394,7 @@ fn decide(
                 (choice.on, choice.why) = (false, format!("cannot run: {problem}"));
             }
             let Choice { on, by_policy, why, win, offer } = choice;
+            let over = table.and_then(|t| t.switch(&id)).map_or_else(Vec::new, |s| s.over.clone());
             if on && by_policy {
                 of_policy.push((all.len(), unit.source.kind == "none"));
             }
@@ -403,11 +407,13 @@ fn decide(
                 win,
                 offer,
                 function: function.ok(),
+                over,
             });
         }
     }
     keep_the_shorter(&mut all, of_policy);
     settle_conflicts(&mut all);
+    say_which_goes_first(&mut all);
     all
 }
 
@@ -485,7 +491,8 @@ fn settle_conflicts(all: &mut [Status]) {
     for (place, a) in on.iter().enumerate() {
         for b in &on[place + 1..] {
             let (Some(first), Some(second)) = (&all[*a].function, &all[*b].function) else { continue };
-            if !overlap(first, second) {
+            let compared = |x: usize, y: usize| all[x].over.contains(&all[y].id);
+            if !overlap(first, second) || compared(*a, *b) || compared(*b, *a) {
                 continue;
             }
             let (one, two) = (all[*a].id.clone(), all[*b].id.clone());
@@ -493,6 +500,18 @@ fn settle_conflicts(all: &mut [Status]) {
                 all[place].on = false;
                 all[place].why = format!("{other} is on for the same situation too, and two tools never share one");
             }
+        }
+    }
+}
+
+/// Two ways for pasted text that one test compared are both on, and the better one is asked first.
+fn say_which_goes_first(all: &mut [Status]) {
+    let better: Vec<(String, String)> =
+        all.iter().filter(|s| s.on).flat_map(|s| s.over.iter().map(|other| (s.id.clone(), other.clone()))).collect();
+    for (first, second) in better {
+        if let Some(status) = all.iter_mut().find(|s| s.id == second && s.on) {
+            status.why =
+                format!("{first} goes first where both fit, as it did better in the same test. {}", status.why);
         }
     }
 }

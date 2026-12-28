@@ -1,0 +1,18 @@
+unit = "less-code"
+version = "0.1.0"
+licence = "MIT"
+home = "https://github.com/versatile-sh/setsuzoku"
+files = ["less-code.txt"]
+
+[source]
+kind = "file"
+url = "{source}/flavors/words/less-code.txt"
+hash = "25c78b88dd2277dfa3241df645610d4ee3d4f67f27a403ecd4c5aa7fa53fd3a2"
+
+[[function]]
+name = "words"
+title = "less code, with its tests and checks"
+what = "two sentences at the start of a session: less code, and never without its test, its error cases and its checks of input"
+category = "What Claude writes"
+way = "session"
+text = "less-code.txt"

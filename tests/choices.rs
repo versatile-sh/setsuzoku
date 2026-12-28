@@ -1062,20 +1062,20 @@ fn the_table_of_today_switches_on_only_what_won() {
     let of = |kind: &str| -> Vec<Vec<&str>> {
         table.lines().map(|l| l.split('\t').collect::<Vec<_>>()).filter(|l| l[0] == kind).collect()
     };
+    assert!(of("tested").iter().any(|row| row[1] == "memory.ai-memory"), "a tool without a row in the results");
     let switches = of("switch");
     let on: Vec<[&str; 2]> = switches.iter().filter(|s| s[5] == "on").map(|s| [s[1], s[8]]).collect();
-    assert_eq!(on, [["jq.pasted-json", "proven"], ["rtk.wc", "proven"]]);
+    let want = ["flavors.json", "graphify.how-reaches", "graphify.what-breaks", "jq.pasted-json"];
+    assert_eq!(on, want.map(|id| [id, "proven"]));
     let won: Vec<&str> = of("win").iter().map(|w| w[1]).collect();
     let want = [
         "find-short.names",
+        "flavors.json",
         "git-short.log",
         "git-short.show",
         "git-short.status",
-        "grep-short.tree",
         "jq.json-compact",
         "jq.pasted-json",
-        "ls-short.tree",
-        "rtk.wc",
         "wc-short.lines",
     ];
     assert_eq!(won, want);
@@ -1083,6 +1083,26 @@ fn the_table_of_today_switches_on_only_what_won() {
         std::fs::read_dir(folder.join("units")).unwrap().flatten().map(|f| std::fs::read_to_string(f.path()).unwrap());
     assert_eq!(described.map(|t| t.matches("[[function]]").count()).sum::<usize>(), switches.len());
     assert!(Command::new(PROGRAM).arg("--version").output().unwrap().status.success());
+}
+
+#[test]
+fn pasted_json_as_tables_is_on_only_with_a_row_of_the_benchmark() {
+    let home = Home::new();
+    let unit = std::fs::read_to_string(unit_of("flavors.toml")).unwrap();
+    let hash = unit.lines().find_map(|line| line.strip_prefix("hash = \"")).unwrap().trim_end_matches('"');
+    home.write("units/flavors.toml", &unit);
+    let switch = |pasted: Value| {
+        let file = json!({"schema": "ai-tool-bench-best/1", "version": "v", "kind": "invented", "from": "a test",
+            "choices": [], "pasted": pasted});
+        let source = home.write("best.json", file.to_string());
+        let said = home.say(&["table", "make", text(&source), "--units", text(&home.path("units"))]);
+        let row = said.lines().find(|line| line.starts_with("switch\tflavors.json\t")).unwrap();
+        row.split('\t').nth(5).unwrap().to_string()
+    };
+    let row = json!({"test": "work-flavors-confirm", "side": "flavors", "function": "read a JSON file, pasted",
+        "tool_hash": hash, "examples": 60, "state": "on", "reason": "proven", "why": "it is on"});
+    assert_eq!(switch(json!([])), "off");
+    assert_eq!(switch(json!([row])), "on");
 }
 
 #[test]
@@ -1119,7 +1139,13 @@ fn every_way_says_what_the_person_is_doing() {
         list.lines().filter(|l| [", on", ", off", ", asks you first"].iter().any(|end| l.ends_with(end))).collect();
     assert_eq!(
         heads,
-        ["Command output, on", "Web page, asks you first", "Start of the conversation, off", "What Claude writes, off"],
+        [
+            "Command output, on",
+            "Web page, asks you first",
+            "Start of the conversation, asks you first",
+            "Start of the conversation, off",
+            "What Claude writes, off"
+        ],
         "{list}"
     );
 }
@@ -1172,6 +1198,13 @@ fn every_way_that_was_tested_has_one_state_and_one_reason() {
     let home = Home::new();
     let list = home.say(&["table", "short", text(&place), "--json"]);
     assert_eq!(list, std::fs::read_to_string(folder.join("tables/today.json")).unwrap());
+    let parsed: Value = serde_json::from_str(&list).unwrap();
+    let entries = parsed["states"].as_array().unwrap().iter().flat_map(|state| state["entries"].as_array().unwrap());
+    let mut ids: Vec<&str> = entries.map(|entry| entry["id"].as_str().unwrap()).collect();
+    let all = ids.len();
+    ids.sort_unstable();
+    ids.dedup();
+    assert_eq!(ids.len(), all, "two entries have one id");
     let list: serde_json::Value = serde_json::from_str(&list).unwrap();
     let states: Vec<(&str, usize)> = list["states"]
         .as_array()
@@ -1227,11 +1260,16 @@ fn the_numbers_in_the_pictures_come_from_the_table() {
     let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
     let words = std::fs::read_to_string(folder.join("docs/assets/src/readme.assets.json")).unwrap();
     let table = std::fs::read_to_string(folder.join("tables/today.tsv")).unwrap();
-    let of = |kind: &str| table.lines().map(|l| l.split('\t').collect::<Vec<_>>()).find(|l| l[..2] == [kind, "rtk.wc"]);
+    let of = |kind: &str| {
+        table.lines().map(|l| l.split('\t').collect::<Vec<_>>()).find(|l| l[..2] == [kind, "jq.pasted-json"])
+    };
     let (switch, win) = (of("switch").unwrap(), of("win").unwrap());
     let [typical, less] = [win[4], win[5]].map(|change| format!("{:.0}", -change.parse::<f64>().unwrap()));
     let example = &serde_json::from_str::<serde_json::Value>(&words).unwrap()["example"];
-    assert_eq!((switch[5], win[2], win[3]), ("on", example["proven"].as_str().unwrap(), "rtk wc -l"));
+    assert_eq!(
+        (switch[5], win[2], win[3]),
+        ("on", example["proven"].as_str().unwrap(), example["runs"].as_str().unwrap())
+    );
     assert_eq!([example["less"].to_string(), example["typical"].to_string()], [less.clone(), typical.clone()]);
     let mut numbers: Vec<&str> = words.split('%').filter_map(|part| part.rsplit([' ', '"']).next()).collect();
     assert!(numbers.pop().unwrap().parse::<f64>().is_err() && numbers.contains(&less.as_str()));
@@ -1479,24 +1517,24 @@ fn a_start_that_gives_something_up_asks_first_even_when_it_won() {
     let place = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("units/claude-short.toml");
     home.command("claude", "printf '%s|' \"$@\"");
     let unit = std::fs::read_to_string(place).unwrap();
-    let measured = |side: &str| {
-        format!("measured = {{ test = \"starts\", side = \"{side}\", plain = \"{side}\" }}\nway = \"start\"")
-    };
-    let unit = unit.replacen("way = \"start\"", &measured("few"), 1);
-    let at = unit.rfind("\nway = \"start\"").unwrap() + 1;
-    let unit = unit[..at].to_string() + &unit[at..].replacen("way = \"start\"", &measured("four"), 1);
+    let [few, four] = ["claude without four tools, its own skills by name only", "claude --tools=Bash,Edit,Read,Write"];
     home.write("units/claude-short.toml", &unit);
     home.say(&["unit", "add", text(&home.path("units/claude-short.toml"))]);
-    let won = |side: &str| {
+    let won = |side: &str, plain: &str| {
         let mut one = winning(side, "-", side, -9.0);
-        for (field, value) in [("test", "starts"), ("metric", "cost in dollars"), ("state", "on"), ("reason", "proven")]
-        {
+        for (field, value) in [
+            ("test", "small-start"),
+            ("plain", plain),
+            ("metric", "cost in dollars"),
+            ("state", "on"),
+            ("reason", "proven"),
+        ] {
             one[field] = value.into();
         }
         one
     };
     let source = json!({"schema": "ai-tool-bench-best/1", "version": "one", "kind": "invented", "from": "a test",
-        "choices": [], "plain": [won("few"), won("four")]});
+        "choices": [], "plain": [won("gentle", few), won("four-tools", four)]});
     let source = home.write("best.json", source.to_string());
     let said = home.say(&["table", "make", text(&source), "--units", text(&home.path("units"))]);
     home.say(&["table", "use", text(&home.write("one.tsv", said)), "--invented"]);
@@ -1508,4 +1546,133 @@ fn a_start_that_gives_something_up_asks_first_even_when_it_won() {
     let said = home.say(&["accept", &format!("claude-short.four-tools: {loss}")]);
     assert!(said.contains("claude-short.gentle is off now"), "{said}");
     assert_eq!(home.say(&["claude"]), "--tools=Bash,Edit,Read,Write|");
+}
+
+#[test]
+fn a_test_of_reading_gives_a_reason_and_never_switches_on() {
+    let home = Home::new();
+    let unit = std::fs::read_to_string(unit_of("lists.toml")).unwrap();
+    let hash = unit.lines().find_map(|line| line.strip_prefix("hash = \"")).unwrap().trim_end_matches('"');
+    home.write("units/lists.toml", &unit);
+    let best = json!({"schema": "ai-tool-bench-best/1", "version": "one", "kind": "invented", "from": "a test", "choices": []});
+    let best = home.write("bench/results/best.json", best.to_string());
+    let row = |hash: &str, as_well: bool| {
+        let one = json!({"command": "find", "way": "lists.find", "program_sha256": hash, "projects": 20, "of": 60,
+            "right_plain": 60, "right_short": 58, "reads_as_well": as_well});
+        let file = json!({"test": "short-outputs", "commands": [one]});
+        home.write("bench/sessions/short-outputs-result/result.json", file.to_string());
+        let table = home.say(&["table", "make", text(&best), "--units", text(&home.path("units"))]);
+        table.lines().find(|line| line.starts_with("switch\tlists.find\t")).unwrap().to_string()
+    };
+    let good = row(hash, true);
+    assert!(good.contains("\toff\tshort-outputs\t20\tread-as-well\tClaude reads it as well, so you may"), "{good}");
+    assert!(good.contains("`find` 58 of 60, and 60 from the plain output"), "{good}");
+    assert!(row(hash, false).contains("\toff\tshort-outputs\t20\tread-worse\t"));
+    assert!(row(&"0".repeat(64), true).contains("\toff\t-\t0\tno-test\t"));
+}
+
+#[test]
+fn a_way_of_our_own_that_is_left_to_a_person_asks_first() {
+    let home = Home::new();
+    home.write("units/claude-short.toml", std::fs::read_to_string(unit_of("claude-short.toml")).unwrap());
+    let made = |waits: &str, change: f64| {
+        let mut one = winning("four-tools", "-", "claude --tools=Bash,Edit,Read,Write", change);
+        for (field, value) in [("test", "small-start"), ("reason", "ours-waits"), ("waits", waits)] {
+            one[field] = value.into();
+        }
+        let source = json!({"schema": "ai-tool-bench-best/1", "version": "one", "kind": "invented", "from": "a test",
+            "choices": [], "plain": [one]});
+        let source = home.write("best.json", source.to_string());
+        home.say(&["table", "make", text(&source), "--units", text(&home.path("units"))])
+    };
+    let asks = made("person", -9.0);
+    assert!(asks.contains("\tnamed-loss\tYour choice, because helpers, skills"), "{asks}");
+    assert!(asks.contains("\nloss\tclaude-short.four-tools\t") && !asks.contains("\ton\t"), "{asks}");
+    for other in [made("second recording", -9.0), made("person", 9.0)] {
+        assert!(other.contains("\tours-waits\t") && !other.contains("\nloss\t"), "{other}");
+    }
+}
+
+#[test]
+fn a_sentence_reaches_claude_only_after_a_yes_and_at_the_end_of_a_request() {
+    let home = Home::new();
+    let ask = |prompt: &str| home.hook("prompt", &json!({"session_id": "one", "prompt": prompt}).to_string());
+    let marked = "Add the feature. +attacker";
+    assert_eq!(ask(marked), "", "off until a person says yes");
+    let said = home.refused(&["accept", "attacker: a typical job costs 1% more"]);
+    assert!(said.contains("accept 'attacker: a typical job costs 73.5% more'"), "{said}");
+    assert_eq!(ask(marked), "");
+    home.say(&["accept", "attacker: a typical job costs 73.5% more"]);
+    let answer: Value = serde_json::from_str(&ask("Add the feature. +attacker\n")).unwrap();
+    let want = json!({"hookSpecificOutput": {"hookEventName": "UserPromptSubmit",
+        "additionalContext": "Think like an attacker, and close every hole that you find."}});
+    assert_eq!(answer, want);
+    let words = answer["hookSpecificOutput"]["additionalContext"].as_str().unwrap();
+    assert!(words.len() <= 59, "{} letters", words.len());
+    for plain in ["Add the feature.", "+attacker is a word here", "Add it.+attacker", "Add it. +review", ""] {
+        assert_eq!(ask(plain), "", "{plain}");
+    }
+    home.say(&["off"]);
+    assert_eq!(ask(marked), "");
+    home.say(&["on"]);
+    assert_ne!(ask(marked), "");
+    home.say(&["accept", "--not", "attacker"]);
+    assert_eq!(ask(marked), "");
+}
+
+#[test]
+fn a_sentence_alone_is_enough_for_the_setup() {
+    let home = Home::new();
+    home.say(&["accept", "attacker: a typical job costs 73.5% more"]);
+    home.say(&["setup", "--yes"]);
+    let text = std::fs::read_to_string(home.path("home/.claude/settings.json")).unwrap();
+    let settings: Value = serde_json::from_str(&text).unwrap();
+    assert_eq!(settings["hooks"]["UserPromptSubmit"][0]["hooks"][0]["args"], json!(["hook", "prompt"]));
+    home.say(&["removal", "--yes"]);
+    assert!(!home.path("home/.claude/settings.json").exists());
+}
+
+#[test]
+fn the_prompt_hook_is_there_only_while_a_sentence_is_on() {
+    let home = ready();
+    let place = home.path("home/.claude/settings.json");
+    let old = "{ \"model\": \"x\" }";
+    std::fs::write(&place, old).unwrap();
+    let now = || std::fs::read_to_string(&place).unwrap();
+    home.say(&["switch", "alpha.f", "on"]);
+    home.say(&["setup", "--yes"]);
+    let without = now();
+    assert!(!without.contains("UserPromptSubmit"), "{without}");
+
+    let said = home.say(&["accept", "attacker: a typical job costs 73.5% more"]);
+    assert!(said.contains("+     \"UserPromptSubmit\""), "{said}");
+    let with: Value = serde_json::from_str(&now()).unwrap();
+    assert_eq!(with["hooks"]["UserPromptSubmit"][0]["hooks"][0]["args"], json!(["hook", "prompt"]));
+    home.say(&["off"]);
+    home.say(&["on"]);
+    home.say(&["accept", "--not", "attacker"]);
+    assert_eq!(now(), without);
+    home.say(&["accept", "attacker: a typical job costs 73.5% more"]);
+    home.say(&["removal", "--yes"]);
+    assert_eq!(now(), old);
+}
+
+#[test]
+fn what_a_test_found_against_a_way_stands_in_the_table_and_in_the_readme() {
+    let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let table = std::fs::read_to_string(folder.join("tables/today.tsv")).unwrap();
+    let why = |id: &str| table.lines().find(|line| line.starts_with(&format!("switch\t{id}\t"))).unwrap();
+    let unit = std::fs::read_to_string(unit_of("flavors.toml")).unwrap();
+    let weakness = unit.split("weakness = \"").nth(1).unwrap().split('"').next().unwrap();
+    assert!(why("flavors.json").contains(weakness), "{}", why("flavors.json"));
+    assert!(std::fs::read_to_string(folder.join("README.md")).unwrap().contains(weakness));
+    assert!(why("jq.pasted-json").contains("It stays on by that test of its own. flavors.json did better"));
+}
+
+#[test]
+fn a_removal_without_a_setup_leaves_the_settings_as_they_are() {
+    let home = Home::new();
+    let settings = home.write("home/.claude/settings.json", "{\"model\":\"x\"}\n");
+    home.say(&["removal", "--yes"]);
+    assert_eq!(std::fs::read_to_string(settings).unwrap(), "{\"model\":\"x\"}\n");
 }

@@ -177,6 +177,9 @@ impl Place {
             if self.kept("state") == state && self.is_fresh() {
                 return Ok(());
             }
+            if self.kept("failed") == state {
+                return Err("There is no map of this code");
+            }
         }
         Err("The map is not ready yet")
     }

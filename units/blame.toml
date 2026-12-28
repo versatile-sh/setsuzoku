@@ -1,0 +1,23 @@
+unit = "blame"
+version = "0.2.0"
+licence = "MIT"
+home = "https://github.com/versatile-sh/setsuzoku"
+files = ["blame"]
+
+[source]
+kind = "file"
+url = "{release}/setsuzoku-blame-linux-x86_64"
+hash = "93c201c6e38af96817533781b77c2efc3c22fa396d0cd03967395b6b6ae1c2c2"
+
+[[function]]
+name = "lines"
+title = '`git blame` with each commit once'
+what = "git blame, with commit, author and time once above their lines, nothing lost"
+category = "Command output"
+way = "filter"
+command = ["git", "blame"]
+flags = ["--", "-L", "-w"]
+output = { kind = "text", least = 1000, most = 30000 }
+call = ["{unit}/blame"]
+back = ["{unit}/blame", "--back"]
+read = { test = "short-outputs" }

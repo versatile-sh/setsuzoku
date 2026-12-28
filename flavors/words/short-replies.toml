@@ -1,0 +1,18 @@
+unit = "short-replies"
+version = "0.1.0"
+licence = "MIT"
+home = "https://github.com/versatile-sh/setsuzoku"
+files = ["short-replies.txt"]
+
+[source]
+kind = "file"
+url = "{source}/flavors/words/short-replies.txt"
+hash = "f99f6bf033ee498991e648e64722be7523f1c2e0effcb0851e6766f6e17f6800"
+
+[[function]]
+name = "words"
+title = "short replies that leave nothing out"
+what = "three short sentences at the start of a session: short replies that keep numbers, warnings, errors and what was not done"
+category = "What Claude writes"
+way = "session"
+text = "short-replies.txt"

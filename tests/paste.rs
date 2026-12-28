@@ -76,7 +76,9 @@ fn a_proven_way_shortens_what_a_person_hands_over() {
         assert_eq!(got, short, "{words:?}");
         let sizes = format!("{} to {} bytes", JSON.len(), short.len());
         assert!(
-            line.contains("JSON, by alpha.f: ") && line.contains(&sizes) && line.contains("leaves nothing out"),
+            line.contains("JSON, by alpha.f: ")
+                && line.contains(&sizes)
+                && line.contains("nothing of the text is lost"),
             "{line}"
         );
     }
@@ -272,4 +274,54 @@ fn a_description_for_pasted_text_has_to_fit() {
         let said = home.refused(&["unit", "add", text(&manifest), "--from", text(&script)]);
         assert!(said.contains(why), "{said}");
     }
+}
+
+#[test]
+fn the_line_about_a_pasted_text_stays_short() {
+    let home = proven();
+    let done = said(&hand_over(&home, &[], JSON.as_bytes())).1;
+    assert!(done.len() <= 100, "{} letters: {done}", done.len());
+    let not_plain = said(&hand_over(&home, &[], b"hello")).1;
+    assert!(not_plain.len() <= 119, "{} letters: {not_plain}", not_plain.len());
+}
+
+const WIDE: &str = "way = \"paste\"\noutput = { kind = \"json\", least = 20, most = 40 }\ncall = [\"{unit}/tool\"]\n\
+    measured = { test = \"both\", side = \"narrow\" }";
+
+/// Two ways for pasted JSON that one test compared: `zeta` won it and reads less far than `alpha`.
+fn compared() -> Home {
+    let home = Home::new();
+    let alpha = Tool { name: "alpha", script: "tr -d ' \\n'", entry: CUT };
+    let zeta = Tool { name: "zeta", script: "printf '{}'", entry: WIDE };
+    let mut rows = Vec::new();
+    for (tool, test, side, state) in
+        [(&alpha, "work", "tool", "on"), (&alpha, "both", "tool", "off"), (&zeta, "both", "narrow", "on")]
+    {
+        home.install(tool, "1.0");
+        let (_, script) = home.manifest(tool, "1.0");
+        let mut row = row(state, &common::sum(&std::fs::read(script).unwrap()));
+        (row["test"], row["side"]) = (test.into(), side.into());
+        rows.push(row);
+    }
+    let file = json!({"schema": "ai-tool-bench-best/1", "version": "v", "kind": "invented", "from": "a test",
+        "choices": [], "pasted": rows});
+    let place = home.write("best.json", file.to_string());
+    home.say(&["update", text(&place), "--invented"]);
+    home
+}
+
+#[test]
+fn of_two_ways_that_one_test_compared_the_winner_goes_first_and_neither_is_lost() {
+    let home = compared();
+    let small = "{ \"one\": [1, 2, 3] }\n";
+    let (got, line) = said(&hand_over(&home, &[], small.as_bytes()));
+    assert!(got == "{}" && line.contains("JSON, by zeta.f: "), "{got} {line}");
+    let (got, line) = said(&hand_over(&home, &[], JSON.as_bytes()));
+    assert!(got == JSON.replace([' ', '\n'], "") && line.contains("JSON, by alpha.f: "), "{got} {line}");
+    let list = home.say(&["list"]);
+    assert!(list.contains("zeta.f goes first where both fit") && !list.contains("never share one"), "{list}");
+
+    home.say(&["switch", "zeta.f", "off"]);
+    let (_, line) = said(&hand_over(&home, &[], small.as_bytes()));
+    assert!(line.contains("JSON, by alpha.f: "), "{line}");
 }

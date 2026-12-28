@@ -88,7 +88,10 @@ fn shorten(text: &[u8], wish: &Wish) -> (Option<Vec<u8>>, String) {
         Ok(ways) => ways,
         Err(why) => return same(&why),
     };
-    let Some(way) = ways.iter().find(|s| s.on) else {
+    let takes = |s: &&Status| s.function.as_ref().is_some_and(|f| plan::fits(f, text));
+    let mut on: Vec<&Status> = ways.iter().filter(|s| s.on).collect();
+    on.sort_by_key(|s| ways.iter().any(|better| better.on && better.over.contains(&s.id)));
+    let Some(way) = on.iter().find(|s| takes(s)).or(on.first()).copied() else {
         return same(&match ways.iter().find(|s| s.asks()) {
             Some(s) => waits(name, s, ways.iter().filter(|s| s.asks()).count()),
             None if ways.is_empty() => format!("this is {name}, and no way for it is installed, or everything is off"),
@@ -109,7 +112,7 @@ fn shorten(text: &[u8], wish: &Wish) -> (Option<Vec<u8>>, String) {
     let saved = 100.0 * (text.len() - shorter.len()) as f64 / text.len() as f64;
     let left = match &way.offer {
         Some(offer) => format!("In our tests of this way {}", offer.loss),
-        None => "In our tests this way leaves nothing out".into(),
+        None => "Our tests: nothing of the text is lost".into(),
     };
     let about =
         format!("{name}, by {}: {saved:.0}% shorter, {} to {} bytes. {left}.", way.id, text.len(), shorter.len());

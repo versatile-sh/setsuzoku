@@ -80,8 +80,15 @@ pub fn afterwards(function: &Function, words: &[&[u8]], output: &[u8]) -> Option
     let Exit::Code(code) = done.exit else { return None };
     let worked = code == 0 || function.way == Way::Instead && function.exits.contains(&code);
     let text = done.output.trim_ascii_end();
-    let shorter = worked && done.error.is_empty() && !text.is_empty() && text.len() < output.len();
+    let shorter = worked && done.error.is_empty() && !text.is_empty() && is_smaller(function, text, output);
     (shorter && comes_back(function, text, output, left())).then(|| text.to_vec())
+}
+
+/// Fewer bytes, or as many when a way back proves that nothing is lost: names beside each other have as many bytes as
+/// names below each other, and fewer tokens.
+fn is_smaller(function: &Function, short: &[u8], original: &[u8]) -> bool {
+    let most = original.len() + usize::from(function.back.is_some());
+    short.len() < most && short != original
 }
 
 /// Whether the way back makes the original from the short text alone. A function without one never promised that.
@@ -150,7 +157,7 @@ fn filter(function: &Function, words: &[&[u8]]) {
             && done.exit == Exit::Code(0)
             && done.error.is_empty()
             && !done.output.is_empty()
-            && done.output.len() < held.len()
+            && is_smaller(function, &done.output, &held)
             && comes_back(function, &done.output, &held, ITS_OWN)
         {
             write_all(1, &done.output);

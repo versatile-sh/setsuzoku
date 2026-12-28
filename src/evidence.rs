@@ -12,6 +12,8 @@ use std::path::Path;
 const FORM: &str = "ai-tool-bench-best/1";
 const NAMED_LOSS: &str = "named_loss";
 const CANDIDATE: &str = "candidate";
+/// The reason and the wait of a way of our own that is left to a person, whatever the numbers are.
+const OF_A_PERSON: [&str; 2] = ["ours-waits", "person"];
 /// The beginning of a reason that goes on with what was measured.
 pub const NO_SAVING: &str = "No saving is proven: ";
 
@@ -71,6 +73,9 @@ struct Choice {
     saving: Option<Saving>,
     #[serde(default)]
     right: Option<Right>,
+    /// What a way of our own still waits for: a second recording, or a person.
+    #[serde(default)]
+    waits: String,
 }
 
 fn unsaid() -> String {
@@ -114,6 +119,17 @@ impl Choice {
         self.tool_hash == unit.source.hash || says_no && self.tool_version == unit.version
     }
 
+    /// What a way that lost to another one in a test still did there, when it was cheaper than no way at all.
+    fn beside(&self) -> Option<String> {
+        let change = self.change_pct.filter(|change| *change < 0.0 && self.reason == "simpler-way")?;
+        let right = self.right.as_ref()?;
+        Some(format!(
+            "There whole jobs with this way cost {:.1}% less than with the text as it was, and {} of {} answers were right \
+             against {}. The benchmark keeps it off there only because: {}",
+            -change, right.with, right.of, right.without, self.why
+        ))
+    }
+
     /// What a person can say yes to: whole jobs cost less, and the loss has a name.
     fn offer(&self) -> Option<Offer> {
         let (loss, saving) = (self.loss.as_ref()?, self.saving.as_ref()?);
@@ -128,9 +144,15 @@ impl Choice {
         })
     }
 
-    /// A way that won, and whose description names what a person gives up. It asks first all the same.
+    fn is_of_a_person(&self) -> bool {
+        self.state == "off" && [self.reason.as_str(), self.waits.as_str()] == OF_A_PERSON
+    }
+
+    /// A way that won or that is left to a person, and whose description names what is given up. It asks first.
     fn offer_of(&self, entry: &Entry) -> Option<Offer> {
-        let change = self.change_pct.filter(|_| self.state == "on" && !entry.loss.is_empty())?;
+        let cheaper = self.change_pct.is_some_and(|change| change < 0.0);
+        let asks = self.state == "on" || self.is_of_a_person() && cheaper;
+        let change = self.change_pct.filter(|_| asks && !entry.loss.is_empty())?;
         Some(Offer {
             function: entry.title.clone(),
             loss: entry.loss.clone(),
@@ -146,6 +168,15 @@ impl Choice {
     fn win(&self, command: String, runs: String) -> Option<Win> {
         let change = self.change_pct.filter(|change| self.kinds.is_empty() && *change < 0.0)?;
         Some(Win { command, runs, change: changed(change, self.total_change_pct?) })
+    }
+
+    /// The reason of the benchmark behind the change of all jobs added up, which is the number to show for a tool.
+    fn why_with_its_total(&self) -> String {
+        let change = self.change_pct.zip(self.total_change_pct).map(|(typical, total)| changed(typical, total));
+        change.map_or(self.why.clone(), |change| {
+            let [total, typical] = change.in_words();
+            format!("Whole jobs cost {total}, a typical one {typical}. The proof: {}", self.why)
+        })
     }
 
     /// The reason of the benchmark. Where no saving is proven, it says what the test measured.
@@ -190,6 +221,28 @@ impl Choice {
     }
 }
 
+const NOT_IN_RESULTS: [[&str; 5]; 1] = [[
+    "memory.ai-memory",
+    "ai-memory 3.8.1",
+    "remember what an earlier session learned",
+    "not-better",
+    "It is not proven that it remembers better.",
+]];
+
+/// Tools that the benchmark tested and that its file has no row for. A row for the tool takes the place of this one.
+fn not_in_results() -> Vec<Tested> {
+    let told = |[id, tool, function, reason, why]: [&str; 5]| Tested {
+        id: id.into(),
+        category: Category::of_work(function),
+        tool: tool.into(),
+        function: function.into(),
+        won: false,
+        reason: reason.into(),
+        why: why.into(),
+    };
+    NOT_IN_RESULTS.into_iter().map(told).collect()
+}
+
 fn changed(typical: f64, total: f64) -> Change {
     Change { typical: format!("{typical:.1}"), total: format!("{total:.1}") }
 }
@@ -198,7 +251,39 @@ fn changed(typical: f64, total: f64) -> Change {
 pub fn make_table(source: &Path, units: &[Unit]) -> Result<Table> {
     let place = if source.is_dir() { source.join("best.json") } else { source.to_path_buf() };
     let bytes = std::fs::read(&place).doing(format!("cannot read {}", place.display()))?;
-    follow(&bytes, most(&place)?, units).doing(place.display())
+    follow(&bytes, most(&place)?, &reading(&place)?, units).doing(place.display())
+}
+
+/// Notes for each proven way for pasted text which other ways were beside it in its test and are not on there.
+/// One of them that is on by a test of its own is told why it stays.
+fn compare_pasted(switches: &mut [Switch], units: &[Unit], pasted: &[Choice]) {
+    let ways: Vec<(String, &Unit, &Entry)> = units
+        .iter()
+        .flat_map(|unit| unit.functions.iter().map(move |entry| (unit.id(entry), unit, entry)))
+        .filter(|(.., entry)| entry.is_for_paste())
+        .collect();
+    let kind = |entry: &Entry| entry.output.as_ref().map(|output| output.kind.clone());
+    for (id, _, entry) in &ways {
+        let Some(winner) = switches.iter().position(|s| s.id == *id && s.on) else { continue };
+        let test = switches[winner].test.clone();
+        for (other_id, unit, other) in &ways {
+            let Some(measured) = other.measured.as_ref().filter(|_| other_id != id && kind(other) == kind(entry))
+            else {
+                continue;
+            };
+            let Some(row) = pasted.iter().find(|row| {
+                row.test == test && row.side == measured.side && row.tool_hash == unit.source.hash && row.state != "on"
+            }) else {
+                continue;
+            };
+            switches[winner].over.push(other_id.clone());
+            let stays = switches.iter_mut().find(|s| s.id == *other_id && s.on && s.test != test);
+            if let Some((stays, told)) = stays.zip(row.beside()) {
+                stays.why =
+                    format!("{} It stays on by that test of its own. {id} did better in {test}. {told}", stays.why);
+            }
+        }
+    }
 }
 
 /// Reads how much all shorter commands together can take off a usual job. The benchmark keeps it beside its results.
@@ -211,7 +296,63 @@ fn most(best: &Path) -> Result<Option<String>> {
     Ok(all.iter().find(|one| one.usual).map(|one| format!("{:.1}", one.most_pct)))
 }
 
-fn follow(bytes: &[u8], whole: Option<String>, units: &[Unit]) -> Result<Table> {
+/// One command in the test of reading: how many answers were right from each text, and whether that kept the limit.
+#[derive(Deserialize)]
+struct Asked {
+    command: String,
+    way: String,
+    program_sha256: String,
+    projects: u64,
+    of: u32,
+    right_plain: u32,
+    right_short: u32,
+    reads_as_well: bool,
+}
+
+#[derive(Default, Deserialize)]
+struct Reading {
+    test: String,
+    commands: Vec<Asked>,
+}
+
+/// Reads whether Claude answers as well from our short forms. The benchmark keeps it beside its results.
+fn reading(best: &Path) -> Result<Reading> {
+    let place = best.parent().and_then(Path::parent).map(|root| root.join("sessions/short-outputs-result/result.json"));
+    let Some((place, bytes)) = place.and_then(|place| std::fs::read(&place).ok().map(|bytes| (place, bytes))) else {
+        return Ok(Reading::default());
+    };
+    serde_json::from_slice(&bytes).doing(place.display())
+}
+
+impl Reading {
+    /// The number of projects, the reason and its words, when the test asked about this very program.
+    fn of(&self, unit: &Unit, entry: &Entry) -> Option<(u64, &'static str, String)> {
+        let read = entry.read.as_ref().filter(|read| read.test == self.test)?;
+        let id = unit.id(entry);
+        let asked: Vec<&Asked> =
+            self.commands.iter().filter(|one| one.way == id && one.program_sha256 == unit.source.hash).collect();
+        let projects = asked.iter().map(|one| one.projects).min()?;
+        let counts: Vec<String> = asked
+            .iter()
+            .map(|one| {
+                let Asked { command, of, right_plain, right_short, .. } = one;
+                format!("`{command}` {right_short} of {of}, and {right_plain} from the plain output")
+            })
+            .collect();
+        let counts = format!("Right answers from the short form: {}.", counts.join("; "));
+        let (reason, verdict) = match asked.iter().all(|one| one.reads_as_well) {
+            true => (
+                "read-as-well",
+                "Claude reads it as well, so you may switch it on. It is not on by itself, because no saving in whole jobs is proven.",
+            ),
+            false => ("read-worse", "Claude does not read it as well."),
+        };
+        let words = [verdict, &counts, &read.weakness].map(str::trim).join(" ");
+        Some((projects, reason, words.trim_end().into()))
+    }
+}
+
+fn follow(bytes: &[u8], whole: Option<String>, reading: &Reading, units: &[Unit]) -> Result<Table> {
     let best: Best = serde_json::from_slice(bytes).doing("this file is broken")?;
     if best.schema != FORM {
         return Err(format!("this file has the form {}, and {FORM} is needed", best.schema));
@@ -249,8 +390,14 @@ fn follow(bytes: &[u8], whole: Option<String>, units: &[Unit]) -> Result<Table> 
             let found = measured.and_then(|m| choices.get(&(m.test.as_str(), m.side.as_str())).copied());
             let pasted = found.is_some_and(|row| best.pasted.iter().any(|one| std::ptr::eq(one, row)));
             let (mut win, mut offer, mut reason, mut right) = (None, None, "no-test", None);
+            let read = reading.of(unit, entry).filter(|_| measured.is_none());
             let win_of = |choice: &Choice| choice.win(entry.taken(), unit.shown(entry));
             let (on, why) = match (measured, found) {
+                (None, _) if read.is_some() => {
+                    let (_, name, words) = read.clone().unwrap_or_default();
+                    reason = name;
+                    (false, words)
+                }
                 (None, _) => (false, "no test has measured this call".to_string()),
                 (Some(m), None) => (false, format!("there is no result yet of the test {}", m.test)),
                 _ if found.is_some() && pasted != entry.is_for_paste() => {
@@ -264,16 +411,26 @@ fn follow(bytes: &[u8], whole: Option<String>, units: &[Unit]) -> Result<Table> 
                 }
                 (Some(m), Some(choice)) if !m.kind.is_empty() => {
                     let on = choice.kinds.iter().any(|kind| kind.name == m.kind && kind.state == "on");
-                    reason = if on && !entry.waits.is_empty() { "own-way" } else { "no-saving" };
+                    reason = match on {
+                        true if entry.waits.is_empty() => "proven",
+                        true => "own-way",
+                        false => "no-saving",
+                    };
+                    right = choice.right.clone();
                     match (on, entry.waits.is_empty()) {
                         (false, _) => (false, format!("for this kind of question alone no saving is proven: {}", m.kind)),
                         (true, false) => (false, entry.waits.clone()),
-                        (true, true) => (true, choice.why.clone()),
+                        (true, true) => (true, choice.why_with_its_total()),
                     }
                 }
                 (_, Some(choice)) if choice.offer_of(entry).is_some() => {
                     (reason, offer, right) = ("named-loss", choice.offer_of(entry), choice.right.clone());
-                    (false, format!("Won with a named loss: {}. {}", entry.loss, choice.why))
+                    let why = if choice.is_of_a_person() {
+                        format!("Your choice, because {}. {}", entry.loss, choice.why_with_its_total())
+                    } else {
+                        format!("Won with a named loss: {}. {}", entry.loss, choice.why)
+                    };
+                    (false, why)
                 }
                 (_, Some(choice)) => {
                     reason = &choice.reason;
@@ -284,6 +441,10 @@ fn follow(bytes: &[u8], whole: Option<String>, units: &[Unit]) -> Result<Table> 
                     (on, win.as_ref().filter(|_| on).map_or(why.clone(), |win| format!("{}. The proof: {why}", win.in_words())))
                 }
             };
+            let why = match measured {
+                Some(m) if (on || offer.is_some()) && !m.weakness.is_empty() => format!("{why} {}", m.weakness),
+                _ => why,
+            };
             switches.push(Switch {
                 id: unit.id(entry),
                 category: entry.category,
@@ -291,17 +452,19 @@ fn follow(bytes: &[u8], whole: Option<String>, units: &[Unit]) -> Result<Table> 
                 unit_version: unit.version.clone(),
                 source: unit.source.hash.clone(),
                 on,
-                test: measured.map_or("-", |m| m.test.as_str()).into(),
-                examples: found.map_or(0, |choice| choice.examples).to_string(),
+                test: measured.map_or(if read.is_some() { &reading.test } else { "-" }, |m| m.test.as_str()).into(),
+                examples: read.map_or(found.map_or(0, |choice| choice.examples), |(projects, ..)| projects).to_string(),
                 reason: reason.into(),
                 why,
                 win,
                 offer,
                 right,
+                over: Vec::new(),
             });
         }
     }
     switches.sort_by(|a, b| a.id.cmp(&b.id));
+    compare_pasted(&mut switches, units, &best.pasted);
     let sentences = best
         .sentences
         .iter()
@@ -330,6 +493,11 @@ fn follow(bytes: &[u8], whole: Option<String>, units: &[Unit]) -> Result<Table> 
             why: choice.reason(),
         })
         .collect();
+    if !invented {
+        let unknown =
+            |one: &Tested| !best.choices.iter().any(|choice| one.tool.starts_with(&format!("{} ", choice.tool)));
+        tested.extend(not_in_results().into_iter().filter(unknown));
+    }
     tested.sort_by(|a, b| a.id.cmp(&b.id));
     let table = Table {
         version: best.version,

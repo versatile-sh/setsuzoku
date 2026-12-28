@@ -76,6 +76,8 @@ pub struct Switch {
     pub offer: Option<Offer>,
     /// Only for a function that was tested in whole jobs.
     pub right: Option<Right>,
+    /// The ways for pasted text that this one did better than, in the same test of whole jobs.
+    pub over: Vec<String>,
 }
 
 /// How many whole jobs of a test were right with a way and without it, out of the same number on each side.
@@ -242,6 +244,7 @@ impl Table {
                         win: None,
                         offer: None,
                         right: None,
+                        over: Vec::new(),
                     });
                 }
                 ["title", id, title] if !title.is_empty() => {
@@ -284,6 +287,13 @@ impl Table {
                         return Err(broken(&format!("the right jobs of {id} fit no function")));
                     };
                     last.right = Some(right);
+                }
+                ["over", id, other] if !other.is_empty() => {
+                    let last = switches.last_mut().filter(|s| s.id == *id && s.on);
+                    let Some(last) = last.filter(|s| s.id != *other && !s.over.iter().any(|one| one == other)) else {
+                        return Err(broken(&format!("what {id} did better than fits no function that is on")));
+                    };
+                    last.over.push((*other).into());
                 }
                 ["note", rest @ ..] if !rest.is_empty() => notes.push(rest.join("\t")),
                 ["sentence", id, about, state @ ("on" | "off"), test, examples, why, text] if !text.is_empty() => {
@@ -356,6 +366,12 @@ impl Table {
                 }
                 text += &format!("right\t{}\t{}\t{}\t{}\t{}\n", s.id, r.test, r.with, r.without, r.of);
             }
+            for other in &s.over {
+                if !is_field(other) {
+                    return Err(format!("{}: a field holds a tab or a new line", s.id));
+                }
+                text += &format!("over\t{}\t{other}\n", s.id);
+            }
             let Some(o) = &s.offer else { continue };
             let Change { typical, total } = &o.change;
             let fields = [&s.id, &o.function, &o.loss, typical, total, &o.examples, &o.jobs, &o.recording, &o.proof]
@@ -391,7 +407,7 @@ impl Table {
     fn lines(&self) -> usize {
         let more = |s: &Switch| {
             let has = [s.title.is_some(), s.win.is_some(), s.right.is_some(), s.offer.is_some()];
-            1 + has.iter().filter(|has| **has).count()
+            1 + has.iter().filter(|has| **has).count() + s.over.len()
         };
         self.switches.iter().map(more).sum::<usize>() + self.sentences.len() + self.tested.len() + self.notes.len()
     }

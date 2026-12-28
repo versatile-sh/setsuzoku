@@ -16,15 +16,21 @@ const STATES: [(&str, &str); 4] =
 pub const TAKEN: &str = "another way is on for the same command";
 
 /// Each reason of the benchmark with its state and its words, in the order of the list.
-pub const REASONS: [(&str, &str, &str); 15] = [
+pub const REASONS: [(&str, &str, &str); 21] = [
     ("proven", ON, "proven"),
     ("named-loss", ASKS, "it leaves something out, and whole jobs were still cheaper and as good"),
     ("candidate", WAITS, "proven on the command, and not in whole jobs"),
     ("own-way", WAITS, "it won in whole jobs, and our way of calling it is not tested yet"),
     ("first-part", WAITS, "its test with whole jobs is not complete"),
+    ("ours-waits", WAITS, "our own way, and its second recording is missing"),
+    ("read-as-well", WAITS, "Claude reads it as well, and no saving in whole jobs is proven"),
     ("no-quality", ALONE, "it loses something"),
     ("no-saving", ALONE, "no saving is proven"),
+    ("not-better", ALONE, "it is not proven to remember better"),
     ("loses-in-whole-jobs", ALONE, "it makes whole jobs worse"),
+    ("not-held-in-whole-jobs", ALONE, "whole jobs do not exclude a loss"),
+    ("ours-fewer-right", ALONE, "our own way, and fewer whole jobs were right with it"),
+    ("read-worse", ALONE, "Claude does not read it as well"),
     ("simpler-way", ALONE, "a simpler way is as good"),
     ("better-side", ALONE, "another way of the same tool is better"),
     ("luck", ALONE, "its win could be luck"),
@@ -118,13 +124,14 @@ pub fn of(table: &Table) -> Short {
             },
         ));
     }
+    let twice = |tool: &str| table.tested.iter().filter(|one| one.tool == tool).count() > 1;
     for t in &table.tested {
         let (_, why) = words(&t.reason);
         let about = Some(t.function.clone());
         entries.push((
             ALONE,
             Entry {
-                id: t.tool.clone(),
+                id: if twice(&t.tool) { t.id.clone() } else { t.tool.clone() },
                 name: format!("{} to {}", t.tool, t.function),
                 category: t.category,
                 about,

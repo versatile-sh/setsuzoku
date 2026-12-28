@@ -194,7 +194,7 @@ fn a_map_counts_only_when_the_code_stood_still() {
 fn a_map_that_cannot_be_made_is_told_and_tried_again_only_after_a_change() {
     let one = Session::told();
     one.home.write("work/.git/broken", "");
-    assert_eq!(one.shell(ASK), (Some(1), LATE.into()));
+    assert_eq!(one.shell(ASK), (Some(1), NONE.into()));
     let list = one.home.say(&["list"]);
     let words = format!("There is no map of {}: it is broken\n", one.home.path("work").display());
     assert!(list.ends_with(&words), "{list}");
@@ -221,7 +221,7 @@ fn a_map_that_takes_too_long_is_given_up() {
     let slow = one.home.write("slow.toml", slow);
     one.home.say(&["unit", "add", text(&slow), "--from", text(&demo(""))]);
     let next = one.next();
-    assert_eq!((next.begins(), next.shell(ASK).1), (WORDS.into(), LATE.into()));
+    assert_eq!((next.begins(), next.shell(ASK).1), (WORDS.into(), NONE.into()));
     let list = next.home.say(&["list"]);
     assert!(list.contains("it took longer than 1 seconds"), "{list}");
 }
@@ -329,4 +329,37 @@ fn the_words_about_graphify_are_these() {
     let page = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/GRAPHIFY.md")).unwrap();
     let told = format!("{}, and {}", says("what-breaks"), says("how-reaches"));
     assert!(page.contains(&words.replace("{questions}", &told)), "the page quotes other words");
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let table = std::fs::read_to_string(root.join("tables/today.tsv")).unwrap();
+    let row = |kind: &str, id: &str| {
+        let start = format!("{kind}\t{id}\t");
+        table.lines().find(|line| line.starts_with(&start)).unwrap().split('\t').collect::<Vec<_>>()
+    };
+    let why = row("switch", "graphify.what-breaks")[9];
+    let saving = why.strip_prefix("Whole jobs cost ").unwrap().split(' ').next().unwrap();
+    let right = row("right", "graphify.what-breaks");
+    let readme = std::fs::read_to_string(root.join("README.md")).unwrap();
+    assert!(readme.contains(&format!("<!-- made: map -->{saving}<!-- /made -->")), "the README has another saving");
+    assert!(page.contains(&format!("| {saving} less |")), "the page has another saving");
+    assert!(page.contains(&format!("| {} and {} of {} |", right[3], right[4], right[5])), "the page has other answers");
+}
+
+#[test]
+fn each_line_of_the_map_to_claude_stays_short() {
+    let one = Session::told();
+    let most = |line: &str, most: usize| {
+        let (_, said) = one.shell(line);
+        assert!(!said.is_empty() && said.len() <= most, "{} letters: {said}", said.len());
+    };
+    most("mapper install", "mapper: here it answers only callers\n".len());
+    most("unset SETSUZOKU_SESSION; mapper callers x", "mapper: command not found\n".len());
+    one.home.write("work/.git/slow", "4");
+    most(ASK, 53);
+    one.home.write("work/.git/broken", "");
+    std::fs::remove_file(one.home.path("work/.git/slow")).unwrap();
+    let end = Instant::now() + Duration::from_secs(20);
+    while one.shell(ASK).1 != NONE && Instant::now() < end {
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    most(ASK, 57);
 }

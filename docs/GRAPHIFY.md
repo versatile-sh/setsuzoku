@@ -1,19 +1,18 @@
 # Graphify: a map for two kinds of question
 
-**State: built, and off for everybody.** Graphify won in whole jobs; our way of calling it is not tested yet. This page says what Setsuzoku does with [Graphify](https://github.com/Graphify-Labs/graphify) 0.9.133, what that costs a person, and how to stop it.
+**State: on for two kinds of question, off for "who calls this?".** It counts once you have added the tool (`setsuzoku unit add units/graphify.toml`, which needs Docker) and run `setsuzoku setup`. This page says what Setsuzoku does with [Graphify](https://github.com/Graphify-Labs/graphify) 0.9.133, what that costs a person, and how to stop it.
 
 ## What is proven
 
-Graphify makes a map of a code base: which function calls which. Claude asks the map in place of many searches. In [our test of whole jobs](https://github.com/versatile-sh/ai-tool-bench/blob/main/results/graphify-sessions.md) an answer cost 14.7% less, and no fewer answers were right.
+Graphify makes a map of a code base: which function calls which. Claude asks the map in place of many searches. We tested the way that Setsuzoku calls it, on 15 code bases, against Claude without any tool. The numbers come from a first judging on 25 December 2026, and their pages are not published yet.
 
-| Kind of question | Price of an answer | After our own test |
-|---|---|---|
-| What breaks when a function changes: its callers, and their callers | 16% less | on, if it wins again |
-| How one function reaches another | 17.5% less | on, if it wins again |
-| Who calls a function | 11.1% less, not proven alone | off |
-| Everything else | not tested | off |
+| Kind of question | Whole jobs cost, all added up | A typical one | Right answers, with it and without | State |
+|---|---|---|---|---|
+| What breaks when a function changes, and how one function reaches another, together | 14% less | 15% less | 109 and 96 of 120 | on |
+| Who calls a function | 4% less, not proven | 4% less, not proven | 112 and 113 of 120 | off |
+| Everything else | not tested | not tested | not tested | off |
 
-**The saving is small in money.** An answer cost 12.3 cents without the map and 10.5 cents with it. The time until the answer was the same within what we can prove. The map was made before the clock started, so its time is not in these numbers.
+**The program cannot tell the two kinds of question apart.** Claude decides, after the words below. In the test of "who calls this?" the words did not name that kind, and Claude still asked the map in 106 of 120 sessions. So "off" means that Claude is not told to ask for it, not that it never does. No harm is shown, and no saving is proven. The program does not refuse such a question, because nobody has tested that.
 
 ## How Claude gets to know of the map
 
@@ -21,16 +20,9 @@ Graphify makes a map of a code base: which function calls which. Claude asks the
 
 > This code has a map of its calls. Ask it before you search, but only for what breaks when a function changes, so its callers and theirs (`graphify callers NAME --depth 2`), and how one function reaches another (`graphify chain FROM TO`). For everything else search as usual.
 
-A function that is off is not named there. If none is on, Claude reads nothing.
+A function that is off is not named there. If none is on, Claude reads nothing. The notes that Graphify writes at a search or a read, and its skill `/graphify`, are not installed. The map lies in the folder of Setsuzoku, not in the project.
 
-| | In our test | With Setsuzoku |
-|---|---|---|
-| What Claude reads | 1,700 characters of Graphify, in `CLAUDE.md` of the project | our own 270 characters, from the hook at the start |
-| The notes of Graphify at a search or a read, at most five | yes | no |
-| The skill `/graphify` | in the list of skills | not there. It can read documents with a model, and that costs tokens |
-| The place of the map | `graphify-out/` in the project | in the folder of Setsuzoku |
-
-**So this is not what was tested.** The words are fewer and they are ours. The container also has no git, so the map does not say from which commit it was made. That is why it stays off until our own recording has tested this way. If the recording does not prove it, it stays off. Setsuzoku only decides when Graphify is asked. We do not change its map or its answers.
+**Our test is not your computer in every point.** A session of the test was a container already, so Graphify ran without a container of its own, and the project could be written. The map was ready before each session. So the numbers are about the second question in a project, not the first, and they say nothing about time.
 
 **Where Claude reads them:** only in a git repository that has a file in one of the languages of our test: Go, JavaScript, Python, Rust or TypeScript. Every other folder pays nothing.
 
@@ -61,7 +53,7 @@ A function that is off is not named there. If none is on, Claude reads nothing.
 One run each, on 24 December 2026, with four processors, on a computer that was busy with other work. The time on the clock is not here yet, because it needs a quiet computer.
 
 - **The tool itself** takes 161 MB, and its container about 180 MB more.
-- **Each question to the map** starts Graphify once. That took 0.6 to 1.2 seconds, and a container about 0.4 seconds more, on the same busy computer. A whole answer in our test took 13 seconds.
+- **Each question to the map** starts Graphify once. That took 0.6 to 1.2 seconds, and a container about 0.4 seconds more, on the same busy computer. A whole answer in our first test took 13 seconds.
 - **Searches, reads and prompts** start nothing. Setsuzoku has no hook there.
 
 ## When something is not right
@@ -94,8 +86,8 @@ The answer is always the original way: Claude searches the code itself.
 
 `off` counts at once, also in a session that runs. A switch counts from the next session on.
 
-## Before it is on for anybody
+## What the test did not cover
 
-1. The missing times on the clock stand in the table above.
-2. A recording with Setsuzoku as one more side shows that an answer is still cheaper and still as good. It uses 15 other code bases and 60 questions, each asked in two ways. We did not read them before.
-3. The same recording shows that the words do no harm where the map is not meant: 60 questions of the kind "who calls it?".
+- The first question in a project, where the map is not made yet.
+- The time until an answer, and the time to make the map on a quiet computer.
+- Jobs that change code. Every job of the test was a question.

@@ -46,7 +46,7 @@ Many tools promise to save tokens for AI coding agents; some do it only for one 
     <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/assets/diagram-how-phone-dark.svg">
     <source media="(max-width: 600px)" srcset="docs/assets/diagram-how-phone-light.svg">
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/diagram-how-dark.svg">
-    <img src="docs/assets/diagram-how-light.svg" alt="How Setsuzoku works, drawn with the two leaves of its mark. Joined: a tool wins. Your agent runs wc -l, the tool rtk answers, and there is 36% less to read; a typical output is 68% shorter. Apart: no tool wins. Your agent runs npm test, your own command runs, and your agent reads the same text as always." width="100%">
+    <img src="docs/assets/diagram-how-light.svg" alt="How Setsuzoku works, drawn with the two leaves of its mark. Joined: a tool wins. You paste JSON with setsuzoku paste, the tool jq makes it shorter, and whole jobs cost 8% less; a typical one 7% less. Apart: no tool wins. Your agent runs npm test, your own command runs, and your agent reads the same text as always." width="100%">
   </picture>
 </p>
 
@@ -71,11 +71,15 @@ Many tools promise to save tokens for AI coding agents; some do it only for one 
 <!-- made: on -->
 | On today | Runs in its place | Gain |
 | --- | --- | --- |
+| JSON that you paste | `flavors json` | whole jobs cost **8% less**; a typical job 6% less |
 | JSON that you paste | `jq -c .` | whole jobs cost **8% less**; a typical job 7% less |
-| `wc -l` | `rtk wc -l` | **36% less** to read; a typical output 68% less |
 <!-- /made -->
 
 **The bold number** adds up all examples of the test, as the benchmark does. The typical one counts each example the same.
+
+**`flavors json` has one weakness.** All but one of the answers named the right value, 298 of 299. In 6 of 299 Claude also said something false beside the right value, against 1 of 299 with plain JSON. When `paste` says that nothing of the text is lost, it speaks of the text, not of what Claude answers.
+
+**A map of your code is on for two questions:** what breaks when a function changes, and how one function reaches another. With [Graphify](docs/GRAPHIFY.md) added, whole jobs cost <!-- made: map -->14%<!-- /made --> less in our test, all of them added up. For "who calls this?" it stays off. It costs a little by itself: in a session where the map can be used, Claude reads our two sentences about it once, at the start, about 61 tokens.
 
 **Pasted web pages and JavaScript wait for your yes,** because the tool leaves something out.
 
@@ -95,7 +99,7 @@ Many tools promise to save tokens for AI coding agents; some do it only for one 
 </details>
 
 <!-- made: counts -->
-**2** on · **5** ask you first · **9** wait for a last proof · **32** left alone
+**4** on · **6** ask you first · **11** wait for a last proof · **37** left alone
 <!-- /made -->
 
 <details>
@@ -104,16 +108,19 @@ Many tools promise to save tokens for AI coding agents; some do it only for one 
 <!-- made: short -->
 | Today | Why | Which |
 | --- | --- | --- |
-| **On** | proven | jq on pasted JSON; rtk for `wc -l` |
-| **Asks you first** | it leaves something out, and whole jobs were still cheaper and as good | a web page as plain text; a pasted web page as plain text; html-to-markdown on a web page; html-to-markdown on a pasted web page; esbuild on pasted JavaScript |
-| **Waits for a last proof** | proven on the command, and not in whole jobs | jq on a JSON file; `find` with short paths; a short `git log`; a short `git show`; a short `git status`; `git grep` for `grep -rn`; a short `ls -R` |
-|  | it won in whole jobs, and our way of calling it is not tested yet | Graphify for "how does this reach that?"; Graphify for "what breaks when this changes?" |
-| **Left alone** | it loses something | ast-grep on a Python file; esbuild on a JavaScript file; esbuild on a JavaScript file (only spacing and comments); yek 0.26.0 to read a whole folder; the sentence "Follow YAGNI principles, and prefer one-liner solutions"; rtk for `find`; rtk for `git diff`; rtk for `git log`; rtk for `git show`; rtk for `ls` |
-|  | no saving is proven | yq 4.55.1 to read a JSON file (42% more to read); Graphify for "who calls this?"; codemod 2.2.1 to make the same change in many places (whole jobs cost 4% more); comby 1.9.0 to make the same change in many places (whole jobs cost 18% more); the skill caveman (whole jobs cost 3% more); the skill ponytail (3% off whole jobs can be luck); difftastic for `git diff` in two columns (56% more to read); difftastic for `git diff` in one column (34% more to read); rtk for `diff` (the output is as long); rtk for `grep` (15% less to read can be luck); rtk for `cat` (the output is as long) |
+| **On** | proven | pasted JSON as tables, nothing lost; jq on pasted JSON; Graphify for "how does this reach that?"; Graphify for "what breaks when this changes?" |
+| **Asks you first** | it leaves something out, and whole jobs were still cheaper and as good | a web page as plain text; a pasted web page as plain text; html-to-markdown on a web page; html-to-markdown on a pasted web page; esbuild on pasted JavaScript; Claude Code with only Bash, Edit, Read and Write |
+| **Waits for a last proof** | proven on the command, and not in whole jobs | jq on a JSON file; `find` with short paths; a short `git log`; a short `git show`; a short `git status`; a short `wc -l` |
+|  | Claude reads it as well, and no saving in whole jobs is proven | `git blame` with each commit once; `git diff` with sign and line number once for each block; `git show` with sign and line number once for each block; `find` with each folder once; `ls` with names beside each other |
+| **Left alone** | it loses something | ast-grep on a Python file; esbuild on a JavaScript file; esbuild on a JavaScript file (only spacing and comments); the sentence "Follow YAGNI principles, and prefer one-liner solutions"; rtk for `find`; rtk for `git diff`; rtk for `git log`; rtk for `git show`; rtk for `ls` |
+|  | no saving is proven | yq 4.55.1 to read a JSON file (42% more to read); Graphify for "who calls this?"; codemod 2.2.1 to make the same change in many places (whole jobs cost 4% more); comby 1.9.0 to make the same change in many places (whole jobs cost 18% more); serena 2.1.0 to find who calls a function (whole jobs cost 18% more); tokensave 7.19.1 to find who calls a function (whole jobs cost 34% more); serena 2.1.0 to ask how a code base hangs together (whole jobs cost 21% more); tokensave 7.19.1 to ask how a code base hangs together (whole jobs cost 26% more); the skill caveman (whole jobs cost 3% more); the skill ponytail (3% off whole jobs can be luck); difftastic for `git diff` in two columns (56% more to read); difftastic for `git diff` in one column (34% more to read); rtk for `diff` (the output is as long); rtk for `grep` (15% less to read can be luck); rtk for `cat` (the output is as long) |
+|  | it is not proven to remember better | ai-memory 3.8.1 to remember what an earlier session learned |
+|  | it makes whole jobs worse | yek 0.26.0 to read a whole folder |
+|  | whole jobs do not exclude a loss | rtk for `wc -l` |
+|  | our own way, and fewer whole jobs were right with it | Claude Code without four unused tools, and its own skills listed by name |
 |  | a simpler way is as good | TOON for a JSON file; TOON for pasted JSON; rtk for `git status` |
-|  | its win could be luck | a short `git diff` |
-|  | not tested | pasted JSON as tables, nothing lost; Claude Code with only Bash, Edit, Read and Write; Claude Code without four unused tools, and its own skills listed by name; the skill megacave; the skill ultracave; rtk for `git branch` |
-|  | another way is on for the same command | a short `wc -l` |
+|  | its win could be luck | a short `git diff`; `git grep` for `grep -rn`; a short `ls -R` |
+|  | not tested | the skill megacave; the skill ultracave; rtk for `git branch` |
 <!-- /made -->
 
 In brackets stands what the test measured. `setsuzoku list` says the same for the tools that you have, with the short names that the commands need. [All results, also the bad ones](docs/TABLES.md).
@@ -139,22 +146,21 @@ For these commands a way is proven shorter and loses nothing:
 | Command | Runs in its place | To read | A typical output | If that program is missing |
 | --- | --- | ---: | ---: | --- |
 | `find` | `find -printf %P` | **53% less** | 53% less | nothing changes |
-| `grep -rn` | `git grep -n --heading` | **34% less** | 35% less | nothing changes |
+| `wc -l` | `wc -l < file` | **28% less** | 66% less | nothing changes |
 | `git status` | `git status -sb` | **23% less** | 30% less | nothing changes |
 | `git log` | `git log --format` | **16% less** | 18% less | nothing changes |
 | `cat FILE.json` | `jq -c . FILE` | **16% less** | 19% less | nothing changes |
 | `git show` | `git show -U0 --format` | **15% less** | 22% less | nothing changes |
-| `ls -R` | `ls -R in the folder` | **2% less** | 9% less | nothing changes |
 <!-- /made -->
 
 - **They wait, and are off.** Nobody has proven yet that a whole job with Claude gets cheaper or stays as good. All such ways together take at most <!-- made: most -->1.4%<!-- /made --> off a usual job.
 - **You want them now?** `setsuzoku policy commands` turns them on, and `setsuzoku back` takes it back.
 
+**Five more ways, which Claude reads as well:** `lists.find`, `lists.ls`, `changes.diff`, `changes.show` and `blame.lines`. In [a test](https://github.com/versatile-sh/ai-tool-bench/blob/main/sessions/short-outputs-result/README.md) with 420 pairs of answers, 5 were right only from the plain output and none only from the short form, which kept the limit for each command. It says nothing about money, so they stay off until you say, for example, `setsuzoku switch lists.find on`.
+
 **Who gains from this:** people, and agents that write the plain commands. Claude Code mostly does not. In [1,266 recorded sessions](https://github.com/versatile-sh/ai-tool-bench/blob/main/docs/FUNCTIONS.md#how-often-a-wrapper-would-act) it wrote a short form of `git status` by itself, 349 of 349 times. It also joins commands in one line, and there the wrapper does not touch anything. It would have acted in one of these sessions.
 
 Everything else stays untouched. [All results, also the bad ones](docs/TABLES.md), are on a page of their own.
-
-**Graphify** won in whole jobs; our way of calling it is not tested yet, so it is off. [What it does and what it costs](docs/GRAPHIFY.md).
 
 </details>
 
@@ -187,7 +193,7 @@ jq 1.8.1 is installed, and its hash is right. Licence MIT, https://github.com/jq
 Functions: jq.json-compact, jq.pasted-json
 $ setsuzoku table use tables/today.tsv
 $ setsuzoku paste data.json > short.json
-setsuzoku: JSON, by jq.pasted-json: 37% shorter, 13863 to 8739 bytes. In our tests this way leaves nothing out.
+setsuzoku: JSON, by jq.pasted-json: 37% shorter, 13863 to 8739 bytes. Our tests: nothing of the text is lost.
 ```
 
 <details>
@@ -213,7 +219,7 @@ The last line also prints what this table turns on, and why.
 
 ```console
 $ setsuzoku paste data.json > short.json
-setsuzoku: JSON, by jq.pasted-json: 37% shorter, 13863 to 8739 bytes. In our tests this way leaves nothing out.
+setsuzoku: JSON, by jq.pasted-json: 37% shorter, 13863 to 8739 bytes. Our tests: nothing of the text is lost.
 ```
 
 **A web page** waits for your yes, because something is missing afterwards. Until then you get it back as it was:
@@ -283,9 +289,12 @@ setsuzoku setup --yes    # makes it
 setsuzoku removal --yes  # takes it back, byte for byte
 ```
 
-Your command always runs first, unchanged, under your own rules. If a tool is proven for it, Claude then reads the shorter text of the tool. So no new question about permission comes up. Commands with a pipe, a variable or a star are left alone. A running session keeps its choices; a change counts from the next one.
+Your command always runs first, unchanged, under your own rules. If a tool is proven for it, Claude then reads the shorter text of the tool. So no new question about permission comes up. Commands with a pipe, a variable or a star are left alone. Today no tool is on for a command by itself, so this counts for the ways that you turn on. A running session keeps its choices; a change counts from the next one.
 
-**Start Claude Code without tools that you do not need:** Claude Code sends the description of each built-in tool with every session. `setsuzoku claude` starts it with your words as they are, and can shorten this: four tools go that our tests never needed, and the built-in skills are listed by name, or all but four tools go. A skill or a setting of your own stays as it is. Both are off until a recording proves them, and until then the command is plain `claude`. A tool that you name on the command line always stays. If you like it: `alias claude='setsuzoku claude'`.
+**Start Claude Code without tools that you do not need:** Claude Code sends the description of each built-in tool with every session. `setsuzoku claude` starts it with your words as they are, and can shorten this in two ways. We tried both in 41 jobs, 142 sessions for each way and 142 without one. A skill or a setting of your own stays as it is, and until you choose a way the command is plain `claude`. A tool that you name on the command line always stays. If you like it: `alias claude='setsuzoku claude'`.
+
+- **Only Bash, Edit, Read and Write: your choice.** Whole jobs cost 29% less in total, and 134 of 142 were right against 131. Right after another session, when Claude Code finds a part of its start in the cache, it is 13% less. You give up helpers, skills, web pages and the search for more tools, and the tools of MCP servers are all described at the start. These jobs cannot show what you would miss. `setsuzoku waiting` shows the line that turns it on.
+- **Without four unused tools, and the built-in skills listed by name: off.** Whole jobs cost 22% less in total, and 130 of 142 were right against 131. That can be chance, but for a way of our own one right job fewer is enough to leave it off.
 
 **See what it does:**
 

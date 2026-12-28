@@ -9,6 +9,7 @@ title = 'Claude Code without four unused tools, and its own skills listed by nam
 what = "Claude Code without Workflow, ScheduleWakeup, ReportFindings and ListAgents, and with only the names of its built-in skills"
 category = "Start of the conversation"
 way = "start"
+measured = { test = "small-start", side = "gentle", plain = "claude without four tools, its own skills by name only" }
 without = ["Workflow", "ScheduleWakeup", "ReportFindings", "ListAgents"]
 skills_by_name = [
     "dataviz", "update-config", "keybindings-help", "code-review", "simplify", "fewer-permission-prompts", "loop", "schedule",
@@ -21,6 +22,7 @@ title = 'Claude Code with only Bash, Edit, Read and Write'
 what = "Claude Code with only four built-in tools: no helpers, no skills, no web and no search for tools"
 category = "Start of the conversation"
 way = "start"
+measured = { test = "small-start", side = "four-tools", plain = "claude --tools=Bash,Edit,Read,Write", weakness = "Right after another session Claude Code finds a part of its start in the cache, and whole jobs then cost 13% less in total." }
 keeps = ["Bash", "Edit", "Read", "Write"]
 without = [
     "Agent", "Skill", "ToolSearch", "Workflow", "ScheduleWakeup", "ReportFindings", "ListAgents", "WebFetch", "WebSearch",

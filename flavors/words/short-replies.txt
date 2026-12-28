@@ -1,0 +1,1 @@
+Keep replies short: the answer first, no preamble, no recap. Always keep numbers, warnings, errors, and what you did not do or check. This is about replies only: look in the project, think and test as fully as ever.
