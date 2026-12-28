@@ -2,13 +2,14 @@
 
 use crate::store::Store;
 use crate::text::{Doing, NAME, Result, hash, write_whole};
-use crate::{map, plan, run, shell};
+use crate::{map, plan, run, sentence, shell};
 use serde_json::{Map, Value, json};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
 /// The event of Claude Code, the name of our hook, and the tools of Claude that it looks at.
-const EVENTS: [(&str, &str, &str); 2] = [("PostToolUse", "after", "Bash"), ("SessionStart", "start", "")];
+const EVENTS: [(&str, &str, &str); 3] = [("PostToolUse", "after", "Bash"), ("SessionStart", "start", ""), PROMPT];
+const PROMPT: (&str, &str, &str) = ("UserPromptSubmit", "prompt", "");
 
 /// A command that took longer than this does not run a second time inside a tool.
 const LONGEST_AGAIN_MS: u64 = 1000;
@@ -22,6 +23,7 @@ pub fn hook(which: &str) {
     let answer = match which {
         "after" => after(&store, &news).map(|a| a.to_string().into_bytes()),
         "start" => start(&store, &news, &input),
+        "prompt" => sentence::prompt(&store, &news).map(|a| a.to_string().into_bytes()),
         _ => None,
     };
     if let Some(answer) = answer {
@@ -126,7 +128,7 @@ fn ours(entry: &Value) -> bool {
 }
 
 fn without_ours(settings: &mut Value) {
-    let Some(hooks) = settings["hooks"].as_object_mut() else { return };
+    let Some(hooks) = settings.get_mut("hooks").and_then(Value::as_object_mut) else { return };
     for (event, ..) in EVENTS {
         let Some(entries) = hooks.get_mut(event).and_then(Value::as_array_mut) else { continue };
         let before = entries.len();
@@ -140,6 +142,57 @@ fn without_ours(settings: &mut Value) {
     }
 }
 
+fn entry(own: &str, which: &str, tools: &str) -> Value {
+    let hooks = json!([{"type": "command", "command": own, "args": ["hook", which], "timeout": 20}]);
+    if tools.is_empty() { json!({"hooks": hooks}) } else { json!({"matcher": tools, "hooks": hooks}) }
+}
+
+fn own_path() -> Result<String> {
+    let own = std::env::current_exe().doing("cannot find this program")?;
+    Ok(own.to_str().ok_or("the path of this program is not plain text")?.into())
+}
+
+fn add(settings: &mut Value, path: &Path, event: &str, entry: Value) -> Result<()> {
+    match &mut settings["hooks"][event] {
+        Value::Array(entries) => entries.push(entry),
+        none @ Value::Null => *none = json!([entry]),
+        _ => return Err(format!("{}: hooks.{event} is not a list, so it stays as it is", path.display())),
+    }
+    Ok(())
+}
+
+/// The hook at each prompt is there only while a sentence is on. This adds or takes it in a setup that is there, and
+/// says what changed in the settings. Without a setup nothing is written.
+pub fn follow(store: &Store, wanted: bool) -> Result<String> {
+    let path = settings_folder().join("settings.json");
+    let (now, mut settings) = load(&path)?;
+    let has = |event: &str| settings["hooks"][event].as_array().into_iter().flatten().any(ours);
+    let (event, which, tools) = PROMPT;
+    if !has("SessionStart") || has(event) == wanted {
+        return Ok(String::new());
+    }
+    if wanted {
+        add(&mut settings, &path, event, entry(&own_path()?, which, tools))?;
+    } else if let Some(hooks) = settings["hooks"].as_object_mut() {
+        if let Some(entries) = hooks.get_mut(event).and_then(Value::as_array_mut) {
+            entries.retain(|e| !ours(e));
+        }
+        if hooks.get(event).and_then(Value::as_array).is_some_and(Vec::is_empty) {
+            hooks.shift_remove(event);
+        }
+    }
+    let change = Change { path, now, then: Some(print(&settings)?), notes: Vec::new() };
+    let made = store.root.join("setup").join("made");
+    let untouched =
+        change.now.as_ref().is_some_and(|b| std::fs::read_to_string(&made).is_ok_and(|m| m.trim() == hash(b)));
+    let then = change.then.as_deref().unwrap_or_default();
+    if untouched {
+        write_whole(&made, hash(then).as_bytes())?;
+    }
+    write_whole(&change.path, then)?;
+    Ok(format!("{}\n{}", change.path.display(), change.show()))
+}
+
 fn print(settings: &Value) -> Result<Vec<u8>> {
     let mut text = serde_json::to_vec_pretty(settings).doing("cannot write the settings")?;
     text.push(b'\n');
@@ -147,11 +200,10 @@ fn print(settings: &Value) -> Result<Vec<u8>> {
 }
 
 /// What setting up would change.
-pub fn setup() -> Result<Change> {
+pub fn setup(prompt: bool) -> Result<Change> {
     let path = settings_folder().join("settings.json");
     let (now, mut settings) = load(&path)?;
-    let own = std::env::current_exe().doing("cannot find this program")?;
-    let own = own.to_str().ok_or("the path of this program is not plain text")?;
+    let own = own_path()?;
     without_ours(&mut settings);
     let mut notes = Vec::new();
     for entry in settings["hooks"]["PostToolUse"].as_array().into_iter().flatten() {
@@ -164,14 +216,8 @@ pub fn setup() -> Result<Change> {
         }
     }
     for (event, which, tools) in EVENTS {
-        let mut entry = json!({"hooks": [{"type": "command", "command": own, "args": ["hook", which], "timeout": 20}]});
-        if !tools.is_empty() {
-            entry = json!({"matcher": tools, "hooks": entry["hooks"]});
-        }
-        match &mut settings["hooks"][event] {
-            Value::Array(entries) => entries.push(entry),
-            none @ Value::Null => *none = json!([entry]),
-            _ => return Err(format!("{}: hooks.{event} is not a list, so it stays as it is", path.display())),
+        if prompt || which != PROMPT.1 {
+            add(&mut settings, &path, event, entry(&own, which, tools))?;
         }
     }
     let then = Some(print(&settings)?);

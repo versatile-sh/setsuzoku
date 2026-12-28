@@ -35,7 +35,7 @@ jobs:
           rustup toolchain install "$version" --profile minimal
           rustup default "$version"
       - run: ./build.sh
-      - name: Build the program of flavors/, when there is one
+      - name: Build the programs of flavors/, when there are any
         run: ./release.sh flavors
       - name: The tests, against the file that people install
         run: PROGRAM_UNDER_TEST="$PWD/dist/setsuzoku" cargo test --locked
@@ -46,7 +46,7 @@ jobs:
         run: |
           mkdir "$RUNNER_TEMP/files" "$RUNNER_TEMP/notes"
           cp dist/setsuzoku-linux-x86_64.tar.gz dist/checksums.txt "$RUNNER_TEMP/files/"
-          for file in dist/setsuzoku-flavors-linux-x86_64 dist/setsuzoku-flavors-LIBRARIES.txt; do
+          for file in dist/setsuzoku-*-linux-x86_64 dist/setsuzoku-flavors-LIBRARIES.txt; do
             if [ -f "$file" ]; then cp "$file" "$RUNNER_TEMP/files/"; fi
           done
           ./release.sh notes > "$RUNNER_TEMP/notes/notes.md"

@@ -2,7 +2,7 @@
 # release.sh version          the version of Cargo.toml
 # release.sh notes            what CHANGELOG.md says about that version
 # release.sh check TAG COMMIT refuses a release that must not happen; needs gh and jq
-# release.sh flavors          builds the program of flavors/ into dist/, when there is one
+# release.sh flavors          builds the programs of flavors/ into dist/, when there are any
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 name=$(sed -n 's/^name = "\(.*\)"$/\1/p' "$here/Cargo.toml" | head -n 1)
@@ -42,22 +42,40 @@ check() {
     echo "ok: $tag can be released from $commit"
 }
 
+# Each unit whose download stands in a release of this repository is one program of flavors/, with the same name.
+# It says {release} for the address, and src/unit.rs puts the version of Cargo.toml there.
+own_units() { grep -lF -e "url = \"{release}/" -e "url = \"https://github.com/$repository/releases/" "$here"/units/*.toml || true; }
+
 flavors() {
     [ -f "$here/flavors/Cargo.toml" ] || return 0
-    unit=$here/units/flavors.toml asset=$name-flavors-linux-x86_64 texts=$name-flavors-LIBRARIES.txt
-    [ -f "$unit" ] || stop "there is a flavors/ and no units/flavors.toml that names its program"
-    address=https://github.com/$repository/releases/download/v$version/$asset
-    grep -qxF "url = \"$address\"" "$unit" || stop "units/flavors.toml does not name $address"
-    pinned=$(sed -n 's/^hash = "\([0-9a-f]\{64\}\)"$/\1/p' "$unit" | head -n 1)
+    [ -f "$here/units/flavors.toml" ] || stop "there is a flavors/ and no units/flavors.toml that names its program"
+    texts=$name-flavors-LIBRARIES.txt
+    for unit in $(own_units); do
+        one=$(basename "$unit" .toml)
+        address="{release}/$name-$one-linux-x86_64"
+        grep -qxF "url = \"$address\"" "$unit" || stop "units/$one.toml does not name $address"
+    done
     sh "$here/flavors/build.sh"
-    built=$(sha256sum "$here/flavors/dist/flavors" | cut -d ' ' -f 1)
-    [ "$built" = "$pinned" ] || stop "the built flavors has the SHA-256 $built, and units/flavors.toml says ${pinned:-nothing}"
+    for unit in $(own_units); do
+        one=$(basename "$unit" .toml)
+        pinned=$(sed -n 's/^hash = "\([0-9a-f]\{64\}\)"$/\1/p' "$unit" | head -n 1)
+        built=$(sha256sum "$here/flavors/dist/$one" | cut -d ' ' -f 1)
+        [ "$built" = "$pinned" ] || stop "the built $one has the SHA-256 $built, and units/$one.toml says ${pinned:-nothing}"
+    done
+    for built in "$here"/flavors/dist/*; do
+        one=$(basename "$built")
+        [ "$one" = LIBRARIES.txt ] || own_units | grep -q "/$one.toml$" || stop "no unit file names the program $one"
+    done
     [ -s "$here/flavors/dist/LIBRARIES.txt" ] || stop "flavors/build.sh wrote no LIBRARIES.txt with the licences"
     mkdir -p "$here/dist"
-    cp "$here/flavors/dist/flavors" "$here/dist/$asset"
     cp "$here/flavors/dist/LIBRARIES.txt" "$here/dist/$texts"
-    (cd "$here/dist" && sha256sum "$asset" "$texts" >> checksums.txt)
-    echo "ok: $asset is the program that units/flavors.toml names"
+    (cd "$here/dist" && sha256sum "$texts" >> checksums.txt)
+    for unit in $(own_units); do
+        one=$(basename "$unit" .toml) asset=$name-$(basename "$unit" .toml)-linux-x86_64
+        cp "$here/flavors/dist/$one" "$here/dist/$asset"
+        (cd "$here/dist" && sha256sum "$asset" >> checksums.txt)
+        echo "ok: $asset is the program that units/$one.toml names"
+    done
 }
 
 case ${1:-} in

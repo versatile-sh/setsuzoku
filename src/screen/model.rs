@@ -320,6 +320,7 @@ fn row(status: Status, state: &State, table: Option<&Table>, units: &[&Unit]) ->
     let answers = match (loss.is_some(), reason) {
         (true, _) => Some("quality held in whole jobs"),
         (false, "proven") => Some("no proven loss in whole jobs"),
+        (false, "read-as-well") => Some("Claude reads it as well"),
         _ => None,
     };
     let test = offer.map(|o| o.proof.as_str()).or(switch.map(|s| s.test.as_str())).filter(|t| *t != "-");
@@ -347,7 +348,7 @@ fn row(status: Status, state: &State, table: Option<&Table>, units: &[&Unit]) ->
         described: found.and_then(|(_, entry)| differs(&entry.what)),
         way: tool.clone(),
         few: found.map_or_else(String::new, |(_, entry)| few(entry)),
-        proof: test.map(|test| format!("{}{test}.md", crate::PROOF)),
+        proof: test.map(crate::proof_of),
         category: status.category,
         ours: found.is_some_and(|(unit, _)| unit.is_ours()),
         right: switch.and_then(|s| s.right.as_ref()).map(|r| (r.with, r.without, r.of)),
@@ -388,6 +389,10 @@ fn briefly(reason: &str) -> &'static str {
         "no-quality" => "loses something",
         "no-saving" => "no saving",
         "loses-in-whole-jobs" => "costs more",
+        "not-held-in-whole-jobs" => "not proven",
+        "ours-fewer-right" => "fewer right",
+        "read-as-well" => "reads as well",
+        "read-worse" => "read worse",
         "simpler-way" => "a simpler way",
         "better-side" => "another way",
         "luck" => "could be luck",
@@ -395,7 +400,7 @@ fn briefly(reason: &str) -> &'static str {
         "mixed" => "mixed test",
         "too-few" => "few examples",
         "no-test" => "not tested",
-        "candidate" | "own-way" | "first-part" => "not tested yet",
+        "candidate" | "own-way" | "first-part" | "ours-waits" => "not tested yet",
         _ => "",
     }
 }

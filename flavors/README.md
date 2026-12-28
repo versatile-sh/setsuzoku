@@ -1,6 +1,6 @@
 # flavors
 
-A filter that makes JSON shorter before a model reads it, and loses nothing. It reads the standard input and writes the standard output. No files, no network, no settings.
+Four filters that make a text shorter before a model reads it: `flavors` for JSON, `lists` for `find` and `ls` and `blame` for `git blame`, which lose nothing, and `changes` for `git diff` and `git show`, which keeps every changed line. Each reads the standard input and writes the standard output. No files, no network, no settings.
 
 `flavors json` writes lists of similar objects as tables, and `flavors json --back` makes JSON again:
 
@@ -14,10 +14,106 @@ A filter that makes JSON shorter before a model reads it, and loses nothing. It 
 }
 ```
 
-**It checks itself in every call.** It reads its own output again and compares it with the input: every value in its exact spelling. When one thing is missing, or the input is broken, larger than 20 MB or of another kind, it prints the input unchanged and says why on the standard error. JSON loses only the space outside of strings.
+`lists find` writes each folder of a list of paths once, with its names after it. A name with a space stands in quotes, and `lists find --back` makes the same bytes again:
 
-**Nothing is switched on** before the benchmark has proven it in whole jobs. [The exam it took so far](EXAM.md).
+```
+./src/deep/down/one.rs
+./src/deep/down/two words.rs
+./src/deep/up/three.rs
+./src/deep/four.rs
+```
+```
+in ./src/deep/:
+down/: one.rs "two words.rs"
+up/three.rs
+four.rs
+```
 
-`./build.sh` (Docker) builds the program that a release publishes, `dist/flavors`, and prints its SHA-256. That hash stands in `units/flavors.toml`, so a change of the source needs a new hash in the same commit. To try it: `setsuzoku unit add units/flavors.toml --from flavors/dist/flavors`.
+`lists ls` does it for `ls`, `ls -R` and `ls -l`. In a long list the first lines say what most rows have, and a row says only what differs:
+
+```
+total 24
+drwxr-xr-x  3 ada staff  4096 Jul  1 12:48 .
+drwxr-xr-x 12 ada staff  4096 Jul  1 12:49 ..
+-rw-r--r--  1 ada staff   594 Jul  1 12:48 a file.ts
+-rw-r--r--  1 ada staff 13802 Dec 24  2023 form.tsx
+lrwxrwxrwx  1 ada staff     7 Jul  1 12:48 link -> form.tsx
+```
+```
+ls -l of ada staff; Jul 1 12:48 unless said
+a = drwxr-xr-x N size 4096 (N comes first)
+no letter = -rw-r--r-- 1
+c = lrwxrwxrwx 1
+total 24
+a 3 .
+a 12 Jul 1 12:49 ..
+594 a file.ts
+13802 Dec 24 2023 form.tsx
+c 7 link -> form.tsx
+```
+
+`blame` writes commit, author and time once above the lines that belong to them. When a commit comes again, its name is enough. `blame --back` makes the same bytes again:
+
+```
+^0a1b2c3 (Ada Lovelace 2026-12-24 10:12:33 +0100  9) use a;
+abcdef01 (Bo           2023-01-02 00:00:00 -0300 10) let b = 1;
+^0a1b2c3 (Ada Lovelace 2026-12-24 10:12:33 +0100 11) let c = 2;
+```
+```
+^0a1b2c3 (Ada Lovelace 2026-12-24 10:12:33 +0100)
+9:use a;
+abcdef01 (Bo 2023-01-02 00:00:00 -0300)
+10:let b = 1;
+^0a1b2c3
+11:let c = 2;
+```
+
+`changes diff` writes a file name once, and sign and line number once in front of each block of changed lines. A block goes on until the next mark:
+
+```
+diff --git a/src/lib.rs b/src/lib.rs
+index 0123456789..abcdef0123 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -9,3 +9,4 @@ fn first() {
+     let c = 3;
+-    old(a);
++    new(a);
++    new(b);
+     let d = 4;
+```
+```
+== src/lib.rs
+@ fn first() {
+-10:    old(a);
++10:    new(a);
+    new(b);
+```
+
+`changes show` does the same for `git show`. Above it stands the commit in one line, `commit 0123456789 Ada Lovelace 2026-12-03`, and then its message.
+
+**What `changes` leaves out:** the unchanged lines around a change, as `git diff -U0` does, and the ids of the two versions of a file. For a commit also the e-mail, the hour, and the id after its tenth letter. Everything else stays: each changed line letter by letter, new and old names, modes, and a missing line break at the end.
+
+**Empty lines at the end.** Claude Code cuts what is empty at the end of an output, before a program reads it and again before Claude reads the result. So `changes` accepts a last hunk that misses only unchanged empty lines: its head counts them, at most three, and as many on both sides. A cut with other numbers leaves the output as it is. When the short form would end in an empty line that was added or removed, it says `\ End of the change` after it, so that nothing can be cut. `blame` accepts an empty last line without the space after its bracket, and the way back gives the same bytes. `lists` needed no change.
+
+**They check themselves in every call.** Each reads its own output again and compares it with what it read from the input: JSON value by value in its exact spelling, lists and `git blame` byte by byte, a diff line by line with file, sign and number. When one thing is missing, or the input is broken, larger than 20 MB or of another kind, it prints the input unchanged and says why on the standard error. JSON loses only the space outside of strings.
+
+**Nothing is switched on** before the benchmark has proven it in whole jobs. [The exams they took so far](EXAM.md).
+
+`./build.sh` (Docker) builds the programs that a release publishes, `dist/flavors`, `dist/lists`, `dist/blame` and `dist/changes`, and prints the SHA-256 of each. Each hash stands in the unit file of the same name in `units/`, so a change of the source needs a new hash in the same commit. They are four programs so that a change of one leaves the others, and what was tested with them, as they were. To try one: `setsuzoku unit add units/lists.toml --from flavors/dist/lists`.
+
+A new program needs its folder in `src/bin/` and its unit file. The build, the release and the checks find it there.
+
+## Words that wait for their test
+
+`words/` has two texts of ours for the start of a session: `short-replies` and `less-code`. **Nobody has measured them.** No table names them, no release carries their descriptions, and a new one is off. To try one:
+
+```sh
+setsuzoku unit add flavors/words/short-replies.toml --from flavors/words/short-replies.txt
+setsuzoku switch short-replies.words on
+setsuzoku setup --yes
+```
+
+Only one text can speak at the start of a session. With two on, neither does. Each has at most 240 letters, about 60 tokens, and a test holds that limit. Helpers that Claude starts do not get the text.
 
 Tests: `cargo test --locked`. For 19 real files: `./corpus/fetch.sh && cargo test --release -- --ignored`.

@@ -42,6 +42,19 @@ fn a_short_text_is_used_only_when_it_makes_the_original_again() {
 }
 
 #[test]
+fn a_text_with_as_many_bytes_is_used_only_with_a_way_back() {
+    let script = r"case $1 in back) tr ' ' '\n' ;; *) tr '\n' ' ' ;; esac";
+    let home = Home::with(&tool(script));
+    home.command("show", "printf 'src\\nmain.rs\\n'");
+    assert_eq!(home.run(&["show"]).stdout, b"src main.rs ");
+    assert_eq!(reads(&home, "src\nmain.rs").as_deref(), Some("src main.rs"));
+    assert_eq!(reads(&home, "src"), None, "nothing changed");
+    let entry = ENTRY.split("\nback").next().unwrap();
+    let home = Home::with(&Tool { name: "folds", script, entry });
+    assert_eq!(reads(&home, "src\nmain.rs"), None);
+}
+
+#[test]
 fn a_way_back_that_does_not_work_keeps_the_original() {
     for (what, back) in [
         ("one byte differs", "sed 's/end/End/'"),
@@ -170,6 +183,36 @@ fn a_description_that_mixes_them_up_is_refused() {
     }
 }
 
+#[test]
+fn our_own_words_are_short_and_off_until_a_person_wants_them() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("flavors/words");
+    let Ok(files) = std::fs::read_dir(&folder) else { return };
+    let mut names: Vec<String> = files
+        .map(|file| file.unwrap().path())
+        .filter(|place| place.extension().is_some_and(|end| end == "toml"))
+        .map(|place| place.file_stem().unwrap().to_str().unwrap().into())
+        .collect();
+    names.sort();
+    assert_eq!(names, ["less-code", "short-replies"]);
+    let home = Home::new();
+    let start = |session: &str| home.hook("start", &json!({"session_id": session}).to_string());
+    for name in &names {
+        let words = folder.join(format!("{name}.txt"));
+        let said = std::fs::read_to_string(&words).unwrap();
+        assert!(said.trim().len() <= 240, "{name}: {} letters", said.trim().len());
+        home.say(&["unit", "add", text(&folder.join(format!("{name}.toml"))), "--from", text(&words)]);
+        assert_eq!(start(&format!("{name}-added")), "", "{name} is off until it is switched on");
+        home.say(&["switch", &format!("{name}.words"), "on"]);
+        assert_eq!(start(&format!("{name}-on")), said);
+        home.say(&["switch", &format!("{name}.words"), "off"]);
+        assert_eq!(start(&format!("{name}-off")), "");
+    }
+    for name in &names {
+        home.say(&["switch", &format!("{name}.words"), "on"]);
+    }
+    assert_eq!(start("both-on"), "", "two texts never speak in one session");
+}
+
 /// The folder `flavors/` is a package of its own. Without it everything here has to build and work as before.
 #[test]
 fn nothing_here_needs_the_folder_of_the_flavours() {
@@ -186,4 +229,35 @@ fn nothing_here_needs_the_folder_of_the_flavours() {
     assert!(!own.contains("workspace") && !own.contains("path ="), "the two packages share nothing");
     let other = here.join("flavors/Cargo.toml");
     assert!(!other.exists() || !read(&other).contains(&format!("\n{NAME}")), "the flavours do not import {NAME}");
+}
+
+/// A new version needs no edit in a unit file: the short form stands for the address of the version that reads it.
+#[test]
+fn our_own_files_come_from_this_version() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let home = Home::new();
+    home.command("curl", "for word; do :; done; echo \"$word\" > \"$HOME/asked\"; exit 22");
+    let own = concat!(env!("CARGO_PKG_REPOSITORY"), "/");
+    let version = env!("CARGO_PKG_VERSION");
+    let mut seen = 0;
+    for folder in ["units", "flavors/words"] {
+        let Ok(files) = std::fs::read_dir(root.join(folder)) else { continue };
+        for file in files.map(|file| file.unwrap().path()).filter(|file| file.extension().is_some_and(|e| e == "toml"))
+        {
+            let words = std::fs::read_to_string(&file).unwrap();
+            assert!(!words.contains(own), "{}: write {{release}} or {{source}} for our own address", file.display());
+            let name = file.file_stem().unwrap().to_str().unwrap();
+            let wanted = if words.contains("\"{release}/") {
+                format!("{own}releases/download/v{version}/setsuzoku-{name}-linux-x86_64\n")
+            } else if words.contains("\"{source}/") {
+                format!("{own}raw/v{version}/{folder}/{name}.txt\n")
+            } else {
+                continue;
+            };
+            home.refused(&["unit", "add", text(&file)]);
+            assert_eq!(std::fs::read_to_string(home.path("home/asked")).unwrap(), wanted);
+            seen += 1;
+        }
+    }
+    assert!(seen > 0);
 }

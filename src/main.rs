@@ -13,6 +13,7 @@ mod plan;
 mod run;
 #[cfg(screen)]
 mod screen;
+mod sentence;
 mod shell;
 mod short;
 mod skills;
@@ -498,7 +499,7 @@ fn waiting(store: &Store) -> Result<String> {
             ),
             ("only for", o.jobs.clone()),
             ("recorded", o.recording.clone()),
-            ("proof", format!("{PROOF}{}.md", o.proof)),
+            ("proof", proof_of(&o.proof)),
             ("your yes", o.yes(&s.id)),
         ] {
             text += &format!("    {name:<12}{says}\n");
@@ -511,12 +512,23 @@ fn left_out(loss: &str) -> String {
     loss.strip_suffix(" are missing").unwrap_or(loss).to_string()
 }
 
-const PROOF: &str = "https://github.com/versatile-sh/ai-tool-bench/blob/main/results/";
+const PROOF: &str = "https://github.com/versatile-sh/ai-tool-bench/blob/main/";
+
+/// The page of a test. The test of reading has no page among the results, because it proves no saving.
+fn proof_of(test: &str) -> String {
+    match test {
+        "short-outputs" => format!("{PROOF}sessions/short-outputs-result/README.md"),
+        _ => format!("{PROOF}results/{test}.md"),
+    }
+}
 
 /// Takes the yes of a person. It counts only with the exact words of the loss, and for one way of a function.
 fn accept(store: &Store, line: &str) -> Result<String> {
-    let mut state = store.state()?;
     let (id, said) = line.split_once(": ").ok_or("write it like this: accept 'FUNCTION: LOSS'")?;
+    if let Some(done) = sentence::accept(store, id, said) {
+        return Ok(done? + &claude::follow(store, sentence::any_on(store))?);
+    }
+    let mut state = store.state()?;
     let all = store.status(&state)?;
     let found = all.iter().find(|s| s.id == id).ok_or_else(|| unknown(id))?;
     let Some(offer) = &found.offer else { return Err(format!("{id} does not wait for a yes: {}", found.why)) };
@@ -550,6 +562,9 @@ fn one_start(all: &[Status], state: &mut State, id: &str) -> String {
 }
 
 fn refuse(store: &Store, id: &str) -> Result<String> {
+    if let Some(done) = sentence::refuse(store, id) {
+        return Ok(done? + &claude::follow(store, sentence::any_on(store))?);
+    }
     let mut state = store.state()?;
     if state.accepted.remove(id).is_none() {
         return Err(format!("you accepted no loss of {id}"));
@@ -573,7 +588,7 @@ fn setup(store: &Store, options: &[&str]) -> Result<String> {
     }
     let all = store.status(&store.state()?)?;
     let on = all.iter().filter(|s| s.on).count();
-    let change = claude::setup()?;
+    let change = claude::setup(sentence::any_on(store))?;
     if change.is_nothing() {
         return Ok("The setup is already there.\n".into());
     }
@@ -581,7 +596,7 @@ fn setup(store: &Store, options: &[&str]) -> Result<String> {
     for note in &change.notes {
         text += &format!("Note: {note}\n");
     }
-    if on == 0 && !options.contains(&"--anyway") {
+    if on == 0 && !sentence::any_on(store) && !options.contains(&"--anyway") {
         return Ok(
             text + "\nNothing is switched on, so this would cost time and change nothing. Nothing was written. Add --anyway to do it.\n"
         );

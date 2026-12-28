@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.2.0
+
+- `blame`, our own way for `git blame`: commit, author and time stand once above their lines, and nothing is lost. On 33 real outputs it was 62% shorter ([the exam](flavors/EXAM.md)). Claude reads it as well as the plain output, and you may switch it on.
+- `changes`, our own way for `git diff` and `git show`: the unchanged lines go, and sign and line number stand once in front of each block. On real outputs a typical `git diff` was 40% shorter and a typical `git show` 36%, with every changed line ([the exam](flavors/EXAM.md)). Claude reads both as well as the plain output, and you may switch them on.
+- `changes` and `blame` now know that Claude Code cuts what is empty at the end of an output. Before, 8% to 9% of the real changes stayed as they were for that reason, and in one of four short forms empty lines or spaces at the end got lost ([the count](flavors/EXAM.md#after-the-exam-empty-lines-at-the-end-2026-12-26)).
+- Pasted JSON can now become tables with nothing lost, by `flavors json`, for a text of 3,000 to 63,000 bytes. In our test with 60 files that nothing had used, whole jobs cost 8% less, a typical one 6% less. Where jq could take the same text, this way goes first.
+- A map of your code is on for "what breaks when this changes?" and "how does this reach that?", once you add Graphify. In our test of this way whole jobs cost 14% less, and 109 of 120 answers were right against 96. "Who calls this?" stays off.
+- `lists find`, our own way for the output of `find`: each folder once, with its names beside each other, and nothing lost. On 60 outputs of 20 projects it was 56% shorter for a typical project, with all 40,098 facts, where rtk kept 2,718 ([the exam](flavors/EXAM.md)). Claude reads it as well as the plain output, and you may switch it on.
+- `lists ls`, our own way for `ls`, `ls -R` and `ls -l`: names beside each other, what repeats said once, and nothing lost. For a typical project `ls` was 27% shorter, `ls -R` 22% and `ls -l` 43% ([the exam](flavors/EXAM.md)). Claude reads it as well as the plain output, and you may switch it on.
+- Claude has read the short forms of `lists`, `changes` and `blame` in [a test](https://github.com/versatile-sh/ai-tool-bench/blob/main/sessions/short-outputs-result/README.md) with 20 projects and 420 pairs of answers. All seven commands kept the limit. The 5 wrong answers all came from the short form: 2 of 60 for `find`, 1 of 60 for `ls`, 2 of 60 for `git diff`. None of these ways is on by itself, because no saving in whole jobs is proven. `setsuzoku switch lists.find on` turns one on.
+- Two short texts for the start of a session, for short replies and for less code, are in the repository only. Nobody has measured them, and no release carries them.
+- A filter that can make the original again may now give as many letters as the original: names beside each other cost fewer tokens than names below each other.
+- rtk for `wc -l` was on in 0.1.0 and is off now. The output is shorter and loses nothing. But in 140 whole jobs with rtk for all commands 125 were right, against 132 without it, and that does not exclude a loss. So today nothing is on for the output of a command.
+- `setsuzoku claude` can start Claude Code with only Bash, Edit, Read and Write, when you say yes to what you give up. Whole jobs cost 29% less in total, and 13% less right after another session; 134 of 142 were right against 131. The other way, without four unused tools and with the built-in skills listed by name, stays off: 130 of 142 were right against 131.
+- yek stays off for another reason. It had lost nothing, and our check was wrong. Whole jobs with it cost 99% more.
+- The list of what was tested now names Serena, tokensave and ai-memory, each with the reason why Setsuzoku does not call it.
+- New results took two ways off the list of those that are proven shorter on their command: `git grep` for `grep -rn`, and a short `ls -R`. Their win could be luck.
+
+## 0.1.1
+
+One repair. `setsuzoku removal --yes` could write the line `"hooks": null` into the settings of Claude Code: where there had been no setup, or when it ran a second time. Claude Code 2.1.355 then warns about that line at every start and waits for you to continue. It skips that line only, and the rest of your settings stays in effect. If the line is in your settings, delete it.
+
 ## 0.1.0
 
 The first release, for Linux on an x86-64 processor.

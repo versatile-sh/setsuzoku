@@ -62,10 +62,10 @@ flavors || wrong "without flavors/ the step does something: $(cat "$place/said")
 : > "$stand/flavors/Cargo.toml"
 cat > "$stand/flavors/build.sh" <<'BUILD'
 dist=$(dirname "$0")/dist
-mkdir -p "$dist" && printf program > "$dist/flavors" && printf licences > "$dist/LIBRARIES.txt"
+mkdir -p "$dist" && printf program > "$dist/flavors" && printf second > "$dist/lists" && printf licences > "$dist/LIBRARIES.txt"
 BUILD
-address=https://github.com/versatile-sh/setsuzoku/releases/download/v$version/setsuzoku-flavors-linux-x86_64
-unit() { printf '[source]\nkind = "file"\nurl = "%s"\nhash = "%s"\n' "$1" "$2" > "$stand/units/flavors.toml"; }
+address="{release}/setsuzoku-flavors-linux-x86_64"
+unit() { printf '[source]\nkind = "file"\nurl = "%s"\nhash = "%s"\n' "$1" "$2" > "$stand/units/${3:-flavors}.toml"; }
 right=$(printf program | sha256sum | cut -d ' ' -f 1)
 stops() { # words
     if flavors; then wrong "it let through what should say: $1"; fi
@@ -77,8 +77,20 @@ unit "$address" "$(printf other | sha256sum | cut -d ' ' -f 1)"
 stops "has the SHA-256 $right"
 unit "${address%/*}/another" "$right"
 stops "does not name $address"
+unit "https://github.com/versatile-sh/setsuzoku/releases/download/v$version/setsuzoku-flavors-linux-x86_64" "$right"
+stops "does not name $address"
 unit "$address" "$right"
+stops "no unit file names the program lists"
+second=${address%/*}/setsuzoku-lists-linux-x86_64
+unit "$second" "$right" lists
+stops "the built lists has the SHA-256"
+unit "${address%/*}/another" "$right" lists
+stops "units/lists.toml does not name $second"
+unit "$second" "$(printf second | sha256sum | cut -d ' ' -f 1)" lists
+unit "https://github.com/someone/else/releases/download/v1/tool" "$right" other
 flavors || wrong "a program with the right hash is refused: $(cat "$place/said")"
 (cd "$stand/dist" && sha256sum --check --status checksums.txt) || wrong "checksums.txt does not fit the program"
+grep -q setsuzoku-lists-linux-x86_64 "$stand/dist/checksums.txt" || wrong "the second program is not published"
+[ ! -e "$stand/dist/setsuzoku-other-linux-x86_64" ] || wrong "the program of somebody else is published"
 grep -q setsuzoku-flavors-LIBRARIES.txt "$stand/dist/checksums.txt" || wrong "the licences of the program are not published"
 echo "ok: release.sh refuses another tag, an old or red main, a release that exists and another flavors program"

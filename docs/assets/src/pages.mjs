@@ -19,12 +19,14 @@ for (const part of say("page").split("\n\n")) {
 writeFileSync(`${root}tables/today.json`, `${say("short", "--json")}\n`);
 const most = Number(lines.find(([kind]) => kind === "whole")[1]);
 if (!(most > 0)) throw new Error("the share of a whole job is missing: give the folder results inside a copy of ai-tool-bench");
-const inline = { today: say("today"), most: `${most}%` };
+const map = lines.find(([kind, id]) => kind === "switch" && id === "graphify.what-breaks")?.[9].match(/^Whole jobs cost (\d+%) less/)?.[1];
+if (!map) throw new Error("the reason of the map does not start with its saving");
+const inline = { today: say("today"), most: `${most}%`, map };
 
 const pictures = "docs/assets/src/readme.assets.json";
-const { proven, tool, less, typical } = JSON.parse(read(pictures)).example;
-const [, , , , ...changes] = lines.find(([kind, , command, call]) => kind === "win" && command === proven && call === `${tool} ${proven}`) ?? [];
-if (changes.length !== 2) throw new Error(`${tool} has no win for ${proven} any more: choose another example in ${pictures}`);
+const { proven, runs, less, typical } = JSON.parse(read(pictures)).example;
+const [, , , , ...changes] = lines.find(([kind, , command, call]) => kind === "win" && command === proven && call === runs) ?? [];
+if (changes.length !== 2) throw new Error(`${runs} has no win for ${proven} any more: choose another example in ${pictures}`);
 const [typicalNow, lessNow] = changes.map((change) => Math.round(-Number(change)));
 const now = { [`${less}%`]: `${lessNow}%`, [`${typical}%`]: `${typicalNow}%` };
 const percent = (text) => text.replace(/\b\d+%/g, (number) => now[number] ?? number);

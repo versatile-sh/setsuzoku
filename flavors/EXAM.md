@@ -1,4 +1,6 @@
-# The exam of 2026-12-24
+# The exams
+
+## Pages and JSON, 2026-12-24
 
 Before a recording with Claude, a flavour must pass one test without a model. In the cases `html-to-markdown` and `toon-json` of [ai-tool-bench](https://github.com/versatile-sh/ai-tool-bench), every fact that the plain page or the plain JSON has must still be there, and the tokens must be at most those of the best tool. The plan was written before the run. One run of each case.
 
@@ -21,3 +23,125 @@ Two forms took part. They differ in pages only. Form A writes a common beginning
 One thing changed after the plan was written and before there was any number: a print for debugging was removed from both forms.
 
 The programs of that run had both `page` and `json`. The program of this package has `json` only. It printed the same bytes as form A for the 17 files of the exam and for the 19 files of `corpus/corpus.tsv`.
+
+## Lists and `git blame`, 2026-12-26
+
+Four ways took part. For each group the plan, its limits and the SHA-256 of the program were written down first, and then there was one run. No model took part. Tokens are o200k. "Typical" is the geometric mean over the projects. rtk is version 1.4.0.
+
+The limits: every fact is there, the way back gives the same bytes, and the saving is at least that of rtk and at least that of the short form that git or find has itself, where there is one.
+
+| Input | Side | Typical | All tokens | What is still there |
+|---|---|---|---|---|
+| `git blame`, 33 outputs, 11 projects, 108,726 tokens | **`blame`** | **-59.1%** | **-61.8%** | commit, author, time, number and text of 2,745 of 2,745 lines |
+| | `git blame -s` | -55.1% | -54.1% | no author and no time |
+| | `git blame --date=short` | -23.1% | -22.7% | no time of day |
+| | rtk | 0.0% | 0.0% | all, it changes nothing |
+| `find`, 36 outputs, 13 projects | our try | -49.2% | -65.4% | 1,660 of 1,660 names and folders |
+| | `find -printf %P` | -52.3% | -52.7% | the folder of the command is left out |
+| | rtk | -60.9% | -75.0% | 797 of 1,660 |
+| `grep -rn`, 10 outputs, 10 projects | our try | -28.3% | -39.4% | 496 of 496 files and lines |
+| | `git grep --heading` | -39.6% | -40.4% | 496 of 496 |
+| | rtk | -4.2% | -10.5% | 423 of 496 |
+| `ls -la`, 25 outputs, 13 projects | our try | -61.4% | -66.6% | 4,910 of 4,910 names, sizes, modes, owners and times |
+| | rtk | -69.8% | -72.7% | 772 of 4,910 |
+
+**`git blame` passed.** Every one of the 33 outputs got shorter, the least by 25.8%. The first 40 lines of a busy file are the weak case: there `git blame -s` saves more (56.5% against 48.8%), because almost every line has another commit.
+
+**The three lists failed.** They lost nothing, but each saved less than another way. Later that day a new program for them took an exam with another limit, [below](#lists-of-files-where-rtk-leaves-something-out-2026-12-26). One output of `ls -la` was left as it was, because a link in it ended with a line break and our way back got the columns wrong. With that repaired, after the exam, `ls -la` came to -65.1% and -69.4%, which is still less than rtk.
+
+The projects for `git blame` are flask, click, cobra, viper, express, redux, jinja, attrs, zoxide, act and lazydocker, with their whole history at the commits that ai-tool-bench pins. The commands were chosen by a rule: `-L 1,40` and `-L 100,160` in the source file that most commits changed, and all of the source file that is nearest to 150 lines.
+
+**Not proven here:** that Claude answers as well from the short form. [A recording](https://github.com/versatile-sh/ai-tool-bench/blob/main/sessions/short-outputs-result/README.md) later that day found that it does, within its limit. It is off all the same, because no saving in whole jobs is proven. `git blame` is also rare: in a count of 8,880 public agent sessions it stood in 48, and made 0.03% of the text that commands printed.
+
+## `git diff`, `git show`, `git log` and failing tests, 2026-12-26
+
+These are the commands where rtk 1.4.0 loses facts. The plans with their limits and the SHA-256 of the program were written down first. No model took part. Tokens are o200k. "Typical" is the geometric mean over the projects. The numbers of rtk are the published ones of [ai-tool-bench](https://github.com/versatile-sh/ai-tool-bench) for the same outputs.
+
+The inputs are the outputs of the published cases `rtk-git-diff`, `rtk-git-show` and `rtk-test-output`. Nobody looked at the git outputs while the program was made; practice had 15 other projects.
+
+The limits for git: every fact is there, a second reader finds every changed line, no output is longer than the plain one, and a typical output is at least 10% shorter than with the best flag of git and not longer than with rtk.
+
+| Input | Side | Typical | All tokens | Facts still there |
+|---|---|---|---|---|
+| `git diff`, 26 outputs, 13 projects, 59,045 tokens | **`changes`** | **-40.2%** | **-27.9%** | 2,400 of 2,400 |
+| | `git diff -U0` | -21.8% | -13.5% | 2,400 of 2,400 |
+| | `git diff -U1` | -13.1% | -8.4% | 2,400 of 2,400 |
+| | rtk | -25.1% | -25.6% | 1,782 of 2,400 |
+| `git show`, 13 outputs, 13 projects, 17,596 tokens | **`changes`** | **-36.2%** | **-28.1%** | 665 of 665 |
+| | `git show -U0 --format` | -22.4% | -16.2% | 665 of 665 |
+| | rtk | -48.7% | -38.8% | 351 of 665 |
+| failing pytest, 39 reports, 10 forms, 11,062 tokens | our try, nothing lost | -6.7% | -4.5% | 230 of 230 |
+| | our try, without the source above the failing line | -18.2% | -15.6% | 230 of 230 |
+| | rtk | -49.3% | -58.1% | 197 of 230 |
+
+**`git diff` passed.** Compared with `git diff -U0` a typical output is 23.5% shorter (95% interval 19.0% to 28.3%), and shorter in 13 of 13 projects. The least that one output got shorter is 9.8%. The second reader found all 4,247 changed lines of the exam. After the exam it also compared 141 diffs over whole projects with 279,198 changed lines: none was wrong, and one was left as it was because it is not UTF-8.
+
+**`git show` missed one limit, and it is in the package all the same.** The limit that it missed is "not longer than with rtk": a typical output is 24.5% longer than that of rtk. Whoever made the program had added this limit to the plan before the run. The order for this work, also given before the run, asked for two things: every fact is kept, and the text is clearly shorter than that of the plain command. `git show` does both. rtk is shorter only because it drops 314 of the 665 facts. So whoever gave the order decided after the run, with the numbers known, that `git show` goes in. All other limits held: it is 17.8% shorter than the flags of git (95% interval 13.4% to 22.2%), in 13 of 13 projects, and the least that one output got shorter is 18.1%. It is off until a test with the model has read it.
+
+**`git log` needs no program: a flag of git does it.** In practice the flag `--format="%h %an %as%n%B"` was shorter than our try (-38.3% against -34.6%), and in the published case it keeps 3,278 of 3,278 facts. For `--stat` the flag `--numstat` was shorter than our try, too.
+
+**Failing tests have no program.** The form that loses nothing misses the limit of 10%. The other form reaches it, and Setsuzoku has no place for it: Claude Code does not let a hook change the output of a command that failed, and a pasted text needs a way back to the original. `pytest --tb=short` leaves out the same source when the agent asks for it at once.
+
+The first run for git used the settings of the computer, so 3 of 39 plain outputs were not those of the published cases. The inputs were made again without settings, all 39 then had the published SHA-256, and the same program ran again. The numbers above are from that second run. In the first one the typical and total changes differ by at most 0.1 points, and the answers are the same. The program in this package is built from the source of the exam.
+
+**Not proven:** that Claude works as well from the short form. A block has its sign only in front of its first line, and that is new to a model. Until a recording has shown it, both functions of `changes` are off.
+
+## After the exam: empty lines at the end, 2026-12-26
+
+Claude Code cuts what is empty at the end of an output, before a program reads it and again before Claude reads the result. The exam gave the programs the whole output, so it could not see two faults. A dry run with a played model showed them. Both programs were changed, and the numbers above are those of the program before.
+
+This count has no limit that was written down first. It takes the last 200 commits of 21 public projects, the ones that ai-tool-bench chose for its test of these commands, and each `git diff` and `git show` of 1,000 to 30,000 bytes. Each program got the text without the empty end.
+
+| Input | Stayed as it was, before | Now | Its last changed line was cut, before | Now | Shorter, before | Now |
+|---|---:|---:|---:|---:|---:|---:|
+| `git diff`, 2,979 outputs | 243 | 0 | 689 | 0 | -35.5% | -38.4% |
+| `git show`, 3,142 outputs | 284 | 9 | 692 | 0 | -34.1% | -37.0% |
+| `git blame`, 420 outputs | 1 | 0 | 0 | 0 | -66.9% | -67.0% |
+
+- "Cut" means that the empty lines, or the spaces, at the end of the last changed line did not arrive.
+- "Shorter" counts all o200k tokens together.
+- The 9 have a line that looks like a mark of the short form.
+- A second reader, which shares no code with `changes`, found each of the 657,686 changed lines with file, sign and number.
+- The line `\ End of the change` stood in 1,526 of the 6,112 short forms. It costs 5 tokens there, and 0.1% of all of them together.
+
+## Lists of files where rtk leaves something out, 2026-12-26
+
+**A new limit, and why.** [An earlier exam](#lists-and-git-blame-2026-12-26) on the same day asked that each way saves at least as much as rtk 1.4.0 and at least as much as a flag of the command itself. All three lists failed: `find` saved 49.2% against 60.9% for rtk, `grep -rn` 28.3% against 39.6% for `git grep --heading`, and `ls -la` 61.4% against 69.8% for rtk. But rtk kept only 797 of 1,660 facts of `find` there, and 772 of 4,910 of `ls -la`, and ours kept all. A text that leaves out most of the answer is easily shorter. So the new limit asks for the better result where rtk loses something, and compares the length with the plain command.
+
+**The limits, written down with the SHA-256 of the program before the first run:**
+
+1. The way back gives the same bytes for each output, every fact stands in the short text, and no output has more tokens than the plain one.
+2. The whole 95% interval of the typical change is below -10%, and at most one project does not get shorter.
+3. Against a flag of the command that keeps every fact, the whole interval is below -5%. If not, the flag is the answer and there is no program.
+4. rtk leaves facts out in at least one of these outputs.
+
+**The projects** are 20 that no earlier try for lists used: acorn, act, alacritty, code-server, dive, ejs, expr, frp, go, koa, luxon, manim, markdown-it, mustache, python, redux, semver, toml, undici and youtube-dl, at the commits that ai-tool-bench pins. A program chose the commands by counting files, the same way for each project. Tokens are o200k. "Typical" is the geometric mean over the projects, with its 95% interval.
+
+| Input | Side | Typical | All tokens | Facts still there |
+|---|---|---|---|---|
+| `find`, 60 outputs, 585,235 tokens | **`lists find`** | **-55.6%** (-59.9 to -51.0) | **-61.2%** | 40,098 of 40,098 |
+| | `find -printf %P` | -26.1% (-29.9 to -22.1) | -12.5% | all, with the folder of the command |
+| | rtk | -86.2% (-93.0 to -72.8) | -98.0% | 2,718 of 40,098 |
+| `ls`, 40 outputs, 21,755 tokens | **`lists ls`** | **-26.6%** (-29.7 to -23.4) | **-21.5%** | 4,605 of 4,605 |
+| | `ls -x -w 0` | -2.5% (-3.4 to -1.6) | -1.0% | 4,604 of 4,605 |
+| | rtk | -27.7% (-44.0 to -6.8) | -78.5% | 1,059 of 4,605 |
+| `ls -R`, 20 outputs, 160,612 tokens | **`lists ls`** | **-21.9%** (-23.7 to -20.0) | **-17.5%** | 21,503 of 21,503 |
+| | `ls -R -x -w 0` | -1.0% (-1.6 to -0.4) | -0.5% | 21,499 of 21,503 |
+| | rtk | -85.8% (-93.5 to -68.8) | -97.6% | 912 of 21,503 |
+| `ls -l`, 60 outputs, 222,281 tokens | **`lists ls`** | **-43.2%** (-44.3 to -42.0) | **-46.9%** | 26,358 of 26,358 |
+| | rtk | -76.2% (-84.4 to -63.8) | -91.8% | 1,822 of 26,358 |
+| `grep`, 119 outputs, 2,593,602 tokens | our try | -34.5% (-39.4 to -29.1) | -41.4% | 98,746 of 98,746 |
+| | `git grep --no-index -n --heading` | -26.6% (-30.3 to -22.8) | -38.7% | 98,746 of 98,746 |
+| | rtk | -52.8% (-67.8 to -30.9) | -87.7% | 14,262 of 98,746 |
+
+**`find` passed.** Each project got shorter. Against the flag it saves another 39.9% (-44.7 to -34.7).
+
+**`ls`, `ls -R` and `ls -l` passed.** Each project got shorter. Against the flag `ls` saves another 24.7% (-27.6 to -21.7) and `ls -R` another 21.1% (-22.8 to -19.4). There is no flag beside `ls -l`, because each one that shortens it leaves something out. In a checkout all files have the same time, and that flatters ours: 68.9% shorter. So the table has the same lists with another time for each file, the hardest case. Three outputs of `ls` stayed as they were.
+
+**`grep` failed, and no code of it is in this package.** Against the flag it saved another 10.7%, but the interval goes from -16.2 to -4.8, and the limit was -5. Where rtk loses something it is only 3.9%. So the answer for `grep` is the flag `--heading` of `git grep`, which needs no program.
+
+Four outputs of more than 2 MB were left out: three searches in go and one in undici. After the run the program that counts the facts was repaired, because it read some file names with `-2023-` in them and some targets of links wrongly. The program under test, its outputs and all lengths stayed the same.
+
+**On 50 outputs of `ls` from public agent sessions,** which earlier tries had seen, the long lists were 63.6% shorter for a typical project. Of 8 plain ones 6 stayed as they were, because they were no plain list of names or could not get shorter.
+
+**Not proven here:** that Claude answers as well from the short form. [A recording](https://github.com/versatile-sh/ai-tool-bench/blob/main/sessions/short-outputs-result/README.md) later that day found that it does, within its limit. It is off all the same, because no saving in whole jobs is proven. In a sample of 1,000 public agent sessions, lines that begin with `find` made 2.3% of the text that tools printed, in 508 sessions, and lines that begin with `ls` another 2.3%, in 734 sessions.

@@ -3,7 +3,7 @@ name = "flavors"
 version = "1.0.0"
 edition = "2024"
 license = "MIT"
-description = "Shorter text for JSON, checked in every call so that nothing is lost"
+description = "Shorter text for JSON, lists of files, git blame, git diff and git show, checked in every call"
 publish = false
 
 [dependencies]

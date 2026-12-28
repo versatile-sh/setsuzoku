@@ -61,7 +61,7 @@ const pair = (t, d, one, x, y, scale, size) => {
   return [
     first(ax, ay, scale, `fill="${t.ink}"`),
     second(bx, by, scale, joined ? `fill="${t.accent}"` : `fill="none" stroke="${t.muted}" stroke-width="${r(2 / scale)}" stroke-dasharray="${r(7 / scale)} ${r(6 / scale)}"`),
-    centered(F.words, d.runs, ax + 9 * scale, ay + 2.5 * scale, size.small, t.bg, 15 * scale),
+    centered(F.words, one.runs ?? d.runs, ax + 9 * scale, ay + 2.5 * scale, size.small, t.bg, 15 * scale),
     centered(F.code, one.command, ax + 9 * scale, ay + 5.6 * scale, size.code, t.bg, 16 * scale),
     centered(F.code, one.tool ?? d.none, bx + 19 * scale, by + 17.9 * scale, one.tool ? size.code : size.small, joined ? t.onAccent : t.muted, 16 * scale),
     joined ? centered(F.strong, d.wins, bx + 19 * scale, by + 20.1 * scale, size.wins, t.onAccent, 13.6 * scale) : "",

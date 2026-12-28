@@ -1,0 +1,1 @@
+Write the least new code that does the whole job, and reuse what the project has. Never leave out a test of the change, an error case or a check of input, and say what you left out.

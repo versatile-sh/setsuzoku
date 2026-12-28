@@ -1,10 +1,24 @@
 {
-  "from": "results sha256 3b88522e1b7f3595d1d0ece839a53a153fcd5c6b2dbb36856bc57852af5f3de1",
-  "recorded": "2026-12-24",
+  "from": "results sha256 e9b6bd45adde07f9893e55d62743c3d2ab95821a41cc3bcf806e38d50a11f6e8",
+  "recorded": "2026-12-25",
   "states": [
     {
       "state": "On",
       "entries": [
+        {
+          "id": "flavors.json",
+          "name": "pasted JSON as tables, nothing lost",
+          "category": "Data",
+          "for": "pasted json",
+          "why": "proven",
+          "measured": "Whole jobs cost 8% less, a typical one 6% less",
+          "right": {
+            "test": "work-flavors-confirm",
+            "with": 298,
+            "without": 297,
+            "of": 299
+          }
+        },
         {
           "id": "jq.pasted-json",
           "name": "jq on pasted JSON",
@@ -20,17 +34,27 @@
           }
         },
         {
-          "id": "rtk.wc",
-          "name": "rtk for `wc -l`",
-          "category": "Command output",
-          "for": "wc -l",
+          "id": "graphify.how-reaches",
+          "name": "Graphify for \"how does this reach that?\"",
+          "category": "Code",
           "why": "proven",
-          "measured": "36% less to read, a typical output 68% less",
           "right": {
-            "test": "agent-sessions",
-            "with": 134,
-            "without": 137,
-            "of": 141
+            "test": "graphify-2",
+            "with": 109,
+            "without": 96,
+            "of": 120
+          }
+        },
+        {
+          "id": "graphify.what-breaks",
+          "name": "Graphify for \"what breaks when this changes?\"",
+          "category": "Code",
+          "why": "proven",
+          "right": {
+            "test": "graphify-2",
+            "with": 109,
+            "without": 96,
+            "of": 120
           }
         }
       ]
@@ -107,6 +131,20 @@
             "without": 130,
             "of": 130
           }
+        },
+        {
+          "id": "claude-short.four-tools",
+          "name": "Claude Code with only Bash, Edit, Read and Write",
+          "category": "Start of the conversation",
+          "for": "Claude Code with only Bash, Edit, Read and Write",
+          "why": "it leaves something out, and whole jobs were still cheaper and as good",
+          "measured": "Whole jobs cost 29% less, a typical one 34% less",
+          "right": {
+            "test": "small-start",
+            "with": 134,
+            "without": 131,
+            "of": 142
+          }
         }
       ]
     },
@@ -122,16 +160,22 @@
           "measured": "16% less to read, a typical output 19% less"
         },
         {
-          "id": "graphify.how-reaches",
-          "name": "Graphify for \"how does this reach that?\"",
-          "category": "Code",
-          "why": "it won in whole jobs, and our way of calling it is not tested yet"
+          "id": "blame.lines",
+          "name": "`git blame` with each commit once",
+          "category": "Command output",
+          "why": "Claude reads it as well, and no saving in whole jobs is proven"
         },
         {
-          "id": "graphify.what-breaks",
-          "name": "Graphify for \"what breaks when this changes?\"",
-          "category": "Code",
-          "why": "it won in whole jobs, and our way of calling it is not tested yet"
+          "id": "changes.diff",
+          "name": "`git diff` with sign and line number once for each block",
+          "category": "Command output",
+          "why": "Claude reads it as well, and no saving in whole jobs is proven"
+        },
+        {
+          "id": "changes.show",
+          "name": "`git show` with sign and line number once for each block",
+          "category": "Command output",
+          "why": "Claude reads it as well, and no saving in whole jobs is proven"
         },
         {
           "id": "find-short.names",
@@ -166,32 +210,30 @@
           "measured": "23% less to read, a typical output 30% less"
         },
         {
-          "id": "grep-short.tree",
-          "name": "`git grep` for `grep -rn`",
+          "id": "lists.find",
+          "name": "`find` with each folder once",
           "category": "Command output",
-          "for": "grep -rn",
-          "why": "proven on the command, and not in whole jobs",
-          "measured": "34% less to read, a typical output 35% less"
+          "why": "Claude reads it as well, and no saving in whole jobs is proven"
         },
         {
-          "id": "ls-short.tree",
-          "name": "a short `ls -R`",
+          "id": "lists.ls",
+          "name": "`ls` with names beside each other",
           "category": "Command output",
-          "for": "ls -R",
+          "why": "Claude reads it as well, and no saving in whole jobs is proven"
+        },
+        {
+          "id": "wc-short.lines",
+          "name": "a short `wc -l`",
+          "category": "Command output",
+          "for": "wc -l",
           "why": "proven on the command, and not in whole jobs",
-          "measured": "2% less to read, a typical output 9% less"
+          "measured": "28% less to read, a typical output 66% less"
         }
       ]
     },
     {
       "state": "Left alone",
       "entries": [
-        {
-          "id": "flavors.json",
-          "name": "pasted JSON as tables, nothing lost",
-          "category": "Data",
-          "why": "not tested"
-        },
         {
           "id": "toon.json",
           "name": "TOON for a JSON file",
@@ -240,7 +282,13 @@
           "id": "graphify.who-calls",
           "name": "Graphify for \"who calls this?\"",
           "category": "Code",
-          "why": "no saving is proven"
+          "why": "no saving is proven",
+          "right": {
+            "test": "graphify-2-callers",
+            "with": 112,
+            "without": 113,
+            "of": 120
+          }
         },
         {
           "id": "codemod 2.2.1",
@@ -259,23 +307,62 @@
           "measured": "whole jobs cost 18% more"
         },
         {
+          "id": "graphify-2-callers.serena",
+          "name": "serena 2.1.0 to find who calls a function",
+          "category": "Code",
+          "for": "find who calls a function",
+          "why": "no saving is proven",
+          "measured": "whole jobs cost 18% more"
+        },
+        {
+          "id": "graphify-2-callers.tokensave",
+          "name": "tokensave 7.19.1 to find who calls a function",
+          "category": "Code",
+          "for": "find who calls a function",
+          "why": "no saving is proven",
+          "measured": "whole jobs cost 34% more"
+        },
+        {
+          "id": "graphify-2.serena",
+          "name": "serena 2.1.0 to ask how a code base hangs together",
+          "category": "Code",
+          "for": "ask how a code base hangs together",
+          "why": "no saving is proven",
+          "measured": "whole jobs cost 21% more"
+        },
+        {
+          "id": "graphify-2.tokensave",
+          "name": "tokensave 7.19.1 to ask how a code base hangs together",
+          "category": "Code",
+          "for": "ask how a code base hangs together",
+          "why": "no saving is proven",
+          "measured": "whole jobs cost 26% more"
+        },
+        {
           "id": "yek 0.26.0",
           "name": "yek 0.26.0 to read a whole folder",
           "category": "Code",
           "for": "read a whole folder",
-          "why": "it loses something"
-        },
-        {
-          "id": "claude-short.four-tools",
-          "name": "Claude Code with only Bash, Edit, Read and Write",
-          "category": "Start of the conversation",
-          "why": "not tested"
+          "why": "it makes whole jobs worse"
         },
         {
           "id": "claude-short.gentle",
           "name": "Claude Code without four unused tools, and its own skills listed by name",
           "category": "Start of the conversation",
-          "why": "not tested"
+          "why": "our own way, and fewer whole jobs were right with it",
+          "right": {
+            "test": "small-start",
+            "with": 130,
+            "without": 131,
+            "of": 142
+          }
+        },
+        {
+          "id": "ai-memory 3.8.1",
+          "name": "ai-memory 3.8.1 to remember what an earlier session learned",
+          "category": "Start of the conversation",
+          "for": "remember what an earlier session learned",
+          "why": "it is not proven to remember better"
         },
         {
           "id": "caveman.caveman",
@@ -285,9 +372,9 @@
           "measured": "whole jobs cost 3% more",
           "right": {
             "test": "agent-sessions",
-            "with": 129,
-            "without": 137,
-            "of": 141
+            "with": 125,
+            "without": 132,
+            "of": 140
           }
         },
         {
@@ -310,9 +397,9 @@
           "measured": "3% off whole jobs can be luck",
           "right": {
             "test": "agent-sessions",
-            "with": 135,
-            "without": 137,
-            "of": 141
+            "with": 130,
+            "without": 132,
+            "of": 140
           }
         },
         {
@@ -338,6 +425,18 @@
         {
           "id": "git-short.diff",
           "name": "a short `git diff`",
+          "category": "Command output",
+          "why": "its win could be luck"
+        },
+        {
+          "id": "grep-short.tree",
+          "name": "`git grep` for `grep -rn`",
+          "category": "Command output",
+          "why": "its win could be luck"
+        },
+        {
+          "id": "ls-short.tree",
+          "name": "a short `ls -R`",
           "category": "Command output",
           "why": "its win could be luck"
         },
@@ -405,12 +504,16 @@
           "measured": "the output is as long"
         },
         {
-          "id": "wc-short.lines",
-          "name": "a short `wc -l`",
+          "id": "rtk.wc",
+          "name": "rtk for `wc -l`",
           "category": "Command output",
-          "for": "wc -l",
-          "why": "another way is on for the same command",
-          "measured": "28% less to read, a typical output 66% less"
+          "why": "whole jobs do not exclude a loss",
+          "right": {
+            "test": "agent-sessions",
+            "with": 125,
+            "without": 132,
+            "of": 140
+          }
         }
       ]
     }

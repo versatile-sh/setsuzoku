@@ -2,7 +2,6 @@
 #![allow(dead_code)]
 
 use std::io::Write;
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -50,10 +49,18 @@ impl Home {
         path
     }
 
-    /// Puts a program on the search path.
+    /// Puts a shell script on the search path.
     pub fn command(&self, name: &str, script: &str) -> PathBuf {
-        let path = self.write(&format!("bin/{name}"), format!("#!/bin/sh\n{script}\n"));
-        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        self.program(name, &format!("#!/bin/sh\n{script}\n"))
+    }
+
+    /// Another process writes the file. What another test starts at that moment would inherit an open file of this one,
+    /// and Linux refuses to run a file that somebody can still write.
+    pub fn program(&self, name: &str, words: &str) -> PathBuf {
+        let path = self.path(&format!("bin/{name}"));
+        let mut writer = Command::new("/bin/sh");
+        writer.args(["-c", "printf %s \"$1\" > \"$2\" && chmod 755 \"$2\"", "sh", words, text(&path)]);
+        assert!(writer.status().unwrap().success(), "{name} is not written");
         path
     }
 
