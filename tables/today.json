@@ -166,18 +166,6 @@
           "why": "Claude reads it as well, and no saving in whole jobs is proven"
         },
         {
-          "id": "changes.diff",
-          "name": "`git diff` with sign and line number once for each block",
-          "category": "Command output",
-          "why": "Claude reads it as well, and no saving in whole jobs is proven"
-        },
-        {
-          "id": "changes.show",
-          "name": "`git show` with sign and line number once for each block",
-          "category": "Command output",
-          "why": "Claude reads it as well, and no saving in whole jobs is proven"
-        },
-        {
           "id": "find-short.names",
           "name": "`find` with short paths",
           "category": "Command output",
@@ -210,18 +198,6 @@
           "measured": "23% less to read, a typical output 30% less"
         },
         {
-          "id": "lists.find",
-          "name": "`find` with each folder once",
-          "category": "Command output",
-          "why": "Claude reads it as well, and no saving in whole jobs is proven"
-        },
-        {
-          "id": "lists.ls",
-          "name": "`ls` with names beside each other",
-          "category": "Command output",
-          "why": "Claude reads it as well, and no saving in whole jobs is proven"
-        },
-        {
           "id": "wc-short.lines",
           "name": "a short `wc -l`",
           "category": "Command output",
@@ -234,6 +210,18 @@
     {
       "state": "Left alone",
       "entries": [
+        {
+          "id": "page.page",
+          "name": "a web page without its markup, texts and addresses kept",
+          "category": "Web page",
+          "why": "not tested"
+        },
+        {
+          "id": "page.pasted-page",
+          "name": "a pasted web page without its markup, texts and addresses kept",
+          "category": "Web page",
+          "why": "not tested"
+        },
         {
           "id": "toon.json",
           "name": "TOON for a JSON file",
@@ -409,6 +397,18 @@
           "why": "it loses something"
         },
         {
+          "id": "changes.diff",
+          "name": "`git diff` with sign and line number once for each block",
+          "category": "Command output",
+          "why": "not tested"
+        },
+        {
+          "id": "changes.show",
+          "name": "`git show` with sign and line number once for each block",
+          "category": "Command output",
+          "why": "not tested"
+        },
+        {
           "id": "difftastic.git-diff",
           "name": "difftastic for `git diff` in two columns",
           "category": "Command output",
@@ -433,6 +433,18 @@
           "name": "`git grep` for `grep -rn`",
           "category": "Command output",
           "why": "its win could be luck"
+        },
+        {
+          "id": "lists.find",
+          "name": "`find` with each folder once",
+          "category": "Command output",
+          "why": "not tested"
+        },
+        {
+          "id": "lists.ls",
+          "name": "`ls` with names beside each other",
+          "category": "Command output",
+          "why": "not tested"
         },
         {
           "id": "ls-short.tree",

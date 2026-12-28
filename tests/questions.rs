@@ -101,6 +101,9 @@ fn claude_hears_when_to_ask_and_the_first_question_makes_the_map() {
     let refused = one.shell("mapper install");
     assert_eq!(refused, (Some(2), "mapper: here it answers only callers\n".into()));
     assert_eq!((one.made(), one.changed()), (1, before), "one map, and nothing new in the project");
+    let ledger = std::fs::read_to_string(one.home.path("store/ledger.tsv")).unwrap();
+    assert!(ledger.lines().all(|line| line.ends_with("\tmapper\t-\t-\tgiven\t-")), "{ledger}");
+    assert!(!ledger.is_empty() && !ledger.contains("parse_url"), "{ledger}");
 }
 
 #[test]

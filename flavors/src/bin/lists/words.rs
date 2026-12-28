@@ -47,17 +47,6 @@ pub fn split(path: &str) -> (&str, &str) {
     path.split_at(path.rfind('/').map_or(0, |at| at + 1))
 }
 
-/// The longest folder that all these paths begin with, with its last slash, or nothing.
-pub fn shared<'a>(mut paths: impl Iterator<Item = &'a str>) -> &'a str {
-    let Some(first) = paths.next() else { return "" };
-    let mut most = split(first).0;
-    for path in paths {
-        let same = most.bytes().zip(path.bytes()).take_while(|(a, b)| a == b).count();
-        most = split(most.get(..same).unwrap_or("")).0;
-    }
-    most
-}
-
 /// The first line `in FOLDER:`, when there is a folder.
 pub fn heading(root: &str) -> Result<String, String> {
     Ok(if root.is_empty() { String::new() } else { format!("in {}:\n", word(root)?) })

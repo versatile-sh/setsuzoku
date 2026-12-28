@@ -1,5 +1,6 @@
 //! Starts programs. When nothing is chosen it becomes the original command, so nothing can differ.
 
+use crate::ledger::{self, End};
 use crate::plan::{self, Function, Plan, Stamp, Way};
 use std::ffi::{CString, OsStr};
 use std::os::fd::RawFd;
@@ -61,12 +62,13 @@ pub fn at_start(function: &Function, input: &[u8]) -> Option<Vec<u8>> {
 
 /// The shorter text for a command that already ran and printed `output`, or nothing when the original has to stay.
 pub fn afterwards(function: &Function, words: &[&[u8]], output: &[u8]) -> Option<Vec<u8>> {
-    let end = Instant::now() + LONGEST_AFTER;
+    let since = Instant::now();
+    let end = since + LONGEST_AFTER;
     let left = || end.saturating_duration_since(Instant::now());
     let call = plan::fill(function, words);
     let done = match function.way {
         Way::Session | Way::Question | Way::Start | Way::Paste => return None,
-        Way::Instead => capture(function, &call, None, false, left())?,
+        Way::Instead => capture(function, &call, None, false, left()),
         Way::Filter if !plan::fits(function, output) => return None,
         Way::Filter => {
             let file = plan::file(function, words);
@@ -74,14 +76,42 @@ pub fn afterwards(function: &Function, words: &[&[u8]], output: &[u8]) -> Option
                 let bytes = std::fs::read(OsStr::from_bytes(file)).ok()?;
                 (bytes.trim_ascii() == output.trim_ascii()).then_some(())?;
             }
-            capture(function, &call, file.is_none().then_some(output), false, left())?
+            capture(function, &call, file.is_none().then_some(output), false, left())
         }
     };
-    let Exit::Code(code) = done.exit else { return None };
-    let worked = code == 0 || function.way == Way::Instead && function.exits.contains(&code);
-    let text = done.output.trim_ascii_end();
-    let shorter = worked && done.error.is_empty() && !text.is_empty() && is_smaller(function, text, output);
-    (shorter && comes_back(function, text, output, left())).then(|| text.to_vec())
+    let made = done.as_ref().map(|done| done.output.trim_ascii_end().len());
+    let judged = done.ok_or(End::Failed).and_then(|done| {
+        let Exit::Code(code) = done.exit else { return Err(End::Failed) };
+        let worked = code == 0 || function.way == Way::Instead && function.exits.contains(&code);
+        let text = done.output.trim_ascii_end();
+        if !worked || !done.error.is_empty() || text.is_empty() || std::str::from_utf8(text).is_err() {
+            Err(End::Failed)
+        } else if !is_smaller(function, text, output) {
+            Err(End::Same)
+        } else if !comes_back(function, text, output, left()) {
+            Err(End::Failed)
+        } else {
+            Ok(text.to_vec())
+        }
+    });
+    counted(function, since, output.len(), made, judged)
+}
+
+/// Puts one call into the ledger, where the size of the original and of what is given are both known.
+fn counted(
+    function: &Function,
+    since: Instant,
+    before: usize,
+    made: Option<usize>,
+    judged: Result<Vec<u8>, End>,
+) -> Option<Vec<u8>> {
+    let (end, after) = match &judged {
+        Ok(short) => (End::Shorter, short.len()),
+        Err(end) => (*end, before),
+    };
+    let longer = made.filter(|made| end == End::Same && *made > before);
+    ledger::note(&function.id, end, [Some(before), Some(after), longer], Some(since));
+    judged.ok()
 }
 
 /// Fewer bytes, or as many when a way back proves that nothing is lost: names beside each other have as many bytes as
@@ -100,23 +130,40 @@ fn comes_back(function: &Function, short: &[u8], original: &[u8], most: Duration
 
 /// What the tool made of a text that a person hands over, or nothing when the text has to stay as it is.
 pub fn handed_over(function: &Function, text: &[u8]) -> Option<Vec<u8>> {
-    let done = capture(function, &plan::fill(function, &[]), Some(text), false, ITS_OWN)?;
-    let worked = done.exit == Exit::Code(0) && done.error.is_empty();
-    let shorter = worked && !done.output.trim_ascii().is_empty() && done.output.len() < text.len();
-    (shorter && comes_back(function, &done.output, text, ITS_OWN)).then_some(done.output)
+    let since = Instant::now();
+    let done = capture(function, &plan::fill(function, &[]), Some(text), false, ITS_OWN);
+    let made = done.as_ref().map(|done| done.output.len());
+    let judged = done.ok_or(End::Failed).and_then(|done| {
+        let worked = done.exit == Exit::Code(0) && done.error.is_empty() && !done.output.trim_ascii().is_empty();
+        if !worked {
+            Err(End::Failed)
+        } else if done.output.len() >= text.len() {
+            Err(End::Same)
+        } else if !comes_back(function, &done.output, text, ITS_OWN) {
+            Err(End::Failed)
+        } else {
+            Ok(done.output)
+        }
+    });
+    counted(function, since, text.len(), made, judged)
 }
 
 fn instead(function: &Function, words: &[&[u8]]) {
     if !reads_nothing(0) {
         return;
     }
-    let Some(done) = capture(function, &plan::fill(function, words), None, same_place(1, 2), ITS_OWN) else { return };
-    let Exit::Code(code) = done.exit else { return };
-    if function.exits.contains(&code) {
+    let since = Instant::now();
+    let done = capture(function, &plan::fill(function, words), None, same_place(1, 2), ITS_OWN);
+    if let Some(done) = done
+        && let Exit::Code(code) = done.exit
+        && function.exits.contains(&code)
+    {
         write_all(1, &done.output);
         write_all(2, &done.error);
+        ledger::note(&function.id, End::Given, [None, Some(done.output.len()), None], Some(since));
         leave(code)
     }
+    ledger::note(&function.id, End::Failed, [None; 3], Some(since));
 }
 
 fn filter(function: &Function, words: &[&[u8]]) {
@@ -152,17 +199,26 @@ fn filter(function: &Function, words: &[&[u8]]) {
     let exit = watch.finish();
     drop(watch);
     if exit == Exit::Code(0) && plan::fits(function, &held) {
+        let since = Instant::now();
         let by_path = plan::file(function, words).is_some();
-        if let Some(done) = capture(function, &plan::fill(function, words), (!by_path).then_some(&held), false, ITS_OWN)
-            && done.exit == Exit::Code(0)
-            && done.error.is_empty()
-            && !done.output.is_empty()
-            && is_smaller(function, &done.output, &held)
-            && comes_back(function, &done.output, &held, ITS_OWN)
-        {
-            write_all(1, &done.output);
+        let done = capture(function, &plan::fill(function, words), (!by_path).then_some(&held), false, ITS_OWN);
+        let made = done.as_ref().map(|done| done.output.len());
+        let judged = done.ok_or(End::Failed).and_then(|done| {
+            if done.exit != Exit::Code(0) || !done.error.is_empty() || done.output.is_empty() {
+                Err(End::Failed)
+            } else if !is_smaller(function, &done.output, &held) {
+                Err(End::Same)
+            } else if !comes_back(function, &done.output, &held, ITS_OWN) {
+                Err(End::Failed)
+            } else {
+                Ok(done.output)
+            }
+        });
+        write_all(1, judged.as_ref().unwrap_or(&held));
+        if counted(function, since, held.len(), made, judged).is_some() {
             leave(0)
         }
+        exit.pass_on()
     }
     write_all(1, &held);
     exit.pass_on()

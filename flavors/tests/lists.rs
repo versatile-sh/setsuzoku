@@ -79,8 +79,38 @@ fn every_ending_comes_back() {
 fn paths_stand_beside_each_other_after_their_folder() {
     let input = "./src/deep/down/one.rs\n./src/deep/down/two words.rs\n./src/deep/up/three.rs\n./src/deep/four.rs\n\
                  ./src/deep/five";
-    let wanted = "in ./src/deep/:\ndown/: one.rs \"two words.rs\"\nup/three.rs\nfour.rs five";
+    let wanted = "./src/deep/down/: one.rs \"two words.rs\"\n./src/deep/up/three.rs\n./src/deep/: four.rs five";
     assert_eq!(short("find", input).as_deref(), Some(wanted));
+}
+
+/// A reader gave paths without their start when it stood once at the top.
+#[test]
+fn every_folder_line_has_the_whole_path_from_the_start_of_the_command() {
+    let input = "docs/app/llms-full.txt/route.ts\ndocs/app/llms.txt/route.ts\ndocs/app/llms.txt/two.ts\n\
+                 docs/lib/source.ts\ndocs/next.config.mjs\n";
+    let wanted = "docs/app/llms-full.txt/route.ts\ndocs/app/llms.txt/: route.ts two.ts\ndocs/lib/source.ts\n\
+                  docs/next.config.mjs\n";
+    assert_eq!(short("find", input).as_deref(), Some(wanted));
+    let mut dice = Dice(0x33_19);
+    for _ in 0..200 {
+        let text = found(&mut dice, 0);
+        let Some(done) = short("find", &text) else { continue };
+        for path in text.lines() {
+            let (folder, name) = path.split_at(path.rfind('/').map_or(0, |at| at + 1));
+            let is_there = done.lines().any(|line| {
+                line == path
+                    || line.strip_prefix(folder).is_some_and(|rest| {
+                        rest.strip_prefix(": ").is_some_and(|names| names.split(' ').any(|one| one == name))
+                    })
+            });
+            assert!(is_there, "{path}\n{done}");
+        }
+    }
+}
+
+#[test]
+fn a_list_where_no_folder_comes_twice_in_a_row_stays() {
+    assert_eq!(short("find", "src/a/one.rs\nsrc/b/two.rs\nsrc/a/three.rs\n"), None);
 }
 
 #[test]
@@ -248,7 +278,7 @@ fn every_name_size_and_time_can_still_be_read() {
 
 #[test]
 fn a_very_long_list_stays_quick() {
-    let paths: String = (0..100_000).map(|n| format!("src/folder{}/name{n}.rs\n", n % 5_000)).collect();
+    let paths: String = (0..100_000).map(|n| format!("src/folder{}/name{n}.rs\n", n / 20)).collect();
     let begin = std::time::Instant::now();
     assert!(short("find", &paths).is_some());
     let rows: String =

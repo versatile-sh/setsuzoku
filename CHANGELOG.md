@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.0
+
+- `lists find` writes the whole path on every line, from where the command started. In [the test with Claude](https://github.com/versatile-sh/ai-tool-bench/blob/main/sessions/short-outputs-result/README.md), 2 of 60 answers gave a path without the folder that stood once at the top. On the `find` commands of that test, in 21 projects, the short form is now 53% shorter than the plain output for a typical project, and was 60%.
+- `changes diff` and `changes show` say the first and the last line number of a block of more than one line. In the same test, 2 answers counted to the last line and missed by one. It costs 1 to 2% more tokens than before.
+- **Claude has not read the new forms in a test yet.** So `lists find`, `changes diff` and `changes show` no longer say that Claude reads them as well. `lists ls` prints what it printed before, but it stands in the same program as `lists find`, and a result counts only for the program that was tested. So it does not say it either. `git blame` did not change and still does.
+- `page`, a new way for web pages: the markup goes, and texts, addresses, headings, lists, tables, form fields and code stay. There is no way back to the HTML, and [what it leaves out](flavors/README.md) is listed. No test with Claude has measured it, so it is off.
+- A small ledger on your computer: for each handled call its time, the way, the bytes before and after, how it ended and how long it took. Where a way made a longer text and the original was given, it also keeps that length. It never holds a text, a path or a command line, and nothing is sent anywhere. `setsuzoku page` opens one page from it, with losses as clear as gains, and so does `l` in the screen; `setsuzoku ledger off` and `clear` stop and empty it.
+- Three new sentences for the end of a request, `+holes`, `+defects` and `+decided`. All three are off until you accept them, and **nobody has tested them in whole jobs**: what they cost and whether they help is not known.
+- A notice with the measured price of four skills when one of them starts: `blast-radius`, `unslop`, `code-review-and-quality` and `security-and-hardening`. It is off until you accept `skill-prices`. You read it, Claude does not, and the skill starts as before.
+- A new install keeps everything in `~/.setsuzoku`. A folder of an earlier version stays in use, so nothing has to move.
+
 ## 0.2.0
 
 - `blame`, our own way for `git blame`: commit, author and time stand once above their lines, and nothing is lost. On 33 real outputs it was 62% shorter ([the exam](flavors/EXAM.md)). Claude reads it as well as the plain output, and you may switch it on.

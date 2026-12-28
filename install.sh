@@ -11,11 +11,13 @@ Install $name for Linux on an x86-64 processor.
 
 It downloads one archive of the newest release, checks its SHA-256, and writes two places:
   ~/.local/bin/$name  the program (INSTALL_BIN names another folder)
-  ~/.local/share/$name-start/  the table and the descriptions of the tools
+  ~/.$name/start/  the table and the descriptions of the tools
+                   (~/.local/share/$name-start/ stays in use when an earlier install made it)
 It needs curl, tar and sha256sum. It never needs sudo and changes no other file.
 INSTALL_VERSION=v1.2.3 takes that release.
 
-To take it away: $name removal --yes, then delete both places and ~/.local/share/$name.
+To take it away: $name removal --yes, then delete the program, the folder ~/.$name and, from an earlier version,
+~/.local/share/$name and ~/.local/share/$name-start. ~/.$name also holds the ledger and its page.
 TEXT
 }
 
@@ -36,6 +38,7 @@ from=${INSTALL_VERSION:+$releases/download/$INSTALL_VERSION}
 from=${INSTALL_FROM:-${from:-$releases/latest/download}}
 bin=${INSTALL_BIN:-${HOME:?HOME is not set}/.local/bin}
 start=$HOME/.local/share/$name-start
+[ -d "$start" ] || start=$HOME/.$name/start
 
 [ "$(uname -s) $(uname -m)" = "Linux x86_64" ] || stop "it runs only on Linux with an x86-64 processor"
 for program in curl tar sha256sum; do

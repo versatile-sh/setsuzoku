@@ -1,5 +1,5 @@
 unit = "changes"
-version = "0.2.0"
+version = "0.3.0"
 licence = "MIT"
 home = "https://github.com/versatile-sh/setsuzoku"
 files = ["changes"]
@@ -7,7 +7,7 @@ files = ["changes"]
 [source]
 kind = "file"
 url = "{release}/setsuzoku-changes-linux-x86_64"
-hash = "d0844c8b992fe872b7d75071e50ee2de66d0dcbfbec546c296d99b2cf5911ae6"
+hash = "149adbbef36cd495856884568aa10531b29417e343079edf18bb126fc1ee26ec"
 
 [[function]]
 name = "diff"
@@ -19,7 +19,6 @@ command = ["git", "diff"]
 flags = ["--"]
 output = { kind = "text", least = 1000, most = 30000 }
 call = ["{unit}/changes", "diff"]
-read = { test = "short-outputs", weakness = "Two wrong answers to `git diff` missed the last line number of a block by one, because the short form says only the first." }
 
 [[function]]
 name = "show"
@@ -31,4 +30,3 @@ command = ["git", "show"]
 flags = ["--"]
 output = { kind = "text", least = 1000, most = 30000 }
 call = ["{unit}/changes", "show"]
-read = { test = "short-outputs" }

@@ -145,3 +145,28 @@ Four outputs of more than 2 MB were left out: three searches in go and one in un
 **On 50 outputs of `ls` from public agent sessions,** which earlier tries had seen, the long lists were 63.6% shorter for a typical project. Of 8 plain ones 6 stayed as they were, because they were no plain list of names or could not get shorter.
 
 **Not proven here:** that Claude answers as well from the short form. [A recording](https://github.com/versatile-sh/ai-tool-bench/blob/main/sessions/short-outputs-result/README.md) later that day found that it does, within its limit. It is off all the same, because no saving in whole jobs is proven. In a sample of 1,000 public agent sessions, lines that begin with `find` made 2.3% of the text that tools printed, in 508 sessions, and lines that begin with `ls` another 2.3%, in 734 sessions.
+
+## After the test with Claude: whole paths and last line numbers, 2026-12-28
+
+[The test](https://github.com/versatile-sh/ai-tool-bench/blob/main/sessions/short-outputs-result/README.md) had 5 wrong answers in 420 that came from the short form. Two forms changed after it. The numbers of the exams above are those of the programs before.
+
+- `lists find` no longer says the starting folder once at the top. Every line has the whole path.
+- `changes` writes `FIRST-LAST` in front of a block of more than one line.
+- `lists ls` did not change. One answer counted the names that end in `.json` and found 26 of 27. A count of all names at the start does not answer that question, and it would cost 63 tokens more on 4,436 in 21 outputs.
+
+This count has no limit that was written down first. It runs the commands of the test, at its pinned commits, in 21 public projects, and two more `find` commands in each. Tokens are o200k. "Typical" is the geometric mean over the outputs.
+
+| Command, 21 outputs each | Plain tokens | Short before | Short now | Typical before | Typical now |
+|---|---:|---:|---:|---:|---:|
+| `find` of the test | 45,672 | 20,254 | 22,895 | -59.6% | -52.8% |
+| `find . -type f` | 1,643,663 | 782,032 | 802,361 | -53.7% | -52.3% |
+| `find . -name '*.json'` | 133,712 | 69,147 | 71,525 | -43.7% | -41.3% |
+| `git diff` | 65,674 | 42,553 | 43,175 | -35.1% | -34.2% |
+| `git show` | 60,350 | 37,805 | 38,225 | -39.2% | -38.5% |
+
+- `lists find --back` made the same bytes again for every output that got shorter, and each of 103,900 paths was found in the short form.
+- A second reader found each of the 6,167 changed lines of `git diff` and `git show` with file, sign and number, and every last line number was right.
+- 2 of the 21 outputs of `find . -name '*.json'` stayed as they were, before and now.
+- A list where no folder comes twice in a row now stays as it is. Before, it could still save the starting folder.
+- **Not proven:** that Claude answers these questions rightly from the new forms. The statement "Claude reads it as well" was measured on the programs before, so it no longer stands for `lists find`, `changes diff` and `changes show`, and not for `lists ls`, which stands in the same program as `lists find`. `ls -R` still says its starting folder once at the top.
+

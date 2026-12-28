@@ -99,7 +99,7 @@ Many tools promise to save tokens for AI coding agents; some do it only for one 
 </details>
 
 <!-- made: counts -->
-**4** on · **6** ask you first · **11** wait for a last proof · **37** left alone
+**4** on · **6** ask you first · **7** wait for a last proof · **43** left alone
 <!-- /made -->
 
 <details>
@@ -111,7 +111,7 @@ Many tools promise to save tokens for AI coding agents; some do it only for one 
 | **On** | proven | pasted JSON as tables, nothing lost; jq on pasted JSON; Graphify for "how does this reach that?"; Graphify for "what breaks when this changes?" |
 | **Asks you first** | it leaves something out, and whole jobs were still cheaper and as good | a web page as plain text; a pasted web page as plain text; html-to-markdown on a web page; html-to-markdown on a pasted web page; esbuild on pasted JavaScript; Claude Code with only Bash, Edit, Read and Write |
 | **Waits for a last proof** | proven on the command, and not in whole jobs | jq on a JSON file; `find` with short paths; a short `git log`; a short `git show`; a short `git status`; a short `wc -l` |
-|  | Claude reads it as well, and no saving in whole jobs is proven | `git blame` with each commit once; `git diff` with sign and line number once for each block; `git show` with sign and line number once for each block; `find` with each folder once; `ls` with names beside each other |
+|  | Claude reads it as well, and no saving in whole jobs is proven | `git blame` with each commit once |
 | **Left alone** | it loses something | ast-grep on a Python file; esbuild on a JavaScript file; esbuild on a JavaScript file (only spacing and comments); the sentence "Follow YAGNI principles, and prefer one-liner solutions"; rtk for `find`; rtk for `git diff`; rtk for `git log`; rtk for `git show`; rtk for `ls` |
 |  | no saving is proven | yq 4.55.1 to read a JSON file (42% more to read); Graphify for "who calls this?"; codemod 2.2.1 to make the same change in many places (whole jobs cost 4% more); comby 1.9.0 to make the same change in many places (whole jobs cost 18% more); serena 2.1.0 to find who calls a function (whole jobs cost 18% more); tokensave 7.19.1 to find who calls a function (whole jobs cost 34% more); serena 2.1.0 to ask how a code base hangs together (whole jobs cost 21% more); tokensave 7.19.1 to ask how a code base hangs together (whole jobs cost 26% more); the skill caveman (whole jobs cost 3% more); the skill ponytail (3% off whole jobs can be luck); difftastic for `git diff` in two columns (56% more to read); difftastic for `git diff` in one column (34% more to read); rtk for `diff` (the output is as long); rtk for `grep` (15% less to read can be luck); rtk for `cat` (the output is as long) |
 |  | it is not proven to remember better | ai-memory 3.8.1 to remember what an earlier session learned |
@@ -120,7 +120,7 @@ Many tools promise to save tokens for AI coding agents; some do it only for one 
 |  | our own way, and fewer whole jobs were right with it | Claude Code without four unused tools, and its own skills listed by name |
 |  | a simpler way is as good | TOON for a JSON file; TOON for pasted JSON; rtk for `git status` |
 |  | its win could be luck | a short `git diff`; `git grep` for `grep -rn`; a short `ls -R` |
-|  | not tested | the skill megacave; the skill ultracave; rtk for `git branch` |
+|  | not tested | a web page without its markup, texts and addresses kept; a pasted web page without its markup, texts and addresses kept; the skill megacave; the skill ultracave; `git diff` with sign and line number once for each block; `git show` with sign and line number once for each block; `find` with each folder once; `ls` with names beside each other; rtk for `git branch` |
 <!-- /made -->
 
 In brackets stands what the test measured. `setsuzoku list` says the same for the tools that you have, with the short names that the commands need. [All results, also the bad ones](docs/TABLES.md).
@@ -156,7 +156,7 @@ For these commands a way is proven shorter and loses nothing:
 - **They wait, and are off.** Nobody has proven yet that a whole job with Claude gets cheaper or stays as good. All such ways together take at most <!-- made: most -->1.4%<!-- /made --> off a usual job.
 - **You want them now?** `setsuzoku policy commands` turns them on, and `setsuzoku back` takes it back.
 
-**Five more ways, which Claude reads as well:** `lists.find`, `lists.ls`, `changes.diff`, `changes.show` and `blame.lines`. In [a test](https://github.com/versatile-sh/ai-tool-bench/blob/main/sessions/short-outputs-result/README.md) with 420 pairs of answers, 5 were right only from the plain output and none only from the short form, which kept the limit for each command. It says nothing about money, so they stay off until you say, for example, `setsuzoku switch lists.find on`.
+**One more way, which Claude reads as well:** `blame.lines`. In [a test](https://github.com/versatile-sh/ai-tool-bench/blob/main/sessions/short-outputs-result/README.md) every answer about `git blame` was right from the short form, 60 of 60. It says nothing about money, so it stays off until you say `setsuzoku switch blame.lines on`. `lists.find`, `lists.ls`, `changes.diff` and `changes.show` were in the same test, and their programs have changed since: no test has read them as they are now, so they say nothing about it until they are measured again.
 
 **Who gains from this:** people, and agents that write the plain commands. Claude Code mostly does not. In [1,266 recorded sessions](https://github.com/versatile-sh/ai-tool-bench/blob/main/docs/FUNCTIONS.md#how-often-a-wrapper-would-act) it wrote a short form of `git status` by itself, 349 of 349 times. It also joins commands in one line, and there the wrapper does not touch anything. It would have acted in one of these sessions.
 
@@ -306,6 +306,12 @@ Your command always runs first, unchanged, under your own rules. If a tool is pr
 | `setsuzoku waiting` | the ways that wait for your yes: the saving, the loss, the proof |
 | `setsuzoku tested` | the results about tools that are not installed here |
 | `setsuzoku sentences` | sentences for your own instructions that are proven to help; today there is none. You put them there yourself, never the program |
+
+**What it did for you:** `setsuzoku page` opens one page from a small ledger in `~/.setsuzoku`, with what got shorter and where a way did not help. The ledger holds only times, sizes and names of ways, never a text, a path or a command line, and it is never sent anywhere. `setsuzoku ledger off` stops it and `setsuzoku ledger clear` empties it.
+
+**Sentences at the end of a request.** After your yes, a request that ends with `+NAME` also tells Claude one sentence. All are off until then. `+holes` asks it to repair the security holes that are already there, `+defects` to name only real defects with an input and a wrong result, and `+decided` to note what you decided for the next session. **Nobody has tested these three in whole jobs**, so their price and their use are not known. `+attacker` is the one with a measured price, 73.5% more for a typical job. To switch one on: `setsuzoku accept 'holes: nobody has tested it in whole jobs'`, and `setsuzoku accept --not holes` takes it back.
+
+**The price of a skill, when it starts.** `setsuzoku accept 'skill-prices: it tells you what four skills cost in our test, and Claude reads nothing of it'` turns it on. It is off until then. When `blast-radius`, `unslop`, `code-review-and-quality` or `security-and-hardening` starts, you read what our test found. The skill starts as before, and Claude is told nothing.
 
 **When there are new results:** `setsuzoku update PATH/ai-tool-bench/results --look` shows what would change, and why. Without `--look` it changes it, from the next session on. A tool that is proven goes on. A tool that lost its proof goes off.
 

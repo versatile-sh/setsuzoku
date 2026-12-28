@@ -1,6 +1,18 @@
 # flavors
 
-Four filters that make a text shorter before a model reads it: `flavors` for JSON, `lists` for `find` and `ls` and `blame` for `git blame`, which lose nothing, and `changes` for `git diff` and `git show`, which keeps every changed line. Each reads the standard input and writes the standard output. No files, no network, no settings.
+Five filters that make a text shorter before a model reads it: `page` for web pages, `flavors` for JSON, `lists` for `find` and `ls` and `blame` for `git blame`, which lose nothing, and `changes` for `git diff` and `git show`, which keeps every changed line. Each reads the standard input and writes the standard output. No files, no network, no settings.
+
+`page` writes a web page in the manner of Markdown. It drops scripts, styles, comments, drawing paths, class names and most other attributes. It keeps every text, link address, image address and alt text, title, heading level, list, table cell, form field and option, and every block of code letter by letter with its language:
+
+```
+<h2 class="x">Install</h2><p>Read <a href="/guide" data-id="7">the guide</a>.</p>
+```
+```
+## Install
+Read [the guide](/guide).
+```
+
+It runs nothing of the page and fetches nothing. There is no way back to the HTML. It also drops `data-` attributes, event handlers, `meta` tags other than the description and the author, `link` tags, `srcset`, the marks for bold and italic, the address of a `javascript:` link, and the content of a `data:` address, which it writes as `data:`. It adds no space between two elements that only a style sheet keeps apart, so their words stand together. A page that cannot be read for sure (a comment, script, tag or quoted value that does not end, more than 512 levels, not UTF-8) stays as it is.
 
 `flavors json` writes lists of similar objects as tables, and `flavors json --back` makes JSON again:
 
@@ -14,7 +26,7 @@ Four filters that make a text shorter before a model reads it: `flavors` for JSO
 }
 ```
 
-`lists find` writes each folder of a list of paths once, with its names after it. A name with a space stands in quotes, and `lists find --back` makes the same bytes again:
+`lists find` writes the names that follow each other in one folder after that folder. Every line has the whole path from where the command started, so a path can be copied as it is printed. A name with a space stands in quotes, and `lists find --back` makes the same bytes again:
 
 ```
 ./src/deep/down/one.rs
@@ -23,10 +35,9 @@ Four filters that make a text shorter before a model reads it: `flavors` for JSO
 ./src/deep/four.rs
 ```
 ```
-in ./src/deep/:
-down/: one.rs "two words.rs"
-up/three.rs
-four.rs
+./src/deep/down/: one.rs "two words.rs"
+./src/deep/up/three.rs
+./src/deep/four.rs
 ```
 
 `lists ls` does it for `ls`, `ls -R` and `ls -l`. In a long list the first lines say what most rows have, and a row says only what differs:
@@ -68,7 +79,7 @@ abcdef01 (Bo 2023-01-02 00:00:00 -0300)
 11:let c = 2;
 ```
 
-`changes diff` writes a file name once, and sign and line number once in front of each block of changed lines. A block goes on until the next mark:
+`changes diff` writes a file name once, and sign and line numbers once in front of each block of changed lines: the number of the first line, and for a block of more lines also of the last one. A block goes on until the next mark:
 
 ```
 diff --git a/src/lib.rs b/src/lib.rs
@@ -86,7 +97,7 @@ index 0123456789..abcdef0123 100644
 == src/lib.rs
 @ fn first() {
 -10:    old(a);
-+10:    new(a);
++10-11:    new(a);
     new(b);
 ```
 
@@ -96,11 +107,11 @@ index 0123456789..abcdef0123 100644
 
 **Empty lines at the end.** Claude Code cuts what is empty at the end of an output, before a program reads it and again before Claude reads the result. So `changes` accepts a last hunk that misses only unchanged empty lines: its head counts them, at most three, and as many on both sides. A cut with other numbers leaves the output as it is. When the short form would end in an empty line that was added or removed, it says `\ End of the change` after it, so that nothing can be cut. `blame` accepts an empty last line without the space after its bracket, and the way back gives the same bytes. `lists` needed no change.
 
-**They check themselves in every call.** Each reads its own output again and compares it with what it read from the input: JSON value by value in its exact spelling, lists and `git blame` byte by byte, a diff line by line with file, sign and number. When one thing is missing, or the input is broken, larger than 20 MB or of another kind, it prints the input unchanged and says why on the standard error. JSON loses only the space outside of strings.
+**They check themselves in every call.** Each reads its own output again and compares it with what it read from the input: JSON value by value in its exact spelling, lists and `git blame` byte by byte, a diff line by line with file, sign and number. When one thing is missing, or the input is broken, larger than 20 MB or of another kind, it prints the input unchanged and says why on the standard error. JSON loses only the space outside of strings. `page` looks in its answer for every word of the page in its order, and for the addresses and the values of fields, and prints the page unchanged when one is missing.
 
 **Nothing is switched on** before the benchmark has proven it in whole jobs. [The exams they took so far](EXAM.md).
 
-`./build.sh` (Docker) builds the programs that a release publishes, `dist/flavors`, `dist/lists`, `dist/blame` and `dist/changes`, and prints the SHA-256 of each. Each hash stands in the unit file of the same name in `units/`, so a change of the source needs a new hash in the same commit. They are four programs so that a change of one leaves the others, and what was tested with them, as they were. To try one: `setsuzoku unit add units/lists.toml --from flavors/dist/lists`.
+`./build.sh` (Docker) builds the programs that a release publishes, `dist/flavors`, `dist/lists`, `dist/blame`, `dist/changes` and `dist/page`, and prints the SHA-256 of each. Each hash stands in the unit file of the same name in `units/`, so a change of the source needs a new hash in the same commit. They are five programs so that a change of one leaves the others, and what was tested with them, as they were. To try one: `setsuzoku unit add units/lists.toml --from flavors/dist/lists`.
 
 A new program needs its folder in `src/bin/` and its unit file. The build, the release and the checks find it there.
 

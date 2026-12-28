@@ -1,5 +1,5 @@
 unit = "lists"
-version = "0.2.0"
+version = "0.3.0"
 licence = "MIT"
 home = "https://github.com/versatile-sh/setsuzoku"
 files = ["lists"]
@@ -7,7 +7,7 @@ files = ["lists"]
 [source]
 kind = "file"
 url = "{release}/setsuzoku-lists-linux-x86_64"
-hash = "bef72dff6db3631945adfd7cca6cd8772f9702fcfe232a003e2af52a887a387d"
+hash = "1c39c5bddad5d2014c7b17af783c33879b097694c0932a8f35d18f2e0bb0289b"
 
 [[function]]
 name = "find"
@@ -20,7 +20,6 @@ flags = ["-name", "-iname", "-path", "-type", "-not", "-o", "-prune", "-print", 
 output = { kind = "text", least = 200, most = 200000 }
 call = ["{unit}/lists", "find"]
 back = ["{unit}/lists", "find", "--back"]
-read = { test = "short-outputs", weakness = "Two wrong answers to `find` gave a path without the starting folder, which the short form says once at the top." }
 
 [[function]]
 name = "ls"

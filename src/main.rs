@@ -6,10 +6,12 @@ mod category;
 mod claude;
 mod clipboard;
 mod evidence;
+mod ledger;
 mod map;
 mod page;
 mod paste;
 mod plan;
+mod report;
 mod run;
 #[cfg(screen)]
 mod screen;
@@ -42,6 +44,10 @@ See
   sentences                   the proven sentences for your own instructions, and nothing else; you put them there
   tested                      what the benchmark says about tools that are not installed here; nothing calls them
   log                         the changes so far
+
+What was counted
+  page                        writes and opens one page: what got shorter on this computer, and where a way did not help
+  ledger off|on|clear         stop counting, count again, or forget what was counted; nothing is ever sent anywhere
 
 Start Claude Code
   claude [WORDS]              starts claude with your words as they are. If a function for it is on, some built-in tools are
@@ -77,7 +83,7 @@ Claude Code
 
 For programs
   run [--plan HASH] -- COMMAND
-  hook after|start|asked|before
+  hook after|start|prompt|skill|asked|before
   map make MANIFEST PROJECT   makes the map of a project, in the background
   map ask NAME WORDS          a question to the map, from the shell of Claude
   table make SOURCE --units DIR
@@ -172,6 +178,12 @@ fn said(store: &Store, words: &[&str]) -> Result<String> {
         ["accept", "--not", id] => refuse(store, id),
         ["accept", line] => accept(store, line),
         ["log"] => Ok(store.log().iter().map(|(name, why)| format!("{}  {why}\n", &name[..12])).collect()),
+        ["page"] => show_page(store),
+        ["ledger", "clear"] => ledger::clear(store).map(|()| "The ledger is empty.\n".into()),
+        ["ledger", wish @ ("on" | "off")] => ledger::switch(store, *wish == "on").map(|()| match *wish {
+            "on" => "Calls are counted again, on this computer only.\n".into(),
+            _ => "The ledger is off. Nothing new is counted.\n".into(),
+        }),
         ["unit", "add", manifest] => add(store, manifest, None),
         ["unit", "add", manifest, "--from", place] => add(store, manifest, Some(Path::new(place))),
         ["unit", "remove", name] => store.remove(name).map(|()| format!("{name} is gone.\n")),
@@ -200,6 +212,21 @@ fn said(store: &Store, words: &[&str]) -> Result<String> {
         ["removal", options @ ..] => removal(store, options),
         _ => Err(format!("this is not known: {}\nTry: {NAME} help", words.join(" "))),
     }
+}
+
+/// Writes the page, and opens it where there is a screen to open it on.
+fn show_page(store: &Store) -> Result<String> {
+    let place = report::write(store)?;
+    let seen = ["DISPLAY", "WAYLAND_DISPLAY"].iter().any(|name| std::env::var_os(name).is_some());
+    let opener = seen.then(|| run::find(b"xdg-open")).flatten();
+    let opened = opener.is_some_and(|program| {
+        use std::process::{Command, Stdio};
+        let mut command = Command::new(<std::ffi::OsString as std::os::unix::ffi::OsStringExt>::from_vec(program));
+        command.arg(&place).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+        command.spawn().is_ok()
+    });
+    let done = if opened { "Opened" } else { "Nothing here can open it. The page is" };
+    Ok(format!("{done}: {}\n", place.display()))
 }
 
 /// Handed over text has no session, so a choice about it counts at once.
@@ -526,7 +553,7 @@ fn proof_of(test: &str) -> String {
 fn accept(store: &Store, line: &str) -> Result<String> {
     let (id, said) = line.split_once(": ").ok_or("write it like this: accept 'FUNCTION: LOSS'")?;
     if let Some(done) = sentence::accept(store, id, said) {
-        return Ok(done? + &claude::follow(store, sentence::any_on(store))?);
+        return Ok(done? + &claude::follow(store, &sentence::hooks(store))?);
     }
     let mut state = store.state()?;
     let all = store.status(&state)?;
@@ -563,7 +590,7 @@ fn one_start(all: &[Status], state: &mut State, id: &str) -> String {
 
 fn refuse(store: &Store, id: &str) -> Result<String> {
     if let Some(done) = sentence::refuse(store, id) {
-        return Ok(done? + &claude::follow(store, sentence::any_on(store))?);
+        return Ok(done? + &claude::follow(store, &sentence::hooks(store))?);
     }
     let mut state = store.state()?;
     if state.accepted.remove(id).is_none() {
@@ -588,7 +615,7 @@ fn setup(store: &Store, options: &[&str]) -> Result<String> {
     }
     let all = store.status(&store.state()?)?;
     let on = all.iter().filter(|s| s.on).count();
-    let change = claude::setup(sentence::any_on(store))?;
+    let change = claude::setup(&sentence::hooks(store))?;
     if change.is_nothing() {
         return Ok("The setup is already there.\n".into());
     }
@@ -596,7 +623,7 @@ fn setup(store: &Store, options: &[&str]) -> Result<String> {
     for note in &change.notes {
         text += &format!("Note: {note}\n");
     }
-    if on == 0 && !sentence::any_on(store) && !options.contains(&"--anyway") {
+    if on == 0 && sentence::hooks(store).is_empty() && !options.contains(&"--anyway") {
         return Ok(
             text + "\nNothing is switched on, so this would cost time and change nothing. Nothing was written. Add --anyway to do it.\n"
         );
@@ -626,7 +653,7 @@ fn removal(store: &Store, options: &[&str]) -> Result<String> {
     change.make(store, false)?;
     Ok(text
         + &format!(
-            "\nDone. Units and tables stay in {}; delete that folder to remove them too.\n",
+            "\nDone. Units, tables and the ledger stay in {}; delete that folder to remove them too.\n",
             store.root.display()
         ))
 }
