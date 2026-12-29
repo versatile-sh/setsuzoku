@@ -137,6 +137,7 @@ jobs:
 
   npm:
     name: publish the same files on npm
+    if: vars.NPM_PUBLISH == 'yes'
     needs: publish
     runs-on: ubuntu-24.04
     timeout-minutes: 10
