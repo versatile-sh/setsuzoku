@@ -273,6 +273,7 @@ fn nothing_here_needs_the_folder_of_the_flavours() {
 }
 
 /// A new version needs no edit in a unit file: the short form stands for the address of the version that reads it.
+/// A file for another processor is not asked for at all.
 #[test]
 fn our_own_files_come_from_this_version() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
@@ -296,7 +297,10 @@ fn our_own_files_come_from_this_version() {
                 continue;
             };
             home.refused(&["unit", "add", text(&file)]);
-            assert_eq!(std::fs::read_to_string(home.path("home/asked")).unwrap(), wanted);
+            let asked = std::fs::read_to_string(home.path("home/asked")).ok();
+            let runs_here = cfg!(target_arch = "x86_64") || !words.contains("processor = \"x86_64\"");
+            assert_eq!(asked, runs_here.then_some(wanted), "{name}");
+            let _ = std::fs::remove_file(home.path("home/asked"));
             seen += 1;
         }
     }
