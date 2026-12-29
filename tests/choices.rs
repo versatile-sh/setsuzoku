@@ -4,7 +4,8 @@ mod common;
 
 use common::{Home, NAME, PROGRAM, Tool, text};
 use serde_json::{Value, json};
-use std::process::Command;
+use std::io::Write;
+use std::process::{Command, Stdio};
 
 const SHOW: Tool = Tool {
     name: "alpha",
@@ -612,6 +613,86 @@ fn release(home: &Home, version: &str, choices: Value) -> String {
     home.say(&["update", text(&place), "--invented"])
 }
 
+/// Two ways for a pasted page that wait for a yes: `alpha` keeps form fields when `fields` is true, and `beta` never does.
+fn two_offers_for_a_page(fields: bool) -> Home {
+    let home = Home::new();
+    let hashes = ["alpha", "beta"].map(|name| {
+        let script = format!("cat >/dev/null; echo {name}");
+        let entry = format!(
+            "way = \"paste\"\nform_fields = {}\noutput = {{ kind = \"html\", least = 1, most = 100000 }}\ncall = [\"{{unit}}/tool\"]\nmeasured = {{ test = \"first\", side = \"{name}\" }}",
+            fields && name == "alpha"
+        );
+        let tool = Tool { name, script: &script, entry: &entry };
+        home.install(&tool, "1.0");
+        common::sum(&std::fs::read(home.manifest(&tool, "1.0").1).unwrap())
+    });
+    let pasted = json!([losing("alpha", &hashes[0], STARTS, -39.5), losing("beta", &hashes[1], LINKS, -43.4)]);
+    let file = json!({"schema": "ai-tool-bench-best/1", "version": "one", "kind": "invented", "from": "a test", "choices": [], "pasted": pasted});
+    home.say(&["update", text(&home.write("best.json", file.to_string())), "--invented"]);
+    home
+}
+
+#[test]
+fn a_yes_to_the_way_for_form_fields_stands_beside_the_yes_to_the_other_way() {
+    let yeses = [format!("alpha.f: {STARTS}"), format!("beta.f: {LINKS}")];
+    let with_a_field = "<!doctype html><html><body><input value=7></body></html>";
+    let without = "<!doctype html><html><body><p>words</p></body></html>";
+    let goes = |home: &Home, page: &str| {
+        let mut command = home.start(PROGRAM);
+        command.arg("paste").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
+        let mut child = command.spawn().unwrap();
+        child.stdin.take().unwrap().write_all(page.as_bytes()).unwrap();
+        String::from_utf8(child.wait_with_output().unwrap().stdout).unwrap()
+    };
+    for order in [[0, 1], [1, 0]] {
+        let home = two_offers_for_a_page(true);
+        for place in order {
+            assert!(home.say(&["accept", &yeses[place]]).contains(" is on"), "{order:?}");
+        }
+        assert!(home.say(&["list"]).contains("2 of 2 functions are on."));
+        assert_eq!((goes(&home, with_a_field), goes(&home, without)), ("alpha\n".into(), "beta\n".into()));
+
+        home.say(&["accept", "--not", "beta.f"]);
+        assert!(home.say(&["list"]).contains("1 of 2 functions are on."));
+        assert_eq!((goes(&home, with_a_field), goes(&home, without)), ("alpha\n".into(), "alpha\n".into()));
+
+        home.say(&["accept", &yeses[1]]);
+        home.say(&["accept", "--not", "alpha.f"]);
+        assert_eq!((goes(&home, with_a_field), goes(&home, without)), (with_a_field.into(), "beta\n".into()));
+    }
+}
+
+#[test]
+fn the_way_back_to_a_taken_back_yes_is_the_command_that_works() {
+    let home = two_offers_for_a_page(true);
+    home.say(&["accept", &format!("alpha.f: {STARTS}")]);
+    home.say(&["accept", &format!("beta.f: {LINKS}")]);
+    home.say(&["accept", "--not", "alpha.f"]);
+    let mut command = home.start(PROGRAM);
+    command.arg("paste").stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::piped());
+    let mut child = command.spawn().unwrap();
+    child.stdin.take().unwrap().write_all(b"<!doctype html><html><body><input value=7></body></html>").unwrap();
+    let line = String::from_utf8(child.wait_with_output().unwrap().stderr).unwrap();
+    let way = format!("To keep them: {NAME} accept 'alpha.f: {STARTS}'");
+    assert!(line.trim_end().ends_with(&way), "{line}");
+    home.say(&["accept", &format!("alpha.f: {STARTS}")]);
+    assert!(home.say(&["list"]).contains("2 of 2 functions are on."));
+}
+
+#[test]
+fn waiting_does_not_say_that_only_one_of_the_two_ways_for_a_page_can_be_on() {
+    let both = "A way for pasted pages with form fields and one for the other pages can both be on.";
+    assert!(two_offers_for_a_page(true).say(&["waiting"]).contains(both));
+    assert!(!two_offers_for_a_page(false).say(&["waiting"]).contains(both));
+}
+
+#[test]
+fn of_two_ways_for_pages_of_one_kind_only_one_takes_a_yes() {
+    let home = two_offers_for_a_page(false);
+    home.say(&["accept", &format!("beta.f: {LINKS}")]);
+    assert!(home.refused(&["accept", &format!("alpha.f: {STARTS}")]).contains("accept --not beta.f"));
+}
+
 #[test]
 fn a_named_loss_runs_only_after_a_yes_that_repeats_it() {
     let (home, [alpha, beta]) = two_ways();
@@ -1086,6 +1167,60 @@ fn the_table_of_today_switches_on_only_what_won() {
 }
 
 #[test]
+fn a_pasted_log_asks_first_and_says_why_in_one_line() {
+    let table = std::fs::read_to_string(unit_of("../tables/today.tsv")).unwrap();
+    let row = |kind: &str| -> Vec<&str> {
+        table.lines().map(|l| l.split('\t').collect()).find(|l: &Vec<&str>| l[..2] == [kind, "log.pasted-log"]).unwrap()
+    };
+    let (switch, loss) = (row("switch"), row("loss"));
+    assert_eq!([switch[5], switch[8]], ["off", "named-loss"]);
+    let given_up = "1,417 of 1,998 clock times, 387 of 1,013 name=value pairs, 66 of 244 paths and 14 of 129 network addresses are \
+                    cut in the middle, and Claude puts them together";
+    assert_eq!(loss[3], given_up);
+    let why = switch[9];
+    assert!(why.starts_with(&format!("11% cheaper, as many right answers; {given_up}. ")), "{why}");
+    assert!(
+        why.contains("1,417 of 1,998 clock times in one piece, 387 of 1,013 name=value pairs in one piece"),
+        "the count of the test stays: {why}"
+    );
+}
+
+#[test]
+fn the_words_of_a_unit_stand_only_for_the_kinds_of_loss_that_they_name() {
+    let home = Home::new();
+    let unit = std::fs::read_to_string(unit_of("log.toml")).unwrap();
+    let of = |name: &str| {
+        let start = format!("{name} = \"");
+        unit.lines().find_map(|line| line.strip_prefix(&start)).unwrap().trim_end_matches('"').to_string()
+    };
+    home.write("units/log.toml", &unit);
+    let kinds =
+        ["clock times", "name=value pairs", "paths", "network addresses"].map(|kind| format!("{kind} in one piece"));
+    let loss = |kinds: &[&str]| {
+        let parts: Vec<Value> = kinds.iter().map(|kind| json!({"kind": kind, "lost": 1234, "of": 1234567})).collect();
+        let row = json!({"test": "work-pasted-log", "side": "log", "function": "read a log, pasted", "tool_hash": of("hash"),
+            "examples": 24, "state": "named_loss", "reason": "named-loss", "why": "the count", "change_pct": -10.0,
+            "total_change_pct": -11.0, "loss": {"words": "what the test did not find", "parts": parts},
+            "right": {"test": "work-pasted-log", "with": 7, "without": 8, "of": 9},
+            "saving": {"test": "work-pasted-log", "change_pct": -10.0, "total_change_pct": -11.0, "examples": 24,
+                "title": "a recording", "jobs": "questions"}});
+        let file = json!({"schema": "ai-tool-bench-best/1", "version": "v", "kind": "invented", "from": "a test",
+            "choices": [], "pasted": [row]});
+        let source = home.write("best.json", file.to_string());
+        let said = home.say(&["table", "make", text(&source), "--units", text(&home.path("units"))]);
+        let row = |kind: &str| said.lines().find(|line| line.starts_with(kind)).unwrap().to_string();
+        (row("loss\t").split('\t').nth(3).unwrap().to_string(), row("switch\t").split('\t').nth(9).unwrap().to_string())
+    };
+    let own = kinds.iter().fold(of("loss"), |text, kind| text.replace(&format!("{{{kind}}}"), "1,234 of 1,234,567"));
+    let why = format!("11% cheaper, 7 right answers against 8; {own}. the count");
+    let named: Vec<&str> = kinds.iter().map(String::as_str).collect();
+    assert_eq!(loss(&named), (own, why));
+    let plain = ("what the test did not find".to_string(), "the count".to_string());
+    assert_eq!(loss(&[&named[..], &["words"]].concat()), plain, "a kind that the unit does not name");
+    assert_eq!(loss(&named[..3]), plain, "a kind that is not lost any more");
+}
+
+#[test]
 fn pasted_json_as_tables_is_on_only_with_a_row_of_the_benchmark() {
     let home = Home::new();
     let unit = std::fs::read_to_string(unit_of("flavors.toml")).unwrap();
@@ -1309,6 +1444,42 @@ fn an_update_tells_the_new_verdict_about_a_tool_that_is_not_here() {
         assert!(update(state, reason, "--invented").contains(&line), "{reason}");
         assert!(home.say(&["tested"]).contains(verdict));
         assert!(!home.say(&["list"]).contains("absent"), "it is told apart, and is no function");
+    }
+}
+
+#[test]
+fn a_test_of_the_program_itself_is_no_result_for_a_tool_that_is_missing() {
+    let (home, [alpha, _]) = three_ways();
+    let whole = |tool: &str| {
+        json!({"test": "everything-on", "side": tool, "function": "", "tool": tool, "tool_version": "2.0",
+            "tool_hash": "f".repeat(64), "examples": 13, "state": "off", "reason": "no-saving", "why": "no saving is proven"})
+    };
+    let choices = json!([winning("alpha", &alpha, "", -40.0), whole(env!("CARGO_PKG_NAME")), whole("stranger")]);
+    let update = release(&home, "1", choices);
+    let tested = home.say(&["tested"]);
+    for told in [&update, &tested] {
+        assert!(!told.contains(concat!(env!("CARGO_PKG_NAME"), " 2.0")), "{told}");
+    }
+    assert!(tested.contains("stranger 2.0"), "a tool that is missing is still told:\n{tested}");
+}
+
+#[test]
+fn two_tests_of_one_tool_for_one_kind_of_work_say_which_test_they_are() {
+    let (home, [alpha, _]) = three_ways();
+    let row = |test: &str, function: &str| {
+        json!({"test": test, "side": "short", "function": function, "tool": "stranger", "tool_version": "2.0",
+            "tool_hash": "f".repeat(64), "examples": 13, "state": "off", "reason": "no-saving", "why": "no saving is proven"})
+    };
+    let choices = json!([
+        winning("alpha", &alpha, "", -40.0),
+        row("samples", "read a file"),
+        row("projects", "read a file"),
+        row("alone", "read a page")
+    ]);
+    release(&home, "1", choices);
+    let told = home.say(&["tested"]);
+    for line in ["read a file in the test samples\n", "read a file in the test projects\n", "read a page\n"] {
+        assert!(told.contains(&format!("stranger 2.0 for: {line}")), "{line}{told}");
     }
 }
 
@@ -1582,12 +1753,13 @@ fn a_unit_names_the_test_of_reading_that_it_was_asked_in() {
         home.write(&format!("units/{name}.toml"), &unit);
         unit.lines().find_map(|line| line.strip_prefix("hash = \"")).unwrap().trim_end_matches('"').to_string()
     };
-    let (lists, blame) = (hash("lists"), hash("blame"));
+    let (lists, blame, joined) = (hash("lists"), hash("blame"), hash("joined"));
     let best = json!({"schema": "ai-tool-bench-best/1", "version": "one", "kind": "invented", "from": "a test", "choices": []});
     let best = home.write("bench/results/best.json", best.to_string());
     for (test, command, way, program, projects) in [
         ("short-outputs", "git blame", "blame.lines", &blame, 20),
         ("short-outputs-again", "find", "lists.find", &lists, 34),
+        ("new-forms", "several commands", "joined.lines", &joined, 33),
     ] {
         let one = json!({"command": command, "way": way, "program_sha256": program, "projects": projects, "of": 60,
             "right_plain": 60, "right_short": 60, "reads_as_well": true});
@@ -1597,6 +1769,7 @@ fn a_unit_names_the_test_of_reading_that_it_was_asked_in() {
     let table = home.say(&["table", "make", text(&best), "--units", text(&home.path("units"))]);
     assert!(table.contains("\toff\tshort-outputs\t20\tread-as-well\t"), "{table}");
     assert!(table.contains("\toff\tshort-outputs-again\t34\tread-as-well\t"), "{table}");
+    assert!(table.contains("\toff\tnew-forms\t33\tread-as-well\t"), "{table}");
 }
 
 #[test]
@@ -1703,4 +1876,15 @@ fn a_removal_without_a_setup_leaves_the_settings_as_they_are() {
     let settings = home.write("home/.claude/settings.json", "{\"model\":\"x\"}\n");
     home.say(&["removal", "--yes"]);
     assert_eq!(std::fs::read_to_string(settings).unwrap(), "{\"model\":\"x\"}\n");
+}
+
+#[test]
+fn a_pasted_page_has_an_offer_from_each_of_the_two_ways_and_neither_is_on() {
+    let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let table = std::fs::read_to_string(folder.join("tables/today.tsv")).unwrap();
+    for way in ["page.pasted-page", "html-to-markdown.pasted-page"] {
+        let line = |kind: &str| table.lines().find(|l| l.starts_with(&format!("{kind}\t{way}\t")));
+        assert!(line("switch").is_some_and(|l| l.contains("\toff\t") && l.contains("\tnamed-loss\t")), "{way}");
+        assert!(line("loss").is_some_and(|l| l.contains(" are missing")), "{way}");
+    }
 }

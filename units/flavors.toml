@@ -19,4 +19,5 @@ output = { kind = "json", least = 3000, most = 63000 }
 call = ["{unit}/flavors", "json"]
 back = ["{unit}/flavors", "json", "--back"]
 same = "json"
+wide_tables = { most_columns = 9, by = "jq.pasted-json" }
 measured = { test = "work-flavors-confirm", side = "flavors", weakness = "All but one of the answers named the right value, 298 of 299. In 6 of 299 Claude also said something false beside the right value, against 1 of 299 with plain JSON." }

@@ -1,6 +1,8 @@
 //! The part that decides. It reads no file and starts no program.
 //! Its rules are in `spec/README.md`, and a second program follows the same rules.
 
+use crate::log;
+
 /// How a function is used.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Way {
@@ -28,6 +30,8 @@ pub enum Kind {
     Text,
     /// Only a person can say this, so no plan holds it.
     JavaScript,
+    /// Only for a text that is handed over, so no plan holds it either.
+    Log,
 }
 
 /// When a text that came back counts as the original.
@@ -47,6 +51,14 @@ pub struct Stamp {
     pub modified: u64,
     pub changed: u64,
     pub inode: u64,
+}
+
+/// The most columns that a way writes in a table, and the way that takes wider ones where it is on.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WideTables {
+    pub most_columns: usize,
+    pub by: String,
 }
 
 /// One switched-on function of an installed unit.
@@ -73,6 +85,12 @@ pub struct Function {
     pub keeps: Vec<Vec<u8>>,
     /// Built-in skills that a start lists by name only, except those that the person has a say in.
     pub skills_by_name: Vec<Vec<u8>>,
+    /// The answer keeps what the fields of a web page hold. No plan holds it, because it counts for pasted text only.
+    pub form_fields: bool,
+    /// The program writes addresses anew, so those of the page are put back. It counts for pasted text only.
+    pub rewrites_addresses: bool,
+    /// Where JSON goes that this program would write as a wider table. It counts for pasted text only.
+    pub wide_tables: Option<WideTables>,
 }
 
 /// What a session works with: only functions that are on, installed and unchanged.
@@ -146,6 +164,9 @@ pub fn parse(text: &[u8]) -> Option<Plan> {
                 call: Vec::new(),
                 back: None,
                 text: None,
+                form_fields: false,
+                rewrites_addresses: false,
+                wide_tables: None,
                 without: Vec::new(),
                 keeps: Vec::new(),
                 skills_by_name: Vec::new(),
@@ -317,6 +338,7 @@ pub fn is_kind(kind: Kind, output: &[u8]) -> bool {
     }
     match kind {
         Kind::Text | Kind::JavaScript => true,
+        Kind::Log => log::is_log(text) && !is_kind(Kind::Json, output),
         Kind::Json => {
             let start = text.trim_start().as_bytes().first();
             matches!(start, Some(b'{' | b'[')) && serde_json::from_str::<serde::de::IgnoredAny>(text).is_ok()

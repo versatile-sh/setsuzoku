@@ -20,3 +20,4 @@ flags = ["--", "-n", "--stat", "-p", "--all", "--no-merges", "--merges", "--firs
 output = { kind = "text", least = 200, most = 200000 }
 call = ["{unit}/history"]
 back = ["{unit}/history", "--back"]
+read = { test = "new-forms" }

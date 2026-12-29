@@ -11,7 +11,7 @@ use std::path::Path;
 
 const FORM: &str = "ai-tool-bench-best/1";
 /// The tests of reading. The benchmark keeps each one in `sessions/NAME-result`.
-pub const READINGS: [&str; 2] = ["short-outputs", "short-outputs-again"];
+pub const READINGS: [&str; 3] = ["short-outputs", "short-outputs-again", "new-forms"];
 const NAMED_LOSS: &str = "named_loss";
 const CANDIDATE: &str = "candidate";
 /// The reason and the wait of a way of our own that is left to a person, whatever the numbers are.
@@ -95,6 +95,38 @@ struct WholeJobs {
 #[derive(Deserialize)]
 struct Loss {
     words: String,
+    #[serde(default)]
+    parts: Vec<Part>,
+}
+
+/// One kind of loss with its count.
+#[derive(Deserialize)]
+struct Part {
+    kind: String,
+    lost: u64,
+    of: u64,
+}
+
+impl Loss {
+    /// The words of a unit with the counts of this test, or nothing when they do not name every kind of loss.
+    fn in_words_of(&self, unit: &str) -> Option<String> {
+        let mut words = unit.to_string();
+        for part in &self.parts {
+            let place = format!("{{{}}}", part.kind);
+            if self.parts.len() > 1 && !words.contains(&place) {
+                return None;
+            }
+            words = words.replace(&place, &format!("{} of {}", thousands(part.lost), thousands(part.of)));
+        }
+        (!words.is_empty() && !words.contains('{')).then_some(words)
+    }
+}
+
+fn thousands(number: u64) -> String {
+    let digits = number.to_string();
+    let first = (digits.len() - 1) % 3 + 1;
+    let rest = digits.as_bytes()[first..].chunks(3).map(|three| format!(",{}", String::from_utf8_lossy(three)));
+    digits[..first].to_string() + &rest.collect::<String>()
 }
 
 #[derive(Deserialize)]
@@ -150,8 +182,13 @@ impl Choice {
         self.state == "off" && [self.reason.as_str(), self.waits.as_str()] == OF_A_PERSON
     }
 
-    /// A way that won or that is left to a person, and whose description names what is given up. It asks first.
+    /// A way that won, that lost something with a name or that is left to a person, and whose description says what is
+    /// given up. It asks first.
     fn offer_of(&self, entry: &Entry) -> Option<Offer> {
+        if let Some(offer) = self.offer() {
+            let loss = self.loss.as_ref()?.in_words_of(&entry.loss)?;
+            return Some(Offer { loss, ..offer });
+        }
         let cheaper = self.change_pct.is_some_and(|change| change < 0.0);
         let asks = self.state == "on" || self.is_of_a_person() && cheaper;
         let change = self.change_pct.filter(|_| asks && !entry.loss.is_empty())?;
@@ -164,6 +201,16 @@ impl Choice {
             recording: self.test.clone(),
             proof: self.test.clone(),
         })
+    }
+
+    /// Why a person may want a way: the price, the right answers and what is given up, in one line.
+    fn in_one_line(&self, offer: &Offer) -> String {
+        let right = match &self.right {
+            Some(right) if right.with == right.without => "as many right answers".to_string(),
+            Some(right) => format!("{} right answers against {}", right.with, right.without),
+            None => "quality held".to_string(),
+        };
+        format!("{:.0}% cheaper, {right}; {}.", offer.change.total().abs(), offer.loss)
     }
 
     /// What a way wins that is on, or that is proven on its command and waits for whole jobs.
@@ -432,10 +479,14 @@ fn follow(bytes: &[u8], whole: Option<String>, readings: &[Reading], units: &[Un
                 }
                 (_, Some(choice)) if choice.offer_of(entry).is_some() => {
                     (reason, offer, right) = ("named-loss", choice.offer_of(entry), choice.right.clone());
-                    let why = if choice.is_of_a_person() {
-                        format!("Your choice, because {}. {}", entry.loss, choice.why_with_its_total())
-                    } else {
-                        format!("Won with a named loss: {}. {}", entry.loss, choice.why)
+                    let why = match &offer {
+                        Some(offer) if choice.state == NAMED_LOSS => {
+                            format!("{} {}", choice.in_one_line(offer), choice.why)
+                        }
+                        _ if choice.is_of_a_person() => {
+                            format!("Your choice, because {}. {}", entry.loss, choice.why_with_its_total())
+                        }
+                        _ => format!("Won with a named loss: {}. {}", entry.loss, choice.why),
                     };
                     (false, why)
                 }
@@ -487,7 +538,10 @@ fn follow(bytes: &[u8], whole: Option<String>, readings: &[Reading], units: &[Un
             text: choice.sentence.clone(),
         })
         .collect();
-    let absent = |choice: &&Choice| !choice.tool.is_empty() && !units.iter().any(|unit| unit.unit == choice.tool);
+    let absent = |choice: &&Choice| {
+        let itself = choice.tool == env!("CARGO_PKG_NAME");
+        !itself && !choice.tool.is_empty() && !units.iter().any(|unit| unit.unit == choice.tool)
+    };
     let mut tested: Vec<Tested> = best
         .choices
         .iter()

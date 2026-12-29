@@ -21,6 +21,7 @@ pub fn print(table: &Table) -> String {
                 format!("**{total}** to read; a typical output {typical}")
             };
             let place = match win.command.strip_prefix("pasted ") {
+                Some("log") => "a log that you paste".into(),
                 Some(kind) => format!("{} that you paste", kind.to_uppercase()),
                 None => format!("`{}`", win.command),
             };
@@ -33,7 +34,7 @@ pub fn print(table: &Table) -> String {
     offers.retain(|(_, offer)| offer.function.ends_with(PASTED));
     offers.sort_by(|a, b| a.1.change.total().total_cmp(&b.1.change.total()));
     if !offers.is_empty() {
-        text += "| Text that you paste | Way | Whole jobs cost | A typical job | What it leaves out |\n| --- | --- | ---: | ---: | --- |\n";
+        text += "| Text that you paste | Way | Whole jobs cost | A typical job | What it leaves out or changes |\n| --- | --- | ---: | ---: | --- |\n";
         for (switch, offer) in offers {
             let what = offer.function.trim_end_matches(PASTED);
             let what = what.strip_prefix("read ").unwrap_or(what);
@@ -89,7 +90,7 @@ pub fn print(table: &Table) -> String {
         for one in &table.tested {
             let why =
                 short::REASONS.iter().find(|(reason, ..)| one.reason == *reason).map_or(one.verdict(), |(.., why)| why);
-            let _ = writeln!(text, "| {} | {} | {why} |", one.tool, one.function);
+            let _ = writeln!(text, "| {} | {} | {why} |", one.tool, table.work_of(one));
         }
     }
     text

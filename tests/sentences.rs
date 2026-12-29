@@ -24,18 +24,22 @@ fn hooks(home: &Home) -> Value {
 }
 
 #[test]
-fn a_sentence_that_nobody_tested_is_off_says_so_and_stays_short() {
-    for (name, must) in [
-        ("holes", &["Repair", "do not only report", "whose it is", "size", "how often", "one test"][..]),
-        ("defects", &["Only defects", "input", "wrong result", "wants it so", "style"]),
-        ("decided", &["I decided", "reason", "checked", "Leave out", "did not accept"]),
+fn a_sentence_is_off_says_what_is_known_and_stays_short() {
+    for (name, price, must) in [
+        (
+            "holes",
+            "a job costs 72% more",
+            &["Repair", "do not only report", "whose it is", "size", "how often", "one test"][..],
+        ),
+        ("defects", UNTESTED, &["Only defects", "input", "wrong result", "wants it so", "style"]),
+        ("decided", UNTESTED, &["I decided", "reason", "checked", "Leave out", "did not accept"]),
     ] {
         let home = Home::new();
         let marked = format!("Do it. +{name}");
         assert_eq!(prompt(&home, &marked), "", "{name} is off until a person says yes");
-        assert!(home.refused(&["accept", &format!("{name}: it is cheaper")]).contains(UNTESTED));
-        let said = home.say(&["accept", &format!("{name}: {UNTESTED}")]);
-        assert!(said.contains(UNTESTED) && !said.contains("In our test"), "{said}");
+        assert!(home.refused(&["accept", &format!("{name}: it is cheaper")]).contains(price));
+        let said = home.say(&["accept", &format!("{name}: {price}")]);
+        assert_eq!(said.contains("In our test"), price != UNTESTED, "{said}");
         let answer: Value = serde_json::from_str(&prompt(&home, &marked)).unwrap();
         let words = answer["hookSpecificOutput"]["additionalContext"].as_str().unwrap();
         assert!(words.len() <= 240, "{name} has {} letters", words.len());
@@ -108,7 +112,7 @@ fn each_optional_hook_is_there_only_while_something_needs_it() {
     let names = "blast-radius|unslop|code-review-and-quality|security-and-hardening";
     assert_eq!(first["UserPromptExpansion"][0]["matcher"], names);
 
-    home.say(&["accept", &format!("holes: {UNTESTED}")]);
+    home.say(&["accept", "holes: a job costs 72% more"]);
     let both = hooks(&home);
     assert!(both["UserPromptSubmit"].is_array() && both["UserPromptExpansion"].is_array(), "{both}");
     home.say(&["accept", "--not", "skill-prices"]);

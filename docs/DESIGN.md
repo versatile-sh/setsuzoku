@@ -17,7 +17,7 @@ State: 24 December 2026.
 - The program is a wrapper. It looks at one command, asks a local table whether a tool is proven for it, and then calls that tool unchanged. In every other case nothing changes.
 - The table is made by a program from one file of the benchmark, `best.json`. The rule for on and off is in the benchmark and nowhere else.
 - A tool is a text file plus the unchanged original program. The table is a text file that only says on or off. Neither needs a new build.
-- <!-- made: today -->Today the table switches on 4 (`flavors.json`, `graphify.how-reaches`, `graphify.what-breaks`, `jq.pasted-json`) of 58 functions. 6 more are proven shorter on their command and wait for whole jobs or for `policy commands`. 6 made whole jobs cheaper, leave something out and wait for a yes.<!-- /made --> `table today` writes these numbers, and a test compares them with this page.
+- <!-- made: today -->Today the table switches on 4 (`flavors.json`, `graphify.how-reaches`, `graphify.what-breaks`, `jq.pasted-json`) of 59 functions. 6 more are proven shorter on their command and wait for whole jobs or for `policy commands`. 7 made whole jobs cheaper, leave something out and wait for a yes.<!-- /made --> `table today` writes these numbers, and a test compares them with this page.
 - "Best in every case" is a claim that nobody can promise in advance. Our own checks show ways in which it fails. This page says what has to be measured before we may say it.
 
 <a id="parts"></a>
@@ -39,7 +39,9 @@ State: 24 December 2026.
 | `src/claude.rs` | the hooks and the settings of Claude Code | everything about tools |
 | `src/start.rs` | which built-in tools a start leaves out, and which ones the person named | everything else about Claude Code |
 | `src/ledger.rs` | one line of sizes for each handled call, and how old lines are added up | texts, paths and command lines |
-| `src/report.rs` | how the page about the ledger looks | how a call runs |
+| `src/board.rs` | what the screen and the page show about each way | how either of them looks |
+| `src/overview.rs` | the upper part of the page: every tool, its state and the command that changes it | how a call runs |
+| `src/report.rs` | the lower part of the page: what the ledger counted | how a call runs |
 | `src/map.rs` | how to make and keep [the map of a project](GRAPHIFY.md) and how to hand it to Claude | which tool makes the map |
 
 The table names functions such as `rtk.git-log`. A line counts only when the installed tool has the version and the hash that were measured. So a table can never bring in a program. The worst thing a wrong table can do is to switch on a function of a tool that you installed yourself.
@@ -222,6 +224,8 @@ The benchmark says what is proven. How much proof is enough for a function to ru
 
 `best.json` has a third state, `named_loss`. The benchmark gives it, by [its own rule](https://github.com/versatile-sh/ai-tool-bench/blob/main/docs/EXACT-RULES.md#won-with-a-named-loss): whole jobs were cheaper and as good, the single output leaves something out, and all of it has a name and a count. Here such a function is off. `table make` writes a second line for it, `loss`, with what is missing, the change of the price, the number of examples, the recorded jobs and the test. A way of our own can also be left to a person by the plan of its test (`ours-waits`, `person`), whatever the numbers are. When it made whole jobs cheaper and its unit names a `loss`, it asks in the same way.
 
+The benchmark says what a program could not find again, and that can be hard to read: "1,417 of 1,998 clock times in one piece are missing". So a unit may say the same loss in plain words, with `loss`, and `{KIND}` in it stands for the count of one kind. For `log.pasted-log` the question says that 1,417 of 1,998 clock times, 387 of 1,013 name=value pairs, 66 of 244 paths and 14 of 129 network addresses are cut in the middle, and that Claude puts them together. When the benchmark names two or more kinds and the unit has no place for one of them, or a place stays empty, the words of the benchmark come back. A yes ends as soon as the words or a count change.
+
 A yes is one line in the kept state: `accept`, the function, and the words of the loss. We looked at three forms:
 
 | Form | Why, or why not |
@@ -246,7 +250,9 @@ A yes is one line in the kept state: `accept`, the function, and the words of th
 
 - **Two ways for one kind of text.** When the test of a way also had another one beside it, and only the first is on there, the table says so in a line `over`. Both stay on, and `paste` asks the winner first. The other one takes only what the winner was not measured with. Two ways that no test compared are both left out.
 - **The whole job decides.** `measured` names the recording in which somebody pasted such a text, and a side of it. The benchmark judges it in the list `pasted` of `best.json`, by [a rule of its own](https://github.com/versatile-sh/ai-tool-bench/blob/main/docs/EXACT-RULES.md#text-that-a-person-pastes). A line from another list proves nothing for `paste`, and a line from `pasted` nothing for a command.
-- **It says what the text is, or leaves it alone.** The name of the file or `--as` decides. Without both, only what starts like a web page or reads as JSON counts. JavaScript and plain text are never guessed. A file that ends in `.log` or `.txt` is plain text. Nobody can check what a tool did to a plain text, so such a function needs a way back to the original.
+- **It says what the text is, or leaves it alone.** The name of the file or `--as` decides. Without both, only what starts like a web page, reads as JSON or is plainly a log counts. JavaScript and plain text are never guessed. Nobody can check what a tool did to a plain text or a log, so such a function needs a way back to the original, and where bytes are compared, the last line break counts too.
+- **A log has to look like one, whatever its name is.** At least 5 lines and 3 of 5 have hours, minutes and seconds within their first 60 bytes, and what stands before them comes again from line to line. A quote, a comma, a semicolon or a bracket before the time makes it a value of something else, unless it belongs to a field such as `time=` or `"ts":`. Pages, JSON, diffs, subtitles, lists of files and tables are refused by what gives them away. A log that is refused by mistake stays as it is and costs only the saving; a text that is taken by mistake would reach the agent in a form that no test measured. The program `log` itself takes any text with enough times, so this gate stands in `paste`. On the 24 logs of the test it said yes 24 times, and among 26,000 files of public projects and of ours it took no file that is no log.
+- **A log asks first, although nothing is lost for a program.** The original comes back byte for byte, but Claude has to put many clock times together. The facts of the test of the single texts were chosen after the form was made, and whole clock times were added after its first result was read. **Still open:** a test on new logs, with the facts to look for fixed before it runs. It could earn "on by itself".
 - **It is no part of a plan.** No command and no hook of Claude Code can reach such a function. `policy commands` does not turn one on either.
 - **The original is the answer to every problem.** Too much time, a wrong exit code, words on standard error, not shorter: the text comes back byte for byte.
 - **The clipboard is read back after writing.** If it does not hold the shorter text, the old one goes back in. Only plain text is asked for, so a page copied from a browser comes without its tags, and nothing happens to it. Wayland, X11, macOS and Windows have a call each. Three of them ran with stand-ins in a test, X11 not even that, and none with a real clipboard.
@@ -275,7 +281,7 @@ Three of them need care, because the plain change can lose something. Their call
   <img src="assets/section-design-sentences-for-the-instructions-light.svg" alt="Sentences for the instructions" width="100%">
 </picture>
 
-The benchmark also keeps tests of reading, each in `sessions/NAME-result/result.json`: `short-outputs` and `short-outputs-again`. Such a test says whether Claude answers questions as well from our short form as from the plain output. A unit names its test with `read`. It counts only for the program with the same hash, and it never switches a way on, because it says nothing about the price of a job. `table make` writes the reason `read-as-well` or `read-worse`.
+The benchmark also keeps tests of reading, each in `sessions/NAME-result/result.json`: `short-outputs`, `short-outputs-again` and `new-forms`. Such a test says whether Claude answers questions as well from our short form as from the plain output. A unit names its test with `read`. It counts only for the program with the same hash, and it never switches a way on, because it says nothing about the price of a job. `table make` writes the reason `read-as-well` or `read-worse`.
 
 `best.json` has a third list, `sentences`. The benchmark judges it by the same rule, from whole jobs. `table make` copies each one into a line of the table: `sentence`, then its name, on or off, the test, the number of examples, the reason and the text. A sentence belongs to no unit.
 

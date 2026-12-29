@@ -1,8 +1,8 @@
 //! The screen on a backend without a terminal, with real tools of this computer and the table of today.
 
 use super::app::{App, Job, Mode, Order, work};
-use super::model::{Board, Form, Group};
 use super::view::{Theme, draw};
+use crate::board::{Board, Form, Group};
 use crate::category::Category;
 use crate::store::Store;
 use crate::text::NAME;

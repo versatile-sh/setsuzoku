@@ -128,6 +128,15 @@ fn comes_back(function: &Function, short: &[u8], original: &[u8], most: Duration
         .is_some_and(|done| done.exit == Exit::Code(0) && done.error.is_empty() && same.holds(original, &done.output))
 }
 
+/// The same for a text that is handed over: where bytes are compared, the white space at the end counts too.
+fn comes_back_whole(function: &Function, short: &[u8], original: &[u8]) -> bool {
+    let Some((plan::Same::Bytes, call)) = &function.back else {
+        return comes_back(function, short, original, ITS_OWN);
+    };
+    capture(function, call, Some(short), false, ITS_OWN)
+        .is_some_and(|done| done.exit == Exit::Code(0) && done.error.is_empty() && done.output == original)
+}
+
 /// What the tool made of a text that a person hands over, or nothing when the text has to stay as it is.
 pub fn handed_over(function: &Function, text: &[u8]) -> Option<Vec<u8>> {
     let since = Instant::now();
@@ -139,7 +148,7 @@ pub fn handed_over(function: &Function, text: &[u8]) -> Option<Vec<u8>> {
             Err(End::Failed)
         } else if done.output.len() >= text.len() {
             Err(End::Same)
-        } else if !comes_back(function, &done.output, text, ITS_OWN) {
+        } else if !comes_back_whole(function, &done.output, text) {
             Err(End::Failed)
         } else {
             Ok(done.output)

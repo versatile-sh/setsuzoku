@@ -69,6 +69,11 @@ fn page(home: &Home) -> String {
     std::fs::read_to_string(home.path("store/page.html")).unwrap_or_default()
 }
 
+/// The part of the page about the calls. The part above it names every installed tool and its command.
+fn about_calls(home: &Home) -> String {
+    page(home).split_once("id=\"use\"").expect("the page has a part about the calls").1.to_string()
+}
+
 fn now() -> u64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs()
 }
@@ -149,9 +154,10 @@ fn a_secret_in_the_command_the_path_and_the_output_is_in_no_line_and_not_on_the_
     assert!(String::from_utf8_lossy(&done.stdout).contains(SECRET));
     assert_eq!(calls(&home).len(), 1);
     home.say(&["page"]);
-    for kept in [std::fs::read_to_string(ledger(&home)).unwrap(), page(&home)] {
+    for kept in [std::fs::read_to_string(ledger(&home)).unwrap(), about_calls(&home)] {
         assert!(!kept.contains("SECRET") && !kept.contains("show") && !kept.contains("work/"), "{kept}");
     }
+    assert!(!page(&home).contains("SECRET") && !page(&home).contains("work/"), "{}", page(&home));
 }
 
 #[test]
@@ -180,9 +186,8 @@ fn older_lines_are_added_up_and_the_totals_stay_also_with_writers_at_the_same_ti
         assert!(child.wait_with_output().unwrap().status.success());
     }
     let size = || std::fs::metadata(ledger(&home)).unwrap().len();
-    wait_for(|| size() < 1 << 20, "the older lines are not added up");
     let want = [2 * count + 40, 200 * count + 40 * JSON.len() as u64, 160 * count + 40 * SHORT.len() as u64];
-    assert_eq!(totals(&home), want);
+    wait_for(|| size() < 1 << 20 && totals(&home) == want, "the older lines are not added up, or one is lost");
     let number = |line: &[String], place: usize| line.get(place).map_or(0, |n| n.parse::<u64>().unwrap());
     let avoided: u64 = calls(&home)
         .iter()
@@ -195,6 +200,38 @@ fn older_lines_are_added_up_and_the_totals_stay_also_with_writers_at_the_same_ti
     let kept = calls(&home);
     assert!(kept.iter().filter(|line| line[0] == "day").count() >= 40);
     assert!(kept.iter().rev().take(20).all(|line| line[0] != "day"));
+}
+
+#[test]
+fn a_line_is_kept_also_when_the_lock_is_held_for_long() {
+    let home = Home::with(&tool("alpha", "tr -d ' \\n'", PASTE));
+    paste(&home, JSON.as_bytes());
+    let held = std::fs::File::open(home.path("store/ledger.lock")).unwrap();
+    held.lock().unwrap();
+    let started = Instant::now();
+    assert_eq!(paste(&home, JSON.as_bytes()).stdout, SHORT.as_bytes());
+    assert!(started.elapsed() < Duration::from_secs(2), "a held lock holds the call");
+    assert_eq!(totals(&home)[0], 2);
+}
+
+#[test]
+fn a_line_that_is_still_being_written_stays_whole_when_older_lines_are_added_up() {
+    let home = Home::with(&tool("alpha", "tr -d ' \\n'", PASTE));
+    let mut lines = String::new();
+    while lines.len() <= (1 << 20) + 1000 {
+        lines += "1700000000\talpha.f\t100\t60\tshorter\t7\n";
+    }
+    home.write("store/ledger.tsv", &lines);
+    home.write("store/page.html", "a page that was written this moment");
+    paste(&home, JSON.as_bytes());
+    let mut file = std::fs::OpenOptions::new().append(true).open(ledger(&home)).unwrap();
+    write!(file, "1700000001\talpha.f\t100\t60\tshorter\t2").unwrap();
+    let size = || std::fs::metadata(ledger(&home)).unwrap().len();
+    wait_for(|| size() < 1 << 20, "the older lines are not added up");
+    let mut file = std::fs::OpenOptions::new().append(true).open(ledger(&home)).unwrap();
+    writeln!(file, "5").unwrap();
+    let text = std::fs::read_to_string(ledger(&home)).unwrap();
+    assert!(text.ends_with("\n1700000001\talpha.f\t100\t60\tshorter\t25\n"), "{:?}", &text[text.len() - 120..]);
 }
 
 #[test]
@@ -234,7 +271,7 @@ fn off_keeps_nothing_and_clear_forgets() {
     assert_eq!(calls(&home).len(), 2);
     home.say(&["ledger", "clear"]);
     assert!(calls(&home).is_empty());
-    assert!(!page(&home).contains("alpha.f"));
+    assert!(!about_calls(&home).contains("alpha.f"));
 }
 
 #[test]
@@ -245,7 +282,6 @@ fn the_page_is_written_after_calls_also_for_the_last_of_a_quick_series() {
     paste(&home, JSON.as_bytes());
     paste(&home, JSON.as_bytes());
     wait_for(|| page(&home).contains("\"Calls\">3<"), "the last call is missing on the page");
-    assert!(page(&home).contains("http-equiv=\"refresh\""));
     assert!(!page(&home).contains("<script") && !page(&home).contains("http://") && !page(&home).contains("https://"));
 }
 
@@ -321,4 +357,19 @@ fn a_folder_of_before_is_still_used_and_a_variable_wins() {
     home.write("home/.local/share/setsuzoku/log", "");
     let own = home.path("own");
     assert_eq!(used(&home, &[("SETSUZOKU_HOME", text(&own))]), ["own"]);
+}
+
+#[test]
+fn the_page_shows_each_way_with_its_state_and_the_command_that_changes_it() {
+    let home = Home::with(&tool("alpha", "tr -d ' \\n'", PASTE));
+    home.say(&["page"]);
+    let on = page(&home);
+    assert!(on.contains("id=\"on\"") && on.contains("setsuzoku switch alpha.f auto"), "{on}");
+    home.say(&["switch", "alpha.f", "off"]);
+    home.say(&["page"]);
+    let off = page(&home);
+    assert!(!off.contains("id=\"on\"") && off.contains("id=\"off\""), "{off}");
+    home.say(&["off"]);
+    home.say(&["page"]);
+    assert!(page(&home).contains("Everything is off now"));
 }

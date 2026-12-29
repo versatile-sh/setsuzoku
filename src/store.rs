@@ -65,6 +65,11 @@ impl Status {
         self.function.as_ref().is_some_and(|f| f.way == Way::Start)
     }
 
+    /// Whether the way takes only pages with form fields. Beside it, another way takes all other pages.
+    pub fn keeps_fields(&self) -> bool {
+        self.function.as_ref().is_some_and(|f| f.form_fields)
+    }
+
     pub fn is_for_paste(&self) -> bool {
         self.function.as_ref().is_some_and(|f| f.way == Way::Paste)
     }
@@ -260,7 +265,6 @@ impl Store {
     }
 
     /// The manifest of every installed unit, without a look at its files.
-    #[cfg(screen)]
     pub fn manifests(&self) -> Vec<(String, Result<Unit>)> {
         self.folders(|folder| Unit::read(&folder.join("unit.toml")))
     }
@@ -339,7 +343,6 @@ impl Store {
     }
 
     /// As `is_stale`, for a status that was read before.
-    #[cfg(screen)]
     pub fn is_stale_for(&self, table: Option<&Table>, status: &[Status]) -> bool {
         let plan = || plan_of(table, status);
         self.current_plan().is_some_and(|name| plan().is_ok_and(|text| hash(&text) != name))
@@ -365,7 +368,6 @@ fn plan_of(table: Option<&Table>, status: &[Status]) -> Result<Vec<u8>> {
 }
 
 /// What the table and the switches say, before any program is looked at. It tells what a key may still change.
-#[cfg(screen)]
 pub fn promised(units: &[(String, Result<Unit>)], table: Option<&Table>, state: &State) -> Vec<Status> {
     decide(units, table, state, |_, unit| unit.functions.iter().map(|entry| unit.shape(entry)).collect())
 }
@@ -495,7 +497,8 @@ fn keep_the_shorter(all: &mut [Status], mut of_policy: Vec<(usize, bool)>) {
     }
 }
 
-/// Two functions that could answer the same command disturb each other, so neither of them is used.
+/// Two functions that could answer the same command disturb each other, so neither of them is used. A way for pasted
+/// pages that keeps form fields and one that does not split the pages between them.
 fn settle_conflicts(all: &mut [Status]) {
     let on: Vec<usize> = (0..all.len()).filter(|i| all[*i].on).collect();
     for (place, a) in on.iter().enumerate() {
@@ -519,9 +522,13 @@ fn say_which_goes_first(all: &mut [Status]) {
     let better: Vec<(String, String)> =
         all.iter().filter(|s| s.on).flat_map(|s| s.over.iter().map(|other| (s.id.clone(), other.clone()))).collect();
     for (first, second) in better {
+        let wide = all.iter().find(|s| s.id == first).and_then(|s| s.function.as_ref()?.wide_tables.as_ref());
+        let but = wide
+            .filter(|wide| wide.by == second)
+            .map_or(String::new(), |wide| format!(" and no table gets more than {} columns", wide.most_columns));
         if let Some(status) = all.iter_mut().find(|s| s.id == second && s.on) {
             status.why =
-                format!("{first} goes first where both fit, as it did better in the same test. {}", status.why);
+                format!("{first} goes first where both fit{but}, as it did better in the same test. {}", status.why);
         }
     }
 }
@@ -535,7 +542,9 @@ fn overlap(a: &Function, b: &Function) -> bool {
         return a.way == b.way;
     }
     if a.way == Way::Paste || b.way == Way::Paste {
-        return a.way == b.way && a.output.map(|(kind, ..)| kind) == b.output.map(|(kind, ..)| kind);
+        return a.way == b.way
+            && a.form_fields == b.form_fields
+            && a.output.map(|(kind, ..)| kind) == b.output.map(|(kind, ..)| kind);
     }
     let shared = a.command.len().min(b.command.len());
     let ends = |x: &Vec<u8>, y: &Vec<u8>| x.ends_with(y) || y.ends_with(x);
@@ -595,7 +604,7 @@ pub fn print(table: &str, functions: &[Function]) -> Vec<u8> {
             let kind: &[u8] = match kind {
                 plan::Kind::Json => b"json",
                 plan::Kind::Html => b"html",
-                plan::Kind::Text | plan::Kind::JavaScript => b"text",
+                plan::Kind::Text | plan::Kind::JavaScript | plan::Kind::Log => b"text",
             };
             line("output", &[kind, least.to_string().as_bytes(), most.to_string().as_bytes()]);
         }

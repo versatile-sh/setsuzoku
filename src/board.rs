@@ -1,4 +1,6 @@
-//! What the screen shows, read from the store. It holds no rule of its own.
+//! What the screen and the page show, read from the store. It holds no rule of its own.
+
+#![cfg_attr(not(screen), allow(dead_code))]
 
 use crate::category::Category;
 use crate::short;
@@ -99,6 +101,8 @@ pub struct Row {
     /// Why it cannot run on this computer, found by the check of the programs.
     pub problem: Option<String>,
     pub proof: Option<String>,
+    /// The whole line with which a person says yes to a named loss.
+    pub yes: Option<String>,
     /// The same way in its other form, such as for a pasted text.
     pub twin: Option<(String, Group)>,
     described: Option<String>,
@@ -143,6 +147,24 @@ impl Board {
         let status = store.status_of(&units, table.as_ref(), &state);
         let stale = store.is_stale_for(table.as_ref(), &status);
         Ok(Board { checked: true, stale, broken, ..Board::of(store, &units, status, &state, table) })
+    }
+
+    /// The ways of the tools that came with this program and are not installed, as they would be once they are added.
+    pub fn to_add(store: &Store) -> Vec<Row> {
+        let Ok(state) = store.state() else { return Vec::new() };
+        let (table, _) = in_use(store, &state);
+        let table = table.or_else(|| Table::load(crate::shipped::table(store).ok()?.as_ref()).ok());
+        let here: Vec<String> =
+            store.manifests().iter().filter_map(|(name, _)| name.split('@').next().map(String::from)).collect();
+        let mut units: Vec<(String, Result<Unit>)> = crate::shipped::units(store)
+            .iter()
+            .map(|place| Unit::read(place))
+            .filter_map(|unit| unit.ok().map(|unit| (unit.unit.clone(), Ok(unit))))
+            .filter(|(name, _)| !here.contains(name))
+            .collect();
+        units.sort_by(|a, b| a.0.cmp(&b.0));
+        let status = store::promised(&units, table.as_ref(), &state);
+        Board::of(store, &units, status, &state, table).rows
     }
 
     fn of(
@@ -311,6 +333,7 @@ fn row(status: Status, state: &State, table: Option<&Table>, units: &[&Unit]) ->
         Gain { total, typical, left: (100.0 + change.total()).clamp(0.0, 200.0), jobs }
     });
     let loss = offer.map(|o| o.loss.clone());
+    let yes = offer.map(|o| o.yes(&status.id));
     let lost = match (&loss, &status.win, reason) {
         (Some(loss), ..) => loss.strip_suffix(" are missing").unwrap_or(loss).to_string(),
         (None, Some(_), _) => "nothing".into(),
@@ -370,6 +393,7 @@ fn row(status: Status, state: &State, table: Option<&Table>, units: &[&Unit]) ->
         runs,
         gain,
         loss,
+        yes,
         lost,
         answers,
         hand,
@@ -430,7 +454,7 @@ fn called(status: &Status, unit: &Unit, entry: &Entry) -> (Form, String, String)
     let command = match taken.strip_prefix("pasted ") {
         Some("json") => "paste JSON".into(),
         Some("html") => "paste web page".into(),
-        Some("text") => "paste a log or a text".into(),
+        Some("log") => "paste a log".into(),
         Some("javascript") => "paste JavaScript".into(),
         Some(other) => format!("paste {other}"),
         None if taken.is_empty() => return (Form::Session, "at session start".into(), runs),

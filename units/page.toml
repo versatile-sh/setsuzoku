@@ -26,5 +26,7 @@ title = 'a pasted web page without its markup, texts and addresses kept'
 what = "a web page that you hand over, without styles, scripts and class names, and with every text and address"
 category = "Web page"
 way = "paste"
+form_fields = true
 output = { kind = "html", least = 1000, most = 1000000 }
 call = ["{unit}/page"]
+measured = { test = "work-web-page", side = "page" }

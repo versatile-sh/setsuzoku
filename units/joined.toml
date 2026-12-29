@@ -18,3 +18,4 @@ way = "line"
 output = { kind = "text", least = 60, most = 200000 }
 call = ["{unit}/joined", "--line", "{line}"]
 back = ["{unit}/joined", "--back"]
+read = { test = "new-forms" }

@@ -5,7 +5,7 @@ use crate::report;
 use crate::store::Store;
 use crate::text::{Doing, Result, write_whole};
 use std::collections::BTreeMap;
-use std::io::{Read, Write};
+use std::io::{Read, Seek, SeekFrom, Write};
 use std::os::fd::AsRawFd;
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::Path;
@@ -266,9 +266,10 @@ fn lock(path: &Path, kind: i32, most: Duration) -> Option<std::fs::File> {
     Some(file)
 }
 
-/// One line in one write at the end of the file, so that lines of several sessions never mix.
+/// One line in one write at the end of the file, so that lines of several sessions never mix. It waits a short time for
+/// a rewrite of the file to end, and writes also when that did not end.
 fn append(root: &Path, line: &[u8]) -> Option<()> {
-    let _held = lock(&root.join("ledger.lock"), libc::LOCK_SH, LONGEST_WAIT)?;
+    let _held = lock(&root.join("ledger.lock"), libc::LOCK_SH, LONGEST_WAIT);
     let mut file = open(&file(root), std::fs::OpenOptions::new().append(true).create(true))?;
     file.write_all(line).ok()
 }
@@ -279,7 +280,12 @@ fn compact(root: &Path) {
     if std::fs::metadata(file(root)).map_or(0, |about| about.len()) <= LIMIT {
         return;
     }
-    let was = bytes(root);
+    let Some(mut old) = open(&file(root), std::fs::OpenOptions::new().read(true)) else { return };
+    let mut was = Vec::new();
+    if old.read_to_end(&mut was).is_err() {
+        return;
+    }
+    was.truncate(whole_lines(&was));
     let mut all = parse(&was);
     let older = all.calls.len().saturating_sub(NEWEST_KEPT);
     for call in all.calls.drain(..older) {
@@ -297,9 +303,23 @@ fn compact(root: &Path) {
         text = print(&all);
     }
     let Some(_held) = lock(&root.join("ledger.lock"), libc::LOCK_EX, Duration::from_secs(1)) else { return };
-    if let Some(since) = bytes(root).strip_prefix(was.as_slice()) {
-        let _ = write_whole(&file(root), &[text.as_bytes(), since].concat());
+    let now = bytes(root);
+    let Some(since) = now.strip_prefix(was.as_slice()) else { return };
+    if write_whole(&file(root), &[text.as_bytes(), since].concat()).is_err() {
+        return;
     }
+    let mut late = Vec::new();
+    if old.seek(SeekFrom::Start(now.len() as u64)).and_then(|_| old.read_to_end(&mut late)).is_ok()
+        && !late.is_empty()
+        && let Some(mut new) = open(&file(root), std::fs::OpenOptions::new().append(true))
+    {
+        let _ = new.write_all(&late);
+    }
+}
+
+/// How far the whole lines reach. A line without its end is still being written, and stays as it is.
+fn whole_lines(bytes: &[u8]) -> usize {
+    bytes.iter().rposition(|b| *b == b'\n').map_or(0, |last| last + 1)
 }
 
 fn print(ledger: &Ledger) -> String {
