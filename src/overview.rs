@@ -11,6 +11,9 @@ use std::fmt::Write;
 
 const MARK: &str = "<svg viewBox=\"0 0 32 32\" aria-hidden=\"true\"><path d=\"M20 12H19.5A7.5 7.5 0 0 0 12 19.5V20H4A2 2 0 0 1 2 18V12.5A7.5 7.5 0 0 1 9.5 5H12.5A7.5 7.5 0 0 1 20 12Z\"/><path d=\"M20 12H28A2 2 0 0 1 30 14V19.5A7.5 7.5 0 0 1 22.5 27H19.5A7.5 7.5 0 0 1 12 20H12.5A7.5 7.5 0 0 0 20 12.5Z\"/></svg>";
 
+/// The scenes of the moving picture. The style knows this number.
+const SCENES: usize = 3;
+
 /// The commands that a person uses most, in a word or two, with the words after the name of the program.
 const COMMANDS: [(&str, &str); 6] = [
     ("Open the screen", ""),
@@ -47,8 +50,13 @@ pub fn write(text: &mut String, store: &Store, board: &Board, to_add: &[Row]) {
     let _ = writeln!(
         text,
         "<div class=\"top\"><span class=\"name\">{MARK}Setsuzoku</span><small>{}</small></div>\n\
-         <div class=\"hero\"><h1>{} in one place, <mark>{on} {} on</mark></h1></div>",
+         <div class=\"hero\"><h1>Claude reads less, <mark>you pay less</mark></h1></div>",
         env!("CARGO_PKG_VERSION"),
+    );
+    show(text, board, to_add);
+    let _ = writeln!(
+        text,
+        "<p class=\"count\">{} in one place, {on} {} on</p>",
         counted(tools.len(), "tool"),
         if on == 1 { "job" } else { "jobs" },
     );
@@ -97,6 +105,46 @@ pub fn write(text: &mut String, store: &Store, board: &Board, to_add: &[Row]) {
     settings(text, store, board);
     commands(text);
     *text += "</aside></div>\n";
+}
+
+/// The purpose as a moving picture: a long text goes in, the tool that won takes it, and Claude gets a shorter one.
+/// Each tool in it made whole jobs cheaper in our tests.
+fn show(text: &mut String, board: &Board, to_add: &[Row]) {
+    let mut cases: Vec<(&Row, &str)> = Vec::new();
+    for row in board.rows.iter().chain(to_add) {
+        let good = matches!(row.group, Group::On | Group::Asks) && row.gain.as_ref().is_some_and(|gain| gain.jobs);
+        let new = !cases.iter().any(|(known, _)| known.command == row.command);
+        if let Some(kind) = row.command.strip_prefix("paste ").filter(|_| good && new && row.form == Form::Paste) {
+            cases.push((row, kind.strip_prefix("a ").unwrap_or(kind)));
+        }
+    }
+    if cases.is_empty() {
+        return;
+    }
+    *text += "<div class=\"show\" role=\"img\" aria-label=\"You paste a long text, Setsuzoku hands it to the tool that won, \
+              and Claude reads a shorter one\"><div class=\"lane\"><i class=\"road\"></i>\n";
+    for (place, (row, kind)) in cases.iter().cycle().take(SCENES).enumerate() {
+        let gain = row.gain.as_ref().map_or(String::new(), |gain| gain.total.replace(" less", " cheaper"));
+        let sheet = |class: &str, lines: usize| {
+            let head = format!("{}<b>{}</b>", icon(row.category), escaped(&capital(kind)));
+            format!("<span class=\"sheet {class}\"><span>{head}</span>{}</span>", "<i></i>".repeat(lines))
+        };
+        let _ = writeln!(
+            text,
+            "<div style=\"--at:{place}\">{}{}<span class=\"picked\">{}</span>{}<span class=\"badge {}\">{}</span></div>",
+            sheet("from stays", 9),
+            sheet("from", 9),
+            escaped(&row.tool),
+            sheet("to", 3),
+            if row.group == Group::On { "good" } else { "mid" },
+            escaped(&gain),
+        );
+    }
+    let _ = writeln!(
+        text,
+        "<span class=\"hub\">{MARK}</span></div><div class=\"feet\"><span>You paste</span><span>Setsuzoku picks the tool</span>\
+         <span>Claude reads</span></div></div>"
+    );
 }
 
 fn counted(count: usize, thing: &str) -> String {

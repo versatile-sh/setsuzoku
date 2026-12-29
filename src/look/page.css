@@ -21,10 +21,38 @@ code{font:.8125rem/1.5 var(--mono);overflow-wrap:anywhere}
 .top{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
 .name{display:flex;align-items:center;gap:.6rem;font:500 1.25rem var(--head)}
 .name svg{width:2rem;height:2rem}.name path:first-child{fill:var(--fg)}.name path:last-child{fill:var(--pink-stroke)}
-.hero{text-align:center;margin:3rem auto 2.25rem}
+.hero{text-align:center;margin:2rem auto 1.25rem}
 .hero h1{font-size:clamp(2rem,1.2rem + 3.2vw,3.5rem);font-weight:300;line-height:1.2;letter-spacing:-.03em}
 .hero mark{padding:0 .26em .04em;border-radius:.9em .9em .9em .2em;background:var(--pink);color:#0a0a0a;font-weight:500;
 white-space:nowrap}
+.count{text-align:center;color:var(--fg-soft);margin-bottom:1rem}
+.show{max-width:56rem;margin:0 auto 1.75rem;--turn:13.5s}
+.lane{position:relative;height:13rem}.lane>div>*,.hub{position:absolute;top:50%;translate:-50% -50%}
+.road{position:absolute;top:50%;left:20%;right:20%;height:2px;
+background:repeating-linear-gradient(90deg,var(--was) 0 .5rem,transparent .5rem 1.1rem);animation:road 1s linear infinite}
+.sheet{display:grid;gap:.45rem;align-content:start;padding:.8rem .9rem;border:1px solid var(--edge);border-radius:var(--round);
+background:var(--card);box-shadow:0 .75rem 1.75rem -1.25rem rgb(20 20 28/.45);opacity:0;
+animation:var(--turn) cubic-bezier(.3,.7,.2,1) calc(var(--at)*var(--turn)/3) infinite both}
+.sheet>span{display:flex;align-items:center;gap:.4rem;font:500 .875rem var(--head);white-space:nowrap}
+.sheet .icon{width:1.1rem;height:1.1rem}.sheet i{height:.35rem;border-radius:.2rem;background:var(--was)}
+.sheet i:nth-child(3n){width:70%}.sheet i:nth-child(4n){width:85%}
+.from{left:14%;width:9.5rem;animation-name:from}.stays{animation-name:stays}.to{left:86%;width:7.5rem;animation-name:to}.to i{background:var(--now)}
+.hub{left:50%;display:grid;place-items:center;width:5.5rem;height:5.5rem;border:1px solid var(--edge);
+border-radius:1.75rem 1.75rem 1.75rem .5rem;background:var(--card);animation:hub calc(var(--turn)/3) infinite}
+.hub svg{width:3.25rem;height:3.25rem}.hub path:first-child{fill:var(--fg)}.hub path:last-child{fill:var(--pink-stroke)}
+.lane>div>.picked{left:50%;top:87%;padding:.15rem .8rem;border-radius:var(--small-round);background:var(--pink);color:#0a0a0a;
+font:500 .9375rem/1.6 var(--head);white-space:nowrap;opacity:0;animation:picked var(--turn) calc(var(--at)*var(--turn)/3) infinite both}
+.lane>div>.badge{left:86%;top:87%;opacity:0;animation:won var(--turn) calc(var(--at)*var(--turn)/3) infinite both}
+.feet{display:grid;grid-template-columns:28% 1fr 28%;text-align:center;color:var(--fg-soft);font-size:.9375rem;margin-top:.5rem}
+@keyframes road{to{background-position-x:1.1rem}}
+@keyframes from{0%{opacity:0;left:8%}3%,9%{opacity:1;left:14%;scale:1}14%,100%{opacity:0;left:50%;scale:.2}}
+@keyframes stays{0%,9%{opacity:0}14%,31%{opacity:.4}33.3%,100%{opacity:0}}
+@keyframes to{0%,14%{opacity:0;left:50%;scale:.2}19%,31%{opacity:1;left:86%;scale:1}33.3%,100%{opacity:0;left:90%;scale:1}}
+@keyframes picked{0%,11%{opacity:0;scale:.7}14%,31%{opacity:1;scale:1}33.3%,100%{opacity:0;scale:1}}
+@keyframes won{0%,19%{opacity:0;scale:.7}22%,31%{opacity:1;scale:1}33.3%,100%{opacity:0;scale:1}}
+@keyframes hub{0%,36%{scale:1}43%{scale:1.14}50%{scale:.95}57%,100%{scale:1}}
+@keyframes grow{from{width:100%}}
+.ways .bars i+i{animation:grow .9s cubic-bezier(.2,.8,.2,1) .25s both}
 .jump{display:flex;flex-wrap:wrap;justify-content:center;gap:.5rem;margin-bottom:2rem;padding:0;list-style:none}
 .jump a{display:flex;align-items:center;gap:.5rem;min-height:2.75rem;padding:0 1.1rem;border:1px solid var(--edge);
 border-radius:1.375rem 1.375rem 1.375rem .375rem;background:var(--card);text-decoration:none;font-size:.9375rem}
@@ -70,7 +98,8 @@ background:var(--control);user-select:all;-webkit-user-select:all;cursor:copy}
 .knob.yes{background:var(--pink-stroke)}.knob.yes::before{margin-left:1.1rem;background:#fff}
 .list{margin:0;display:grid;grid-template-columns:1fr;gap:.2rem}.list dt{color:var(--fg-soft);font-size:.875rem}
 .list dd{margin:0 0 .5rem}.list dd:last-child{margin:0}
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}
+.lane>div:nth-of-type(1)>*{opacity:1}}
 .warn-note{padding:.75rem 1rem;margin-bottom:1rem;border-radius:var(--round);background:var(--mid-ground);color:var(--mid-ink)}
 .use{margin-top:1rem}.use>details>summary{display:flex;align-items:center;gap:.85rem}.use summary h2{flex:1}
 .use>details>div,.use>details>p{margin-top:1.25rem;min-width:0}
@@ -85,7 +114,9 @@ th:first-child,td:first-child{text-align:left;overflow-wrap:anywhere;padding-lef
 tr.warn-row td{background:var(--mid-ground)}tr.bad-row td{background:var(--bad-ground)}
 tr.warn-row td,tr.bad-row td,tr.warn-row small,tr.bad-row small{color:var(--fg)}
 @media (max-width:60rem){.sides{grid-template-columns:minmax(0,1fr)}.side{position:static}}
-@media (max-width:40rem){.hero{margin:2rem auto 1.5rem}.card{padding:1rem}.ways .bars{width:4.5rem}.more{padding-left:.25rem}
+@media (max-width:40rem){.hero{margin:1.25rem auto 1rem}.lane{height:11rem}.from{width:6.6rem;left:16%}
+.to{width:5.6rem;left:84%}.sheet{padding:.6rem .6rem;gap:.35rem}.sheet>span{font-size:.75rem}.hub{width:4.25rem;height:4.25rem}
+.hub svg{width:2.5rem;height:2.5rem}.feet{font-size:.8125rem}.card{padding:1rem}.ways .bars{width:4.5rem}.more{padding-left:.25rem}
 thead{display:none}table,tbody,tr,td{display:block}.last td:nth-child(2){text-align:right}
 tr{border-top:1px solid var(--line);padding:.6rem 0}
 td{display:flex;justify-content:space-between;gap:1rem;border:0;padding:.1rem .25rem;text-align:right}
