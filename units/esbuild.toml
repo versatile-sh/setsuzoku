@@ -2,6 +2,8 @@ unit = "esbuild"
 version = "0.28.2"
 licence = "MIT"
 home = "https://github.com/evanw/esbuild"
+processor = "x86_64"
+bytes = 4741809
 files = ["package/bin/esbuild"]
 
 [source]

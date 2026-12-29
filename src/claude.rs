@@ -47,6 +47,21 @@ pub fn hook_of_plugin(which: &str) {
     });
     if !set_up {
         hook(which);
+        if which == "start" {
+            tell_once();
+        }
+    }
+}
+
+/// The plugin has no other place that names the one command. The person reads it once, Claude does not, and nothing is
+/// downloaded here.
+fn tell_once() {
+    let Ok(store) = Store::open() else { return };
+    let told = store.root.join("told");
+    let is_new = store.manifests().is_empty() && store.log().is_empty() && store.refused().is_empty();
+    if is_new && !told.exists() && write_whole(&told, b"").is_ok() {
+        let words = format!("{NAME}: nothing is on yet. Let Claude run this once to set it up: {NAME} start");
+        run::write_all(1, json!({"systemMessage": words}).to_string().as_bytes());
     }
 }
 

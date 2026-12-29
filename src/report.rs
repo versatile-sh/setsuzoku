@@ -1,6 +1,7 @@
 //! The one page of this program: its tools, and below them what the ledger counted. A single file with its own style,
 //! which loads nothing. It is written again after new calls, and a reload shows them.
 
+use crate::begin::Look;
 use crate::board::Board;
 use crate::ledger::{self, BYTES_TO_A_TOKEN, Call, End, Ledger, Sum};
 use crate::overview;
@@ -21,7 +22,7 @@ pub fn write(store: &Store) -> Result<PathBuf> {
     let table = store.state().ok().and_then(|state| store.table_to_replace(&state));
     let mut top = String::new();
     match Board::checked(store) {
-        Ok(board) => overview::write(&mut top, store, &board, &Board::to_add(store)),
+        Ok(board) => overview::write(&mut top, store, &board, &Board::to_add(store), Look::new(store).ok().as_ref()),
         Err(why) => top = format!("<p class=\"warn-note\">{}</p>\n", escaped(&why)),
     }
     let text = page(&top, &ledger::read(&store.root), table.as_ref(), ledger::now(), ledger::is_off(store));

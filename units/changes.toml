@@ -2,6 +2,8 @@ unit = "changes"
 version = "0.3.0"
 licence = "MIT"
 home = "https://github.com/versatile-sh/setsuzoku"
+processor = "x86_64"
+bytes = 443128
 files = ["changes"]
 
 [source]

@@ -2,6 +2,7 @@ unit = "difftastic"
 version = "0.72.0"
 licence = "MIT"
 home = "https://github.com/Wilfred/difftastic"
+processor = "x86_64"
 files = ["difft"]
 
 [source]

@@ -2,6 +2,8 @@ unit = "graphify"
 version = "0.9.133"
 licence = "Apache-2.0"
 home = "https://github.com/Graphify-Labs/graphify"
+processor = "x86_64"
+bytes = 33616224
 files = ["site/", "tools/"]
 needs = [{ program = "docker", starts = "Docker version" }]
 unpack = [

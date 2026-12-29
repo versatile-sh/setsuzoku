@@ -19,9 +19,9 @@ Only the newest version gets repairs.
 </picture>
 
 - It runs the command that you or your agent wrote, with your rights. It is no sandbox, and it makes no command safer.
-- It calls only tools that you installed with `setsuzoku unit add`. A download has to match the SHA-256 in its description. A file that changed later is not called until you say `setsuzoku renew`.
+- It calls only tools that you installed with `setsuzoku start` or `setsuzoku unit add`. A download has to match the SHA-256 in its description. A file that changed later is not called until you say `setsuzoku renew`.
 - A table cannot bring in a program. It only says on or off for tools that you have.
 - A tool sees the text that it makes shorter. The tools are the work of other people, and we do not check their code. Read a description from a stranger before you add it.
-- It uses the network only for `setsuzoku unit add`, and it sends nothing about you.
+- It uses the network only for `setsuzoku start` and `setsuzoku unit add`, when you run them, and it sends nothing about you. `start` lists every tool with its address before the first download, and in a terminal it waits for your yes. Without a terminal, or with `--yes`, running it is the yes. For Graphify, Docker also fetches an image that is named by its hash. No hook and no session downloads anything.
 - We publish nothing on npm: a package with our name there is not ours. The plugin and the Homebrew formula hold or name the files of the GitHub release, with their SHA-256. None runs a script while it installs. The plugin starts its hooks from the next session on, without a question of ours, because installing it is your yes.
-- `setsuzoku setup` shows the change of your Claude Code settings first and writes only with `--yes`. `setsuzoku removal --yes` takes it back.
+- `setsuzoku start` does not touch the settings of Claude Code. `setsuzoku setup` shows the change of your Claude Code settings first and writes only with `--yes`. `setsuzoku removal --yes` takes it back.

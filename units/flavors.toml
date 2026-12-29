@@ -2,6 +2,8 @@ unit = "flavors"
 version = "0.1.0"
 licence = "MIT"
 home = "https://github.com/versatile-sh/setsuzoku"
+processor = "x86_64"
+bytes = 434936
 files = ["flavors"]
 
 [source]

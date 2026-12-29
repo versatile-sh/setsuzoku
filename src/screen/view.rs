@@ -306,7 +306,9 @@ fn list(frame: &mut Frame, app: &mut App, theme: Theme, area: Rect) {
     let top = if chosen + 2 > height { (chosen + 2 - height).min(lines.len().saturating_sub(height)) } else { 0 };
     if rows.is_empty() {
         let why = if app.filter.is_empty() {
-            format!("No tool is installed.\nAdd one: {NAME} unit add FILE")
+            format!(
+                "One command sets up everything that we recommend:\n\n  {NAME} start\n\nNo tool is installed yet. Press q, and run it."
+            )
         } else {
             "Nothing matches. Esc shows all.".into()
         };

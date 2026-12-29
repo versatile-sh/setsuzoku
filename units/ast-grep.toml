@@ -2,6 +2,7 @@ unit = "ast-grep"
 version = "0.51.4"
 licence = "MIT"
 home = "https://github.com/ast-grep/ast-grep"
+processor = "x86_64"
 files = ["package/ast-grep"]
 
 [source]

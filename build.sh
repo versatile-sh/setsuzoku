@@ -43,8 +43,9 @@ for machine in $machines; do
         cp /kept/target/$machine-unknown-linux-musl/release/$name /src/dist/LIBRARIES.txt /src/LICENSE /tmp/
         cp -r /src/units /tmp/units
         cp /src/tables/today.tsv /tmp/table.tsv
+        cp /src/tables/start.tsv /tmp/start.tsv
         tar --create --sort=name --owner=0 --group=0 --numeric-owner --mode=u=rwX,go=rX --mtime=@0 --directory /tmp \
-            $name LIBRARIES.txt LICENSE table.tsv units | gzip -n" > "$here/dist/$name-linux-$machine.tar.gz"
+            $name LIBRARIES.txt LICENSE start.tsv table.tsv units | gzip -n" > "$here/dist/$name-linux-$machine.tar.gz"
 done
 (cd "$here/dist" && sha256sum "$name"-linux-*.tar.gz > checksums.txt)
 ls -l "$here/dist"

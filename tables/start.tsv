@@ -1,0 +1,22 @@
+start-set	1
+test	overall-usual-start
+price	-10.8	-9.5
+right	143	143	144
+way	blame.lines
+way	changes.diff
+way	changes.show
+way	flavors.json
+way	graphify.how-reaches
+way	graphify.what-breaks
+way	history.log
+way	html-to-markdown.pasted-page
+way	joined.lines
+way	jq.pasted-json
+way	lists.find
+way	lists.ls
+way	page.pasted-page
+way	paths.ls-files
+way	search.git-grep
+way	search.grep
+way	search.rg
+end	17

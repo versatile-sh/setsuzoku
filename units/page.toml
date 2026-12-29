@@ -2,6 +2,8 @@ unit = "page"
 version = "0.1.0"
 licence = "MIT"
 home = "https://github.com/versatile-sh/setsuzoku"
+processor = "x86_64"
+bytes = 496376
 files = ["page"]
 
 [source]

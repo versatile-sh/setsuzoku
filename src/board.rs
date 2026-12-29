@@ -220,6 +220,7 @@ fn in_use(store: &Store, state: &State) -> (Option<Table>, Option<String>) {
     }
 }
 
+const TOGETHER: &str = "on because the whole set was measured together, and no saving is proven for it alone";
 const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /// "2026-12-24" as "24 Dec".
@@ -358,11 +359,17 @@ fn row(status: Status, state: &State, table: Option<&Table>, units: &[&Unit]) ->
         .or(found.map(|(_, entry)| entry.title.as_str()))
         .filter(|title| !title.is_empty())
         .map(|title| title.replace('`', ""));
-    let brief = gain.is_none().then(|| match (hand, &problem) {
-        (Some(false), _) => "off by you",
-        (_, Some(_)) => "cannot run",
-        _ if found.is_none() => "cannot run",
-        _ => briefly(reason),
+    let brief = gain.is_none().then(|| {
+        if status.together {
+            "as a set"
+        } else {
+            match (hand, &problem) {
+                (Some(false), _) => "off by you",
+                (_, Some(_)) => "cannot run",
+                _ if found.is_none() => "cannot run",
+                _ => briefly(reason),
+            }
+        }
     });
     Row {
         title,
@@ -379,6 +386,7 @@ fn row(status: Status, state: &State, table: Option<&Table>, units: &[&Unit]) ->
         table_on: false,
         problem,
         short: match hand {
+            None if status.together => TOGETHER,
             Some(true) => "switched on by you",
             Some(false) => "switched off by you",
             None => words,

@@ -1,7 +1,8 @@
 //! The table and the descriptions of the tools that came with this program, whichever way it was installed.
 
+use crate::begin::Set;
 use crate::store::Store;
-use crate::text::{NAME, Result};
+use crate::text::{Doing, NAME, Result};
 use std::path::{Path, PathBuf};
 
 /// Beside the program in the archive, one folder up in the npm package and the plugin, in `share` with Homebrew, and in
@@ -25,6 +26,19 @@ fn folder(store: &Store) -> Result<PathBuf> {
 pub fn table(store: &Store) -> Result<String> {
     let place = folder(store)?.join("table.tsv");
     place.to_str().map(String::from).ok_or("the path of the table is not plain text".into())
+}
+
+/// The set of ways that one test measured together, as it came with this program.
+pub fn start_set(store: &Store) -> Result<Set> {
+    let place = folder(store)?.join("start.tsv");
+    let text = std::fs::read_to_string(&place).doing(format!("cannot read {}", place.display()))?;
+    Set::parse(&text).ok_or(format!("{} is no set of ways that this program can read", place.display()))
+}
+
+/// Whether this program runs from the plugin of Claude Code, which brings the hooks.
+pub fn is_plugin() -> bool {
+    let own = std::env::current_exe().ok().and_then(|own| own.canonicalize().ok());
+    own.is_some_and(|own| own.ancestors().nth(2).is_some_and(|root| root.join(".claude-plugin/plugin.json").is_file()))
 }
 
 /// The descriptions of all tools that came with this program.

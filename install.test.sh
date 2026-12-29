@@ -39,6 +39,7 @@ cmp "$(command -v "$name")" "$here/dist/$name" || wrong "another program was ins
 "$name" table use table.tsv > /dev/null
 "$name" unit add units/wc-short.toml > /dev/null
 "$name" list | grep -q "wc-short.lines" || wrong "the installed descriptions do not work"
+[ -f start.tsv ] || wrong "the set of the start is missing"
 mkdir -p "$place/earlier/.local/share/$name-start"
 env HOME="$place/earlier" INSTALL_FROM="file://$place/release" sh "$here/install.sh" > /dev/null
 [ -f "$place/earlier/.local/share/$name-start/table.tsv" ] && [ ! -e "$place/earlier/.$name" ] ||

@@ -19,6 +19,12 @@ pub struct Unit {
     pub version: String,
     pub licence: String,
     pub home: String,
+    /// The processor that the download was made for, as `uname -m` prints it. Empty when any will do.
+    #[serde(default)]
+    pub processor: String,
+    /// The size of everything that is downloaded. Nothing when nobody wrote it down.
+    #[serde(default)]
+    pub bytes: Option<u64>,
     /// Left out when the unit only calls programs of the computer.
     #[serde(default = "nowhere")]
     pub source: Source,
@@ -234,6 +240,9 @@ impl Unit {
         if !is_name(&self.unit) || self.unit.contains('.') || !is_name(&self.version) {
             return Err("a unit needs a plain name without a dot, and a plain version".into());
         }
+        if !["", "x86_64", "aarch64"].contains(&self.processor.as_str()) {
+            return Err("a processor is x86_64 or aarch64".into());
+        }
         if self.source.kind == "none" {
             let words = |entry: &Entry| entry.call.iter().chain(entry.env.values()).any(|w| w.contains("{unit}"));
             if self.source.hash != "-"
@@ -317,6 +326,42 @@ impl Unit {
             other => other.rsplit('/').next().unwrap_or(other).into(),
         });
         words.filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" ")
+    }
+
+    /// Whether the download was made for the processor of this computer.
+    pub fn fits(&self) -> Result<()> {
+        match self.processor.as_str() {
+            "" | std::env::consts::ARCH => Ok(()),
+            other => Err(self.refusal(other)),
+        }
+    }
+
+    fn refusal(&self, other: &str) -> String {
+        format!(
+            "{} {} is a program for {other} processors, and this computer has {}. It is not tested for yours, so \
+             nothing was installed",
+            self.unit,
+            self.version,
+            std::env::consts::ARCH
+        )
+    }
+
+    /// Where the downloads come from, for people: each project of GitHub or each server once.
+    pub fn origins(&self) -> Vec<String> {
+        let mut all: Vec<String> = Vec::new();
+        for url in [&self.source.url].into_iter().chain(self.parts.iter().map(|part| &part.url)) {
+            let words: Vec<&str> = url.trim_start_matches("https://").split('/').collect();
+            let origin = if words[0] == "github.com" { words[..words.len().min(3)].join("/") } else { words[0].into() };
+            if !origin.is_empty() && !all.contains(&origin) {
+                all.push(origin);
+            }
+        }
+        all
+    }
+
+    /// The Docker image that unpacks the download and runs the tool, without its hash.
+    pub fn image(&self) -> Option<&str> {
+        self.unpack.iter().find_map(|word| word.split_once("@sha256:")).map(|(image, _)| image)
     }
 
     pub fn folder(&self) -> String {
@@ -817,13 +862,7 @@ fn made_for_another(program: &Path) -> Option<&'static str> {
 pub fn seal(manifest: &Path, unit: &Unit, folder: &Path) -> Result<()> {
     for file in unit.files.iter().filter(|file| !file.ends_with('/')) {
         if let Some(other) = made_for_another(&folder.join("files").join(file)) {
-            return Err(format!(
-                "{} {} is a program for {other} processors, and this computer has {}. It is not tested for yours, so \
-                 nothing was installed",
-                unit.unit,
-                unit.version,
-                std::env::consts::ARCH
-            ));
+            return Err(unit.refusal(other));
         }
     }
     let bytes = std::fs::read(manifest).doing("cannot read the manifest")?;

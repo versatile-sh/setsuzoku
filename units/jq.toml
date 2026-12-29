@@ -2,6 +2,8 @@ unit = "jq"
 version = "1.8.1"
 licence = "MIT"
 home = "https://github.com/jqlang/jq"
+processor = "x86_64"
+bytes = 2255816
 files = ["jq"]
 
 [source]

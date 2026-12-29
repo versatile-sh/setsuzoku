@@ -17,13 +17,13 @@ class Setsuzoku < Formula
 
   def install
     bin.install "setsuzoku"
-    pkgshare.install "units", "table.tsv", "LIBRARIES.txt"
+    pkgshare.install "units", "table.tsv", "start.tsv", "LIBRARIES.txt"
   end
 
   def caveats
     <<~TEXT
-      The first tool and the table:
-        setsuzoku unit add jq && setsuzoku table use
+      One command shows what we recommend, asks, and sets it up:
+        setsuzoku start
       To take it away, with the hooks of Claude Code if you ran `setsuzoku setup`:
         setsuzoku removal --yes; brew uninstall setsuzoku
     TEXT

@@ -39,6 +39,11 @@ export CLAUDE_PLUGIN_DATA=/tmp/data
 hook() { printf '{"session_id":"s"}' | sh /tmp/plugin/hooks/hook.sh "$1" 2>&1; }
 [ -z "$(hook start)$(hook after)$(hook prompt)$(hook skill)" ] || wrong "a hook speaks although nothing is on"
 [ -e "$HOME/.setsuzoku/sessions/s" ] || wrong "the hook of the plugin does not reach the program"
+fresh() { SETSUZOKU_HOME=/tmp/fresh hook start; }
+fresh | grep -q '"systemMessage".*setsuzoku start' || wrong "a new install does not hear the one command"
+[ -z "$(fresh)" ] || wrong "the plugin names the one command more than once"
+if SETSUZOKU_HOME=/tmp/fresh /tmp/plugin/bin/setsuzoku start > /tmp/said 2>&1; then wrong "without a network the start counts as done"; fi
+grep -q "17 ways" /tmp/said || wrong "the set did not come with the plugin: $(cat /tmp/said)"
 printf '#!/bin/sh\necho Darwin\n' > /tmp/bin/uname && chmod +x /tmp/bin/uname
 PATH="/tmp/bin:$PATH"
 hook start | grep -q "holds no program for this computer" || wrong "nobody hears why the plugin does nothing"

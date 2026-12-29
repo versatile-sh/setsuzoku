@@ -2,6 +2,8 @@ unit = "blame"
 version = "0.2.0"
 licence = "MIT"
 home = "https://github.com/versatile-sh/setsuzoku"
+processor = "x86_64"
+bytes = 426744
 files = ["blame"]
 
 [source]

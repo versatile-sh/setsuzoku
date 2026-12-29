@@ -6,11 +6,15 @@ use crate::plan::{self, Function, Plan, Way};
 use crate::table::{Offer, Table, Win};
 use crate::text::{Doing, NAME, Result, hash, is_field, is_hash, write_whole};
 use crate::unit::{self, Entry, Unit};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write;
 use std::path::{Path, PathBuf};
 
 const FIRST_LINE: &str = "choice-plan\t1";
+/// The first word in the log for the one change that `start` makes.
+pub const STARTED: &str = "start";
+/// The one reason of the table with which a way of a measured set is on: Claude reads it as well, and nothing is lost.
+pub const READ_AS_WELL: &str = "read-as-well";
 
 pub struct Store {
     pub root: PathBuf,
@@ -36,6 +40,8 @@ pub struct State {
     pub commands: bool,
     pub by_hand: BTreeMap<String, bool>,
     pub accepted: BTreeMap<String, String>,
+    /// The ways that `start` turned on because a test measured the whole set together, each with the name of that test.
+    pub together: BTreeMap<String, String>,
 }
 
 /// One function of an installed unit, with the reason for its state.
@@ -48,6 +54,8 @@ pub struct Status {
     pub why: String,
     /// What it wins on its command, when whole jobs have not proven it.
     pub win: Option<Win>,
+    /// On only because the whole set of `start` was measured together.
+    pub together: bool,
     /// What the user can accept. It stays here after the yes.
     pub offer: Option<Offer>,
     pub function: Option<Function>,
@@ -186,6 +194,9 @@ impl Store {
                 ["accept", id, loss] => {
                     state.accepted.insert((*id).to_string(), (*loss).to_string());
                 }
+                ["together", id, test] => {
+                    state.together.insert((*id).to_string(), (*test).to_string());
+                }
                 _ => return Err("the kept state is broken".into()),
             }
         }
@@ -238,6 +249,9 @@ impl Store {
         for (id, loss) in &state.accepted {
             let _ = writeln!(text, "accept\t{id}\t{loss}");
         }
+        for (id, test) in &state.together {
+            let _ = writeln!(text, "together\t{id}\t{test}");
+        }
         let name = self.keep("states", text.as_bytes())?;
         let mut log = self.log();
         log.push((name, why.replace(['\t', '\n'], " ")));
@@ -250,13 +264,64 @@ impl Store {
         write_whole(&self.root.join("log"), text.as_bytes())
     }
 
-    /// Goes back to the state before the last change and says what was undone.
+    /// Goes back to the state before the last change and says what was undone. The tools that a `start` added go with it.
     pub fn back(&self) -> Result<String> {
         let mut log = self.log();
+        let place = log.len();
         let Some((_, undone)) = log.pop() else { return Err("there is nothing to go back to".into()) };
         self.write_log(&log)?;
+        if undone.split(',').next() == Some(STARTED) {
+            let (gone, kept): (Vec<_>, Vec<_>) = self.brought().into_iter().partition(|(at, _)| *at == place);
+            for (_, name) in gone {
+                if self.manifests().iter().any(|(folder, _)| folder.split('@').next() == Some(&name)) {
+                    self.take_away(&name)?;
+                }
+            }
+            self.write_brought(&kept)?;
+        }
+        if undone.starts_with(STARTED) || undone.starts_with("table ") && self.state()?.table.is_none() {
+            self.refuse(STARTED, true)?;
+        }
         self.refresh()?;
         Ok(undone)
+    }
+
+    /// The tools that a `start` added, each with the place of that change in the log.
+    fn brought(&self) -> Vec<(usize, String)> {
+        let text = std::fs::read_to_string(self.root.join("brought")).unwrap_or_default();
+        let entries = text.lines().filter_map(|line| line.split_once('\t'));
+        entries.filter_map(|(at, name)| Some((at.parse().ok()?, name.to_string()))).collect()
+    }
+
+    fn write_brought(&self, all: &[(usize, String)]) -> Result<()> {
+        let text: String = all.iter().map(|(at, name)| format!("{at}\t{name}\n")).collect();
+        write_whole(&self.root.join("brought"), text.as_bytes())
+    }
+
+    /// Remembers that the last `start` in the log added this tool, so that `back` can take it away again.
+    pub fn note_brought(&self, name: &str) -> Result<()> {
+        let is_start = |(_, why): &(String, String)| why.split(',').next() == Some(STARTED);
+        let Some(at) = self.log().iter().rposition(is_start) else { return Ok(()) };
+        let mut all = self.brought();
+        all.retain(|(_, known)| known != name);
+        all.push((at + 1, name.to_string()));
+        self.write_brought(&all)
+    }
+
+    /// What the person took away again: names of tools, or the whole `start`. A later `start` does not overrule it.
+    pub fn refused(&self) -> BTreeSet<String> {
+        let text = std::fs::read_to_string(self.root.join("refused")).unwrap_or_default();
+        text.lines().map(String::from).collect()
+    }
+
+    pub fn refuse(&self, what: &str, refused: bool) -> Result<()> {
+        let mut all = self.refused();
+        let changed = if refused { all.insert(what.to_string()) } else { all.remove(what) };
+        if !changed {
+            return Ok(());
+        }
+        let text: String = all.iter().map(|one| format!("{one}\n")).collect();
+        write_whole(&self.root.join("refused"), text.as_bytes())
     }
 
     /// Every installed unit, or the reason why it cannot be used.
@@ -283,6 +348,7 @@ impl Store {
     /// Installs a unit. An older version of the same unit goes away only when the new one is complete.
     pub fn add(&self, manifest: &Path, from: Option<&Path>) -> Result<Unit> {
         let unit = Unit::read(manifest)?;
+        unit.fits()?;
         let units = self.root.join("units");
         let draft = units.join(format!(".draft-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&draft);
@@ -297,18 +363,26 @@ impl Store {
             std::fs::rename(&draft, units.join(unit.folder())).doing("cannot place the unit")
         };
         build().inspect_err(|_| drop(std::fs::remove_dir_all(&draft)))?;
+        self.refuse(&refused_unit(&unit.unit), false)?;
         self.refresh()?;
         Ok(unit)
     }
 
+    /// Takes a tool away because the person said so.
     pub fn remove(&self, name: &str) -> Result<()> {
+        self.take_away(name)?;
+        self.refuse(&refused_unit(name), true)?;
+        self.refresh()
+    }
+
+    fn take_away(&self, name: &str) -> Result<()> {
         let found = self.units().into_iter().find(|(folder, _)| folder.split('@').next() == Some(name));
         let (folder, _) = found.ok_or(format!("{name} is not installed"))?;
         std::fs::remove_dir_all(self.root.join("units").join(folder)).doing("cannot remove the unit")?;
         if self.maps(name).exists() {
             std::fs::remove_dir_all(self.maps(name)).doing("cannot remove the maps of the unit")?;
         }
-        self.refresh()
+        Ok(())
     }
 
     /// What is on, what is off, and why, for a state that may not count yet.
@@ -355,6 +429,11 @@ impl Store {
     }
 }
 
+/// How a tool that the person took away stands among what was refused.
+pub fn refused_unit(name: &str) -> String {
+    format!("unit {name}")
+}
+
 /// The plan that holds what is on.
 fn plan_of(table: Option<&Table>, status: &[Status]) -> Result<Vec<u8>> {
     let version = table.map_or("none", |t| &t.version);
@@ -381,6 +460,7 @@ fn decide(
 ) -> Vec<Status> {
     let mut all = Vec::new();
     let mut of_policy = Vec::new();
+    let mut of_set = Vec::new();
     for (name, unit) in units {
         let unit = match unit {
             Ok(unit) => unit,
@@ -392,6 +472,7 @@ fn decide(
                     on: false,
                     why: why.clone(),
                     win: None,
+                    together: false,
                     offer: None,
                     function: None,
                     over: Vec::new(),
@@ -405,10 +486,13 @@ fn decide(
             if let (true, Err(problem)) = (choice.on, &function) {
                 (choice.on, choice.why) = (false, format!("cannot run: {problem}"));
             }
-            let Choice { on, by_policy, why, win, offer } = choice;
+            let Choice { on, by_policy, together, why, win, offer } = choice;
             let over = table.and_then(|t| t.switch(&id)).map_or_else(Vec::new, |s| s.over.clone());
             if on && by_policy {
                 of_policy.push((all.len(), unit.source.kind == "none"));
+            }
+            if on && together {
+                of_set.push(all.len());
             }
             all.push(Status {
                 id,
@@ -417,13 +501,15 @@ fn decide(
                 on,
                 why,
                 win,
+                together: on && together,
                 offer,
                 function: function.ok(),
                 over,
             });
         }
     }
-    keep_the_shorter(&mut all, of_policy);
+    keep_the_shorter(&mut all, of_policy, &of_set);
+    give_way(&mut all, &of_set);
     settle_conflicts(&mut all);
     say_which_goes_first(&mut all);
     all
@@ -438,6 +524,7 @@ pub fn is_older_than_a_month(path: &Path) -> bool {
 struct Choice {
     on: bool,
     by_policy: bool,
+    together: bool,
     why: String,
     win: Option<Win>,
     offer: Option<Offer>,
@@ -445,7 +532,7 @@ struct Choice {
 
 fn choose(unit: &Unit, entry: &Entry, table: Option<&Table>, state: &State) -> Choice {
     let id = unit.id(entry);
-    let (mut win, mut offer, mut by_policy) = (None, None, false);
+    let (mut win, mut offer, mut by_policy, mut together) = (None, None, false, false);
     let (on, why) = match table.map(|t| (t, t.switch(&id))) {
         None => (false, "there is no table yet".to_string()),
         Some((table, None)) => (false, format!("table {} does not know it", table.version)),
@@ -461,25 +548,55 @@ fn choose(unit: &Unit, entry: &Entry, table: Option<&Table>, state: &State) -> C
                 (Some(_), Some(said)) => {
                     (false, format!("you accepted another loss ({said}), so it asks again. {}", s.why))
                 }
-                _ => (s.on || by_policy, s.why.clone()),
+                _ => match state.together.get(&id).filter(|_| !s.on && !by_policy && s.reason == READ_AS_WELL) {
+                    Some(test) => {
+                        together = true;
+                        (true, together_why(test, &s.why))
+                    }
+                    None => (s.on || by_policy, s.why.clone()),
+                },
             }
         }
     };
     match state.by_hand.get(&id) {
         Some(&wish) if wish != on => {
             let why = format!("switched {} by you; the table says: {why}", if wish { "on" } else { "off" });
-            Choice { on: wish, by_policy: false, why, win, offer }
+            Choice { on: wish, by_policy: false, together: false, why, win, offer }
         }
-        _ => Choice { on, by_policy, why, win, offer },
+        _ => Choice { on, by_policy, together, why, win, offer },
+    }
+}
+
+/// The words of the table hold the invitation to switch it on, which is out of date once the set did.
+fn together_why(test: &str, why: &str) -> String {
+    let answers = why.split_once("Right answers").map_or(String::new(), |(_, rest)| format!(" Right answers{rest}"));
+    format!(
+        "`{NAME} start` turned it on with the whole set, which was measured together in {test}. No saving is proven for \
+         this way alone. Claude reads it as well as the plain output.{answers}"
+    )
+}
+
+/// A way of the measured set takes no command from a way that is on for another reason.
+fn give_way(all: &mut [Status], of_set: &[usize]) {
+    let others: Vec<usize> = (0..all.len()).filter(|i| all[*i].on && !of_set.contains(i)).collect();
+    for &place in of_set {
+        let same = |other: &&usize| match (&all[place].function, &all[**other].function) {
+            (Some(a), Some(b)) => overlap(a, b),
+            _ => false,
+        };
+        if let Some(&other) = others.iter().find(same) {
+            all[place].why = format!("{} is on for this command, so it is used. {}", all[other].id, all[place].why);
+            (all[place].on, all[place].together) = (false, false);
+        }
     }
 }
 
 /// Of the ways that only the policy turned on, a command keeps the shortest one, and any other reason to be on goes first.
-fn keep_the_shorter(all: &mut [Status], mut of_policy: Vec<(usize, bool)>) {
+fn keep_the_shorter(all: &mut [Status], mut of_policy: Vec<(usize, bool)>, of_set: &[usize]) {
     let size = |place: usize| all[place].win.as_ref().map_or(0.0, |win| win.change.typical());
     of_policy.sort_by(|a, b| size(a.0).total_cmp(&size(b.0)).then(b.1.cmp(&a.1)));
-    let first: Vec<usize> =
-        (0..all.len()).filter(|i| all[*i].on && !of_policy.iter().any(|(place, _)| place == i)).collect();
+    let later = |i: &usize| of_set.contains(i) || of_policy.iter().any(|(place, _)| place == i);
+    let first: Vec<usize> = (0..all.len()).filter(|i| all[*i].on && !later(i)).collect();
     let mut kept = first.clone();
     for (place, _) in of_policy {
         let same = |other: &&usize| match (&all[place].function, &all[**other].function) {
@@ -533,7 +650,7 @@ fn say_which_goes_first(all: &mut [Status]) {
     }
 }
 
-fn overlap(a: &Function, b: &Function) -> bool {
+pub fn overlap(a: &Function, b: &Function) -> bool {
     if a.way == Way::Question || b.way == Way::Question {
         let unit = |f: &Function| f.id.split(|b| *b == b'.').next().map(<[u8]>::to_vec);
         return a.way == b.way && unit(a) != unit(b);
