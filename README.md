@@ -26,7 +26,6 @@ For Linux on x86-64 and arm64. Take one line:
 | Where | Install | Take it away |
 | --- | --- | --- |
 | **Claude Code** | `claude plugin marketplace add versatile-sh/setsuzoku && claude plugin install setsuzoku@setsuzoku` | `claude plugin uninstall setsuzoku@setsuzoku` |
-| **npm** | `npm install -g setsuzoku` | `setsuzoku removal --yes; npm uninstall -g setsuzoku` |
 | **Homebrew** | `brew install versatile-sh/tap/setsuzoku` | `setsuzoku removal --yes; brew uninstall setsuzoku` |
 
 **Then one command sets it up:**
@@ -51,14 +50,16 @@ It shows the whole list first, with the size and the address of each tool, and d
 
 </details>
 
+`start` works from version 0.3.1 on. **We publish nothing on npm:** a package with this name there is not ours.
+
 <details>
 <summary><b>What each way does, and the archive by hand</b></summary>
 
 All of them give the same program, byte for byte the one of the [GitHub release](https://github.com/versatile-sh/setsuzoku/releases). None builds anything, and none runs a script while it installs.
 
-- **The plugin brings the hooks,** so `setsuzoku start` is the only command that you need. If you ran it too, only one of the two answers. Inside Claude Code the lines are `/plugin marketplace add versatile-sh/setsuzoku` and `/plugin install setsuzoku@setsuzoku`. Claude Code checks the SHA-256 of the plugin before it unpacks it. The shell of Claude then knows the command `setsuzoku`, and your own terminal does not: for `setsuzoku paste` or the screen, install it with npm or Homebrew too.
-- **npm and Homebrew bring the program only.** `setsuzoku setup` adds the hooks when you want them. Take them out with `setsuzoku removal --yes` **before** you uninstall, as in the table, because neither npm nor Homebrew can do that for you.
-- **Another system gets a clear no.** On a Mac, npm and Homebrew refuse to install, and the plugin says once that it does nothing there. [What a Mac would need](docs/DESIGN.md#decided).
+- **The plugin brings the hooks,** so `setsuzoku start` is the only command that you need. If you ran it too, only one of the two answers. Inside Claude Code the lines are `/plugin marketplace add versatile-sh/setsuzoku` and `/plugin install setsuzoku@setsuzoku`. Claude Code checks the SHA-256 of the plugin before it unpacks it. The shell of Claude then knows the command `setsuzoku`, and your own terminal does not: for `setsuzoku paste` or the screen, install it with Homebrew too.
+- **Homebrew brings the program only.** `setsuzoku setup` adds the hooks when you want them. Take them out with `setsuzoku removal --yes` **before** you uninstall, as in the table, because Homebrew cannot do that for you.
+- **Another system gets a clear no.** On a Mac, Homebrew refuses to install, and the plugin says once that it does nothing there. [What a Mac would need](docs/DESIGN.md#decided).
 - **On arm64 fewer ways work.** Most tools that we tested, and our own programs in `flavors/`, are x86-64 programs. `setsuzoku unit add` refuses them there. The ways that only call your own programs work, such as `git-short`, and `setsuzoku claude`.
 - **Your choices and the ledger stay** in `~/.setsuzoku` after each way of removing. Delete that folder to forget them too.
 
