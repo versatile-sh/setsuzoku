@@ -192,7 +192,7 @@ fn a_setup_whose_program_is_gone_does_not_silence_the_plugin() {
 fn the_plugin_asks_for_the_same_events_as_the_setup() {
     let home = Home::with(&Tool { name: "beta", script: "printf '{}'", entry: FILTER });
     for line in [
-        "holes: nobody has tested it in whole jobs",
+        "holes: a job costs 72% more",
         "skill-prices: it tells you what four skills cost in our test, and Claude reads nothing of it",
     ] {
         home.say(&["accept", line]);

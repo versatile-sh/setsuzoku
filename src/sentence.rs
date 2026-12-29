@@ -14,7 +14,7 @@ const SENTENCES: [(&str, &str, &str); 4] = [
         "holes",
         "Repair the security holes in the code that is already here, too, and do not only report them. For all that a \
          stranger can send, check whose it is, its form, its size and how often it comes. Keep each repair small, with one test.",
-        UNTESTED,
+        "a job costs 72% more",
     ),
     (
         "defects",
