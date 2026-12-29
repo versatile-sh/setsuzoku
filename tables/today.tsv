@@ -1,7 +1,7 @@
 choice-table	1
-version	7128409569db
+version	7e5cb48da986
 kind	measured
-from	results sha256 7128409569db334dd53a0e386f750aa4870c5c21a55e086ecff5c579ac4cb699
+from	results sha256 7e5cb48da98636f8d702cf2876f97310fc61c1b5908b335966e70fcf67258367
 recorded	2026-12-29
 whole	1.4
 switch	ast-grep.outline	Code	0.51.4	a2030b4b2751ae86be87c8943ae8d136c0ca4756b5ebf47e9fd23f5a5f386826	off	ast-grep-outline	16	no-quality	The output is smaller, but something is lost.
@@ -49,7 +49,7 @@ win	flavors.json	pasted json	flavors json	-6.4	-7.6
 right	flavors.json	work-flavors-confirm	298	297	299
 over	flavors.json	jq.pasted-json
 over	flavors.json	toon.pasted-json
-switch	git-short.diff	Command output	1	-	off	rtk-git-diff	13	luck	With 65 questions asked at once, this one could be luck.
+switch	git-short.diff	Command output	1	-	off	rtk-git-diff	13	luck	With 69 questions asked at once, this one could be luck.
 title	git-short.diff	a short `git diff`
 switch	git-short.log	Command output	1	-	off	rtk-git-log	13	candidate	It wins on this command: 16% less to read, a typical output 18% less, in 13 independent examples, and nothing is lost. Nobody has proven an effect on a whole job. All such ways together take at most 1.4% off a usual one.
 title	git-short.log	a short `git log`
@@ -69,7 +69,7 @@ right	graphify.what-breaks	graphify-2	109	96	120
 switch	graphify.who-calls	Code	0.9.133	ad28346253898d79d75c36bd7a9ec8090482e5a01dc3683bcc3076f43a20b662	off	graphify-2-callers	15	no-saving	for this kind of question alone no saving is proven: who calls it
 title	graphify.who-calls	Graphify for "who calls this?"
 right	graphify.who-calls	graphify-2-callers	112	113	120
-switch	grep-short.tree	Command output	1	-	off	rtk-grep	13	luck	With 65 questions asked at once, this one could be luck.
+switch	grep-short.tree	Command output	1	-	off	rtk-grep	13	luck	With 69 questions asked at once, this one could be luck.
 title	grep-short.tree	`git grep` for `grep -rn`
 switch	history.log	Command output	0.3.0	90dcf5eac0b47e5dea5126d4ac9c21fea1da35aaf57fe12ba08bea725275cf8b	off	new-forms	34	read-as-well	Claude reads it as well, so you may switch it on. It is not on by itself, because no saving in whole jobs is proven. Right answers from the short form: `git log` 99 of 102, and 99 from the plain output.
 title	history.log	`git log` with one line above each message
@@ -105,7 +105,7 @@ switch	log.pasted-log	Data	0.3.0	ab140c74c2c51f83fbe3927ae3b44502b0c4db1db818a13
 title	log.pasted-log	a pasted log with each time once
 right	log.pasted-log	work-pasted-log	118	118	120
 loss	log.pasted-log	read a log, pasted	1,417 of 1,998 clock times, 387 of 1,013 name=value pairs, 66 of 244 paths and 14 of 129 network addresses are cut in the middle, and Claude puts them together	-10.7	-10.8	24	24 questions about one log each, in five wordings	Working from a pasted log that our form made shorter: 24 logs that had not been used	work-pasted-log
-switch	ls-short.tree	Command output	1	-	off	rtk-ls	13	luck	With 65 questions asked at once, this one could be luck.
+switch	ls-short.tree	Command output	1	-	off	rtk-ls	13	luck	With 69 questions asked at once, this one could be luck.
 title	ls-short.tree	a short `ls -R`
 switch	page.page	Web page	0.1.0	a29ab1f5580ce2c6be13247b76012a2caf82feac7ebd853d153e33caf08ba968	off	-	0	no-test	no test has measured this call
 title	page.page	a web page without its markup, texts and addresses kept
