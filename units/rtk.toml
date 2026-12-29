@@ -2,6 +2,7 @@ unit = "rtk"
 version = "1.4.0"
 licence = "Apache-2.0"
 home = "https://github.com/rtk-ai/rtk"
+processor = "x86_64"
 files = ["rtk"]
 
 [source]

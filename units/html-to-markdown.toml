@@ -2,6 +2,8 @@ unit = "html-to-markdown"
 version = "2.5.3"
 licence = "MIT"
 home = "https://github.com/JohannesKaufmann/html-to-markdown"
+processor = "x86_64"
+bytes = 1977214
 files = ["html2markdown"]
 
 [source]

@@ -1,5 +1,6 @@
 //! The upper part of the page: every tool that this program brings together, what is on, and the command that changes it.
 
+use crate::begin::{Look, Part};
 use crate::board::{Board, Form, Group, Row};
 use crate::category::Category;
 use crate::report::escaped;
@@ -15,7 +16,8 @@ const MARK: &str = "<svg viewBox=\"0 0 32 32\" aria-hidden=\"true\"><path d=\"M2
 const SCENES: usize = 3;
 
 /// The commands that a person uses most, in a word or two, with the words after the name of the program.
-const COMMANDS: [(&str, &str); 6] = [
+const COMMANDS: [(&str, &str); 7] = [
+    ("Set up what we recommend", "start"),
     ("Open the screen", ""),
     ("Shorten the clipboard", "paste --clipboard"),
     ("Every job", "list"),
@@ -42,7 +44,7 @@ fn line(words: &str) -> String {
 }
 
 /// Everything above the numbers of this computer.
-pub fn write(text: &mut String, store: &Store, board: &Board, to_add: &[Row]) {
+pub fn write(text: &mut String, store: &Store, board: &Board, to_add: &[Row], look: Option<&Look>) {
     let on = board.count(Group::On);
     let mut tools: Vec<&str> = board.rows.iter().chain(to_add).map(|row| row.tool.as_str()).collect();
     tools.sort_unstable();
@@ -53,6 +55,9 @@ pub fn write(text: &mut String, store: &Store, board: &Board, to_add: &[Row]) {
          <div class=\"hero\"><h1>Claude reads less, <mark>you pay less</mark></h1></div>",
         env!("CARGO_PKG_VERSION"),
     );
+    if let Some(look) = look {
+        begin(text, look, to_add);
+    }
     show(text, board, to_add);
     let _ = writeln!(
         text,
@@ -66,37 +71,45 @@ pub fn write(text: &mut String, store: &Store, board: &Board, to_add: &[Row]) {
     if let Some(why) = &board.broken {
         let _ = writeln!(text, "<p class=\"warn-note\">The table cannot be read: {}</p>", escaped(why));
     }
+    let offered: Vec<&str> =
+        look.map_or_else(Vec::new, |look| look.offers_to_add().iter().map(|w| w.id.as_str()).collect());
+    let (offered, to_add): (Vec<&Row>, Vec<&Row>) = to_add.iter().partition(|row| offered.contains(&row.id.as_str()));
+    let count = |group| board.count(group) + if group == Group::Asks { offered.len() } else { 0 };
     let groups = [(Group::On, "on"), (Group::Asks, "asks"), (Group::Waits, "waits"), (Group::Off, "off")];
     *text += "<ul class=\"jump\">\n";
-    for (group, id) in groups.iter().filter(|(group, _)| board.count(*group) > 0) {
+    for (group, id) in groups.iter().filter(|(group, _)| count(*group) > 0) {
         let _ = writeln!(
             text,
             "<li><a href=\"#{id}\"><span class=\"dot {id}\"></span>{} <b>{}</b></a></li>",
-            group.title(),
-            board.count(*group)
+            title(*group),
+            count(*group)
         );
     }
-    let missing = by_tool(to_add);
+    let missing = by_tool(&to_add);
     if !missing.is_empty() {
         let _ = writeln!(text, "<li><a href=\"#add\">Not added yet <b>{}</b></a></li>", missing.len());
     }
     *text += "</ul>\n<div class=\"sides\"><main>\n";
     if board.rows.is_empty() {
-        *text += "<section class=\"card\"><h2>No tool is installed</h2></section>\n";
+        *text += "<section class=\"card\"><h2>No tool is installed yet</h2></section>\n";
     }
     for (group, id) in groups {
         let rows: Vec<&Row> = board.rows.iter().filter(|row| row.group == group).collect();
-        if rows.is_empty() {
+        let more: &[&Row] = if group == Group::Asks { &offered } else { &[] };
+        if rows.is_empty() && more.is_empty() {
             continue;
         }
         let form = if group == Group::Off { "pills" } else { "ways" };
         let _ = writeln!(
             text,
             "<section class=\"card\" id=\"{id}\"><header><span class=\"dot {id}\"></span><h2>{}</h2></header><div class=\"{form}\">",
-            group.title()
+            title(group)
         );
         for row in rows {
-            way(text, row);
+            way(text, row, &switch(row));
+        }
+        for row in more {
+            way(text, row, &(line(&format!("unit add {}", row.tool)) + &switch(row)));
         }
         *text += "</div></section>\n";
     }
@@ -105,6 +118,61 @@ pub fn write(text: &mut String, store: &Store, board: &Board, to_add: &[Row]) {
     settings(text, store, board);
     commands(text);
     *text += "</aside></div>\n";
+}
+
+fn title(group: Group) -> &'static str {
+    if group == Group::Asks { "Saves, asks you first" } else { group.title() }
+}
+
+/// The one command, as long as it has something to do: what is proven stands open, and the rest opens with a click.
+fn begin(text: &mut String, look: &Look, to_add: &[Row]) {
+    let missing = look.missing();
+    if missing.is_empty() {
+        return;
+    }
+    let _ = writeln!(
+        text,
+        "<section class=\"card begin\" id=\"start\"><header><h2>One command sets it up</h2>{}</header><div class=\"ways\">",
+        line("start")
+    );
+    let icon_of = |id: &str| icon(to_add.iter().find(|row| row.id == id).and_then(|row| row.category));
+    for way in missing.iter().filter(|way| way.part == Part::Proven) {
+        let saves = way.saves.as_deref().unwrap_or("proven");
+        let _ = writeln!(
+            text,
+            "<p>{}<b>{}</b><span class=\"badge good\">{}</span></p>",
+            icon_of(&way.id),
+            escaped(&way.title),
+            escaped(saves.strip_prefix("whole jobs cost ").unwrap_or(saves))
+        );
+    }
+    *text += "</div><div class=\"pills\">\n";
+    let together: Vec<&str> =
+        missing.iter().filter(|way| way.part == Part::Together).map(|way| way.title.as_str()).collect();
+    let offers: Vec<&str> = look.offers_to_add().iter().map(|way| way.title.as_str()).collect();
+    for (dot, title, about, ways) in [
+        (
+            "on",
+            "Measured together",
+            "Only the whole set was measured. No saving is proven for one of these alone.",
+            together,
+        ),
+        ("asks", "Asks you first", "Each saves and leaves something out.", offers),
+    ] {
+        if ways.is_empty() {
+            continue;
+        }
+        let _ = write!(
+            text,
+            "<details><summary><span class=\"dot {dot}\"></span><b>{title} {}</b></summary><div class=\"more\"><p>{about}</p>",
+            ways.len()
+        );
+        for way in ways {
+            let _ = write!(text, "<p>{}</p>", escaped(&capital(way)));
+        }
+        *text += "</div></details>\n";
+    }
+    *text += "</div></section>\n";
 }
 
 /// The purpose as a moving picture: a long text goes in, the tool that won takes it, and Claude gets a shorter one.
@@ -151,7 +219,7 @@ fn counted(count: usize, thing: &str) -> String {
     format!("{count} {thing}{}", if count == 1 { "" } else { "s" })
 }
 
-fn by_tool(rows: &[Row]) -> BTreeMap<&str, Vec<&Row>> {
+fn by_tool<'a>(rows: &[&'a Row]) -> BTreeMap<&'a str, Vec<&'a Row>> {
     let mut tools: BTreeMap<&str, Vec<&Row>> = BTreeMap::new();
     for row in rows {
         tools.entry(&row.tool).or_default().push(row);
@@ -160,7 +228,7 @@ fn by_tool(rows: &[Row]) -> BTreeMap<&str, Vec<&Row>> {
 }
 
 /// One line with a picture. Everything else opens with a click.
-fn way(text: &mut String, row: &Row) {
+fn way(text: &mut String, row: &Row, command: &str) {
     let title = row.title.as_deref().unwrap_or(&row.command);
     let _ = write!(text, "<details><summary>{}<b>{}</b>", icon(row.category), escaped(title));
     gain(text, row);
@@ -187,7 +255,7 @@ fn way(text: &mut String, row: &Row) {
         let what = if gain.jobs { "The price of a whole job" } else { "The text to read" };
         let _ = write!(text, "<p>{what}: {}.</p>", escaped(&gain.total));
     }
-    let _ = writeln!(text, "{}</div></details>", switch(row));
+    let _ = writeln!(text, "{command}</div></details>");
 }
 
 /// Green only where whole jobs proved it and nothing is left out.

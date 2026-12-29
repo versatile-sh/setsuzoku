@@ -3,6 +3,7 @@
 #![cfg_attr(test, allow(dead_code))]
 
 mod address;
+mod begin;
 mod board;
 mod category;
 mod claude;
@@ -43,6 +44,11 @@ use table::{Table, Tested};
 use text::{Doing, NAME, Result};
 
 const HELP: &str = " calls the AI tool that a benchmark has proven for a situation. Otherwise it changes nothing.
+
+Set up
+  start [--yes]               turns on what we recommend: the set of ways that one test measured together. It shows the whole
+                              list first, downloads the tools for it, and asks before anything that leaves something out.
+                              `back` takes all of it back. --yes asks nothing and leaves out what would need a question
 
 See
   list                        every function: on or off, and why
@@ -175,7 +181,11 @@ fn copy() {
 }
 
 fn person(words: &[&str]) -> Result<String> {
-    said(&Store::open()?, words)
+    let store = Store::open()?;
+    match words {
+        ["start", options @ ..] => begin::start(&store, options),
+        _ => said(&store, words),
+    }
 }
 
 /// One command of a person. The screen calls it too, so that it can do nothing that a command cannot.
@@ -268,6 +278,11 @@ fn heading(store: &Store, state: &State) -> Result<String> {
     } else {
         "Policy proven: only a way that was also tested in whole jobs, without harm, is on.\n"
     };
+    if let Some(test) = state.together.values().next() {
+        text += &format!(
+            "Set of `{NAME} start`: beside that, ways are on that {test} measured together. No saving is proven for one of them alone.\n"
+        );
+    }
     if store.is_off() {
         text += &format!("Everything is switched off at the moment. `{NAME} on` allows the switches again.\n");
     }
@@ -283,7 +298,16 @@ fn list(store: &Store) -> Result<String> {
     let state = store.state()?;
     let all = store.status(&state)?;
     let on = all.iter().filter(|s| s.on).count();
-    let mut text = heading(store, &state)?;
+    let look = begin::Look::new(store).ok();
+    let missing = look.as_ref().map_or(0, |look| look.missing().len());
+    let mut text = match (all.is_empty(), missing) {
+        (true, _) => format!(
+            "{NAME} start\n  This one command sets up everything that we recommend. It shows the list first.\n\n"
+        ),
+        (false, 0) => String::new(),
+        (false, n) => format!("{NAME} start\n  This turns on {n} more that we recommend. It shows the list first.\n\n"),
+    };
+    text += &heading(store, &state)?;
     text += &match (all.len(), on) {
         (0, _) => "No tool is installed.\n".to_string(),
         (n, 0) => format!("0 of {n} functions are on. Every command passes through unchanged.\n"),
@@ -295,7 +319,8 @@ fn list(store: &Store) -> Result<String> {
             "{wins} of the others win on their command and wait for that proof. `{NAME} policy commands` turns them on now.\n"
         );
     }
-    text += &rows(&all, store.table(&state)?.as_ref());
+    let offers = look.as_ref().map(|look| look.offers_to_add()).unwrap_or_default();
+    text += &rows(&all, store.table(&state)?.as_ref(), &offers);
     for problem in map::problems(store) {
         text += &format!("\n{problem}\n");
     }
@@ -303,25 +328,46 @@ fn list(store: &Store) -> Result<String> {
 }
 
 /// Everything that can be on: what is on, what asks first and what is off, and each part by what the person is doing.
-fn rows(all: &[Status], table: Option<&Table>) -> String {
-    const STATES: [(&str, &str); 3] = [("on", "on"), ("ask", "asks you first"), ("off", "off")];
+fn rows(all: &[Status], table: Option<&Table>, offers: &[&begin::Way]) -> String {
+    const STATES: [(&str, &str); 4] = [
+        ("on", "on"),
+        ("set", "on because the whole set was measured together"),
+        ("ask", "Saves, asks you first"),
+        ("off", "off"),
+    ];
+    const ASKS: usize = 2;
     let rank = |word: &str| STATES.iter().position(|(name, _)| *name == word).unwrap_or(STATES.len() - 1);
     let right = |id: &str| table?.switch(id)?.right.as_ref().map(|right| format!("    {}\n", right.in_words()));
     let functions = all.iter().map(|s| {
         let more = right(&s.id).unwrap_or_default();
-        (rank(s.word()), s.category, format!("\n{:<4}{}  {}\n    {}\n{more}", s.word(), s.id, s.what, s.why))
+        (
+            rank(if s.together { "set" } else { s.word() }),
+            s.category,
+            format!("\n{:<4}{}  {}\n    {}\n{more}", s.word(), s.id, s.what, s.why),
+        )
     });
     let sentences = table.iter().flat_map(|t| &t.sentences).map(|s| {
         let state = if s.on { "on" } else { "off" };
         let about = format!("\n{state:<4}{}  a sentence for your instructions: {}\n    {}\n", s.id, s.text, s.why);
         (rank(state), Some(s.category), about)
     });
-    let mut rows: Vec<(usize, Option<Category>, String)> = functions.chain(sentences).collect();
+    let offers = offers.iter().filter_map(|way| {
+        let (offer, saves) = (way.offer.as_ref()?, way.saves.as_deref()?);
+        let add = format!("Its tool is not here yet: {NAME} unit add {}", way.unit);
+        let about = format!("\nask {}  {}\n    {saves}; {}\n    {add}\n", way.id, way.title, begin::leaves_out(offer));
+        Some((ASKS, None, about))
+    });
+    let mut rows: Vec<(usize, Option<Category>, String)> = functions.chain(sentences).chain(offers).collect();
     rows.sort_by_key(|(state, category, _)| (*state, *category));
     let (mut text, mut last) = (String::new(), None);
     for (state, category, row) in rows {
-        if last.replace((state, category)) != Some((state, category)) {
-            text += &format!("\n{}, {}\n", category.map_or("Cannot be used", Category::title), STATES[state].1);
+        let title = match (state, category) {
+            (ASKS, _) => STATES[ASKS].1.to_string(),
+            (_, category) => format!("{}, {}", category.map_or("Cannot be used", Category::title), STATES[state].1),
+        };
+        if last.as_ref() != Some(&title) {
+            text += &format!("\n{title}\n");
+            last = Some(title);
         }
         text += &row;
     }
@@ -456,6 +502,7 @@ fn install(store: &Store, table: &Table, invented: bool) -> Result<String> {
     let mut state = store.state()?;
     let text = difference(store, &state, table)?;
     state.table = Some(store.keep_table(table)?);
+    store.refuse(store::STARTED, false)?;
     store.enter(&state, &format!("table {}", table.version))?;
     Ok(format!("Table {} is in use.\n{text}{NEXT}", table.version))
 }

@@ -61,6 +61,7 @@ mkdir -p "$bin" "$start/units" || stop "cannot write to $bin and $start"
 cp "$new/files/$name" "$bin/.$name.new"
 mv -f "$bin/.$name.new" "$bin/$name"
 cp -r "$new/files/units" "$new/files/table.tsv" "$new/files/LICENSE" "$new/files/LIBRARIES.txt" "$start/"
+[ ! -f "$new/files/start.tsv" ] || cp "$new/files/start.tsv" "$start/"
 
 printf '%s is in %s\n' "$("$bin/$name" --version)" "$bin"
 case ":$PATH:" in
@@ -68,9 +69,6 @@ case ":$PATH:" in
     *) printf 'This folder is not in your PATH. Add this line to the file of your shell:\n  export PATH="%s:$PATH"\n' "$bin" ;;
 esac
 cat <<TEXT
-It calls nothing yet. To shorten JSON that you paste:
-  cd $start
-  $name unit add units/jq.toml
-  $name table use table.tsv
-  $name paste FILE
+It calls nothing yet. One command shows what we recommend, asks, and sets it up:
+  $name start
 TEXT

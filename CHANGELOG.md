@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.1
+
+**In short:** one command, `setsuzoku start`, sets up everything that we recommend. After `setsuzoku start`, with a yes to web pages, the 17 ways are on that made whole jobs cost 11% less in [our test](https://github.com/versatile-sh/ai-tool-bench/blob/main/results/overall-usual-start.md). Before, a new install had nothing on until you added the tools one by one.
+
+- **`setsuzoku start`** shows the whole list with sizes and addresses, asks once, and then adds the tools, each checked by its hash. A tool that fails or cannot run here is named with the reason, and the others go on. A second run changes nothing that is right already, and what you switched off or took away stays so.
+- **Eleven of the 17 are on because the whole set was measured together.** Claude reads them as well as the plain output, and no saving is proven for any of them alone. `setsuzoku list` and the page say so beside each. They are on only through `start`: `setsuzoku table use` turns on what it did before.
+- **What leaves something out is asked.** Two ways for pasted web pages belong to the set. Pasted JavaScript, pasted logs and a Claude Code with four built-in tools do not, and the 11% does not include them. The normal answer is no, and without a terminal the command for each is printed.
+- **`setsuzoku back` takes a whole start back,** with the tools that it added.
+- `setsuzoku list`, the page and the screen name this command first while nothing is installed. The plugin says it once, at the first start of a session, and downloads nothing.
+- `setsuzoku unit add` refuses a tool for another processor before the download, and no longer after it. A unit file can say `processor` and `bytes`.
+
 ## 0.3.0
 
 **In short:** in our test of whole jobs in 24 public projects, Setsuzoku as it comes made the work 11% cheaper and 10% faster, with 143 of 144 right answers with it and without it. New are three ways to install with one line (Claude Code, npm, Homebrew), a program for arm64, a page with your own savings, pasted logs and web pages, and short forms for more commands. What can lose something or costs more stays off until you say yes.

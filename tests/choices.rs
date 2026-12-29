@@ -1271,16 +1271,10 @@ fn every_way_says_what_the_person_is_doing() {
     home.say(&["switch", "wc-short.lines", "on"]);
     let list = home.say(&["list"]);
     let heads: Vec<&str> =
-        list.lines().filter(|l| [", on", ", off", ", asks you first"].iter().any(|end| l.ends_with(end))).collect();
+        list.lines().filter(|l| [", on", ", off", "asks you first"].iter().any(|end| l.ends_with(end))).collect();
     assert_eq!(
         heads,
-        [
-            "Command output, on",
-            "Web page, asks you first",
-            "Start of the conversation, asks you first",
-            "Start of the conversation, off",
-            "What Claude writes, off"
-        ],
+        ["Command output, on", "Saves, asks you first", "Start of the conversation, off", "What Claude writes, off"],
         "{list}"
     );
 }

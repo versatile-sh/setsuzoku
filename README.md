@@ -29,14 +29,34 @@ For Linux on x86-64 and arm64. Take one line:
 | **npm** | `npm install -g setsuzoku` | `setsuzoku removal --yes; npm uninstall -g setsuzoku` |
 | **Homebrew** | `brew install versatile-sh/tap/setsuzoku` | `setsuzoku removal --yes; brew uninstall setsuzoku` |
 
-Then take the first tool and the table: `setsuzoku unit add jq && setsuzoku table use`. All three work from version 0.3.0 on.
+**Then one command sets it up:**
+
+```sh
+setsuzoku start
+```
+
+It shows the whole list first, with the size and the address of each tool, and downloads after your yes. `setsuzoku back` takes all of it back. After `setsuzoku start`, with a yes to web pages, 17 ways are on: the set that made whole jobs cost 11% less in [our test](https://github.com/versatile-sh/ai-tool-bench/blob/main/results/overall-usual-start.md).
+
+<details>
+<summary><b>What it turns on, and what it asks</b></summary>
+
+- **Four are proven, each by itself:** pasted JSON two ways, and the map of your code for two kinds of question. The map needs Docker.
+- **Eleven are on because the whole set was measured together:** short forms for `find`, `ls`, `grep`, `git log`, `git diff` and others. Claude reads them as well as the plain output, and no saving is proven for any of them alone.
+- **Two for pasted web pages ask you first,** because a small part is left out.
+- **Then it offers what else saves and leaves something out:** pasted JavaScript, pasted logs, and a Claude Code with four built-in tools. Each is a question of its own, and the normal answer is no. The 11% does not include these.
+- **A tool that cannot run here is named with the reason,** and the others go on. On arm64 that is most of them.
+- **What you switched off or took away stays so.** A second run changes nothing that is right already.
+- **Without a terminal nothing is asked.** What leaves something out stays off, and the command for each is printed. `setsuzoku start --yes` does the same in a terminal.
+- **It never changes the settings of Claude Code.** The plugin brings its hooks. With another install, `setsuzoku setup` shows that change, and `setsuzoku setup --yes` makes it.
+
+</details>
 
 <details>
 <summary><b>What each way does, and the archive by hand</b></summary>
 
 All of them give the same program, byte for byte the one of the [GitHub release](https://github.com/versatile-sh/setsuzoku/releases). None builds anything, and none runs a script while it installs.
 
-- **The plugin brings the hooks,** so you need no `setsuzoku setup`. If you ran it too, only one of the two answers. Inside Claude Code the lines are `/plugin marketplace add versatile-sh/setsuzoku` and `/plugin install setsuzoku@setsuzoku`. Claude Code checks the SHA-256 of the plugin before it unpacks it. The shell of Claude then knows the command `setsuzoku`, and your own terminal does not: for `setsuzoku paste` or the screen, install it with npm or Homebrew too.
+- **The plugin brings the hooks,** so `setsuzoku start` is the only command that you need. If you ran it too, only one of the two answers. Inside Claude Code the lines are `/plugin marketplace add versatile-sh/setsuzoku` and `/plugin install setsuzoku@setsuzoku`. Claude Code checks the SHA-256 of the plugin before it unpacks it. The shell of Claude then knows the command `setsuzoku`, and your own terminal does not: for `setsuzoku paste` or the screen, install it with npm or Homebrew too.
 - **npm and Homebrew bring the program only.** `setsuzoku setup` adds the hooks when you want them. Take them out with `setsuzoku removal --yes` **before** you uninstall, as in the table, because neither npm nor Homebrew can do that for you.
 - **Another system gets a clear no.** On a Mac, npm and Homebrew refuse to install, and the plugin says once that it does nothing there. [What a Mac would need](docs/DESIGN.md#decided).
 - **On arm64 fewer ways work.** Most tools that we tested, and our own programs in `flavors/`, are x86-64 programs. `setsuzoku unit add` refuses them there. The ways that only call your own programs work, such as `git-short`, and `setsuzoku claude`.
@@ -53,7 +73,7 @@ curl -fsSL -O $from/$archive -O $from/checksums.txt &&
   ./setsuzoku/setsuzoku --version
 ```
 
-Then copy `setsuzoku/setsuzoku` into a folder of your `PATH`. The folder also holds the descriptions of the tools (`units/`) and the table (`table.tsv`). [`install.sh`](install.sh) does the same and puts the files into their places. With [GitHub's command line](https://cli.github.com), `gh attestation verify $archive --repo versatile-sh/setsuzoku` shows that this repository built the file.
+Then copy `setsuzoku/setsuzoku` into a folder of your `PATH`. The folder also holds the descriptions of the tools (`units/`), the table (`table.tsv`) and the set for `setsuzoku start` (`start.tsv`). [`install.sh`](install.sh) does the same and puts the files into their places. With [GitHub's command line](https://cli.github.com), `gh attestation verify $archive --repo versatile-sh/setsuzoku` shows that this repository built the file.
 
 To build it yourself you need Docker, and `./build.sh` makes the file `dist/setsuzoku`.
 
@@ -180,7 +200,7 @@ Many tools promise to save tokens for AI coding agents; some do it only for one 
 <details>
 <summary><b>The same in five steps</b></summary>
 
-1. **You install the tools that you want,** unchanged from their makers, checked by hash.
+1. **`setsuzoku start` adds the tools,** or you add single ones. They come unchanged from their makers, checked by hash.
 2. **The table says on or off.** It cannot bring in a program.
 3. **A tool wins:** the two join, and the tool runs for your command.
 4. **No tool wins,** or the tool fails, is too slow or saves no text: your command runs as it always did.

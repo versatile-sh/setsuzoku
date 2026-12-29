@@ -31,12 +31,14 @@ State: 24 December 2026.
 | --- | --- | --- |
 | Unit, `units/*.toml` | where a tool comes from, its hash, its licence, the exact call for each function | whether it is good |
 | Table, `tables/today.tsv` | on or off for each function, with the test, the number of examples, the right answers and the reason ([its form](../spec/README.md#the-table)) | any command, path or address |
+| Set, `tables/start.tsv` | the ways that one test measured together, and the name of that test | whether one of them is good alone |
 | Plan | the functions that are on, installed and unchanged | anything else |
 | `src/plan.rs` | how to read a plan and choose | files and processes |
 | `src/run.rs` | how to start programs and hand on bytes, exit codes and signals | tables and tools |
 | `src/category.rs` | what a person is doing when a way counts, in seven words | which tool is good |
 | `src/evidence.rs` | how to turn `best.json` into a table | the rule for on and off |
 | `src/claude.rs` | the hooks and the settings of Claude Code | everything about tools |
+| `src/begin.rs` | what `setsuzoku start` shows, asks and adds | the name of any tool |
 | `src/start.rs` | which built-in tools a start leaves out, and which ones the person named | everything else about Claude Code |
 | `src/ledger.rs` | one line of sizes for each handled call, and how old lines are added up | texts, paths and command lines |
 | `src/board.rs` | what the screen and the page show about each way | how either of them looks |
@@ -214,6 +216,14 @@ The benchmark says what is proven. How much proof is enough for a function to ru
 - **One command has one way.** Under `commands` the shorter way runs if its program is there, and otherwise the next one. With the same saving, a way without a download goes first. The two savings come from one test, so they can be compared.
 - **A better reason goes first.** A way that was also tested in whole jobs, a loss that you accepted and a switch by hand all count more than a win on the command. If two functions are on for such a reason and fit one command, neither runs.
 - `policy` is a change like every other: it counts from the next session on, and `back` undoes it.
+
+**The set of `setsuzoku start` is a third reason to be on.** One test, `overall-usual-start`, had 17 ways on together, and whole jobs cost 11% less. Four of them are proven by themselves, and two leave something out and ask. The other eleven are on because the whole set was measured together: Claude reads them as well as the plain output, and no saving is proven for any of them alone. So the table keeps them off, `list` and the page say why they are on, and only `start` turns them on.
+
+- **The set is one file,** `tables/start.tsv`, with the name of the test. `tables/start.mjs` writes it from the script that the test froze, and a copy of that script lies in `tests/measured/`. A test compares the two. Another test fails when the table says that a way of the set loses something and `start` does not show it.
+- **The program names no way.** What is proven, what asks and what is left out comes from the table. The offers beside the set are the ways that won with a named loss, the cheapest one for each kind of text that the set does not handle.
+- **It enters one change before the first download.** So `back` takes the whole start back, also after a download that failed. It also removes the tools that this start added, and keeps those that were there before. After that, `start` without a terminal changes nothing until somebody says `--yes`.
+- **A choice of yours goes first:** a switch by hand, a tool that you removed, and a way that is on for the same command. A way of the set also ends when a new table gives it another reason than "Claude reads it as well".
+- **Its module is `begin.rs`,** because `start.rs` was already the start of Claude Code for `setsuzoku claude`.
 
 <a id="won-with-a-named-loss"></a>
 

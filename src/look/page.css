@@ -100,6 +100,9 @@ background:var(--control);user-select:all;-webkit-user-select:all;cursor:copy}
 .list dd{margin:0 0 .5rem}.list dd:last-child{margin:0}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}
 .lane>div:nth-of-type(1)>*{opacity:1}}
+.begin{max-width:56rem;margin:0 auto 1.75rem;border:2px solid var(--pink-stroke)}.begin>header{align-items:center;justify-content:space-between}
+.begin .cmd{font-size:1.125rem}.begin .ways p{display:flex;align-items:center;gap:.85rem;min-height:2.75rem;border-top:1px solid var(--line)}
+.begin .pills{margin-top:.75rem}
 .warn-note{padding:.75rem 1rem;margin-bottom:1rem;border-radius:var(--round);background:var(--mid-ground);color:var(--mid-ink)}
 .use{margin-top:1rem}.use>details>summary{display:flex;align-items:center;gap:.85rem}.use summary h2{flex:1}
 .use>details>div,.use>details>p{margin-top:1.25rem;min-width:0}
