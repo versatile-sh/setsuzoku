@@ -3,7 +3,7 @@
 use crate::plan::{self, Kind, Way};
 use crate::store::{Status, Store};
 use crate::text::{NAME, Result};
-use crate::{address, clipboard, run};
+use crate::{address, clipboard, columns, run};
 use std::io::Read;
 
 const USAGE: &str = "write it like this: paste [FILE | --clipboard] [--as html|json|log|js|ts|text] [--by WAY]";
@@ -111,6 +111,8 @@ fn shorten(text: &[u8], wish: &Wish) -> (Option<Vec<u8>>, String) {
         }
     } else if kind == Kind::Html {
         on.sort_by_key(|s| s.keeps_fields());
+    } else if let Some(place) = on.iter().position(&takes).and_then(|first| for_wide_tables(&on, first, text)) {
+        on.swap(0, place);
     }
     let Some(way) = on.iter().find(|s| takes(s)).or(on.first()).copied() else {
         return same(&match ways.iter().find(|s| s.asks()) {
@@ -153,6 +155,14 @@ fn shorten(text: &[u8], wish: &Wish) -> (Option<Vec<u8>>, String) {
     let about =
         format!("{name}, by {}: {saved:.0}% shorter, {} to {} bytes. {left}.", way.id, text.len(), shorter.len());
     (Some(shorter), about)
+}
+
+/// The place of the way that takes this text because the first way would write it as a table with too many columns.
+fn for_wide_tables(on: &[&Status], first: usize, text: &[u8]) -> Option<usize> {
+    let wide = on[first].function.as_ref()?.wide_tables.as_ref()?;
+    let takes = |s: &&Status| s.id == wide.by && s.function.as_ref().is_some_and(|f| plan::fits(f, text));
+    let other = on.iter().position(takes)?;
+    (columns::widest(std::str::from_utf8(text).ok()?) > wide.most_columns).then_some(other)
 }
 
 /// Whether a page has a field that holds something: a list, a text area or an input that is neither hidden nor a button

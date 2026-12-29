@@ -1,7 +1,7 @@
 //! A tool as data: where it comes from, its licence, and one entry for each function that can be switched.
 
 use crate::category::Category;
-use crate::plan::{Function, Kind, Same, Way};
+use crate::plan::{Function, Kind, Same, Way, WideTables};
 use crate::table::START;
 use crate::text::{Doing, Result, hash, is_field, is_hash};
 use crate::{run, text};
@@ -153,6 +153,9 @@ pub struct Entry {
     /// Its program writes the addresses of a pasted web page anew. They are put back as the page wrote them.
     #[serde(default)]
     pub rewrites_addresses: bool,
+    /// Pasted JSON that would become a table of more columns goes to another way, where that one is on.
+    #[serde(default)]
+    pub wide_tables: Option<WideTables>,
 }
 
 /// Claude Code hands on at most so many letters of what a hook says.
@@ -493,6 +496,7 @@ impl Unit {
             text: None,
             form_fields: entry.form_fields,
             rewrites_addresses: entry.rewrites_addresses,
+            wide_tables: entry.wide_tables.clone(),
         })
     }
 }
@@ -638,6 +642,9 @@ impl Entry {
             }
             _ if self.rewrites_addresses && !(way == Way::Paste && matches!(kind, Some((Kind::Html, ..)))) => {
                 Err("only a function for a pasted web page can say that it writes addresses anew".into())
+            }
+            _ if self.wide_tables.is_some() && !(way == Way::Paste && matches!(kind, Some((Kind::Json, ..)))) => {
+                Err("only a function for pasted JSON can hand wide tables to another way".into())
             }
             _ => Ok(()),
         }

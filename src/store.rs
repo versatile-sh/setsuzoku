@@ -525,9 +525,13 @@ fn say_which_goes_first(all: &mut [Status]) {
     let better: Vec<(String, String)> =
         all.iter().filter(|s| s.on).flat_map(|s| s.over.iter().map(|other| (s.id.clone(), other.clone()))).collect();
     for (first, second) in better {
+        let wide = all.iter().find(|s| s.id == first).and_then(|s| s.function.as_ref()?.wide_tables.as_ref());
+        let but = wide
+            .filter(|wide| wide.by == second)
+            .map_or(String::new(), |wide| format!(" and no table gets more than {} columns", wide.most_columns));
         if let Some(status) = all.iter_mut().find(|s| s.id == second && s.on) {
             status.why =
-                format!("{first} goes first where both fit, as it did better in the same test. {}", status.why);
+                format!("{first} goes first where both fit{but}, as it did better in the same test. {}", status.why);
         }
     }
 }

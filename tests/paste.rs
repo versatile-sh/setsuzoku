@@ -5,7 +5,8 @@ mod common;
 use common::{Home, NAME, PROGRAM, Tool, text};
 use serde_json::{Value, json};
 use std::io::Write;
-use std::process::{Output, Stdio};
+use std::path::Path;
+use std::process::{Command, Output, Stdio};
 
 const CUT: &str = "way = \"paste\"\noutput = { kind = \"json\", least = 20, most = 2000 }\ncall = [\"{unit}/tool\"]\n\
     measured = { test = \"work\", side = \"tool\" }";
@@ -269,6 +270,10 @@ fn a_description_for_pasted_text_has_to_fit() {
             "way = \"filter\"\ncommand = [\"cat\"]\noutput = { kind = \"javascript\", least = 1, most = 9 }\ncall = [\"{unit}/tool\"]",
             "nobody can see",
         ),
+        (
+            "way = \"paste\"\noutput = { kind = \"html\", least = 1, most = 9 }\ncall = [\"{unit}/tool\"]\nwide_tables = { most_columns = 9, by = \"b.f\" }",
+            "only a function for pasted JSON",
+        ),
     ] {
         let (manifest, script) = home.manifest(&Tool { name: "alpha", script: "cat", entry }, "1.0");
         let said = home.refused(&["unit", "add", text(&manifest), "--from", text(&script)]);
@@ -324,6 +329,216 @@ fn of_two_ways_that_one_test_compared_the_winner_goes_first_and_neither_is_lost(
     home.say(&["switch", "zeta.f", "off"]);
     let (_, line) = said(&hand_over(&home, &[], small.as_bytes()));
     assert!(line.contains("JSON, by alpha.f: "), "{line}");
+}
+
+/// A way that writes tables and hands wide ones on, a way that only takes the spaces out, and a third one for JSON.
+/// Each won a test of its own and beat those after it, so all are on at the same time.
+fn tables_and_spaces(installed: &[&str], most: usize) -> Home {
+    let home = Home::new();
+    let entry = |side: &str, most: usize| {
+        format!(
+            "way = \"paste\"\noutput = {{ kind = \"json\", least = 1, most = {most} }}\ncall = [\"{{unit}}/tool\"]\n\
+             measured = {{ test = \"{side}\", side = \"{side}\" }}"
+        )
+    };
+    let tables = format!("{}\nwide_tables = {{ most_columns = 9, by = \"spaces.f\" }}", entry("tables", 9000));
+    let (spaces, other) = (entry("spaces", most), entry("other", 9000));
+    let tools = [
+        Tool { name: "tables", script: "cat >/dev/null; echo '[1]'", entry: &tables },
+        Tool { name: "other", script: "cat >/dev/null; echo '[3]'", entry: &other },
+        Tool { name: "spaces", script: "tr -d ' '", entry: &spaces },
+    ];
+    let mut rows = Vec::new();
+    for (place, tool) in tools.iter().enumerate() {
+        let (_, script) = home.manifest(tool, "1.0");
+        let hash = common::sum(&std::fs::read(script).unwrap());
+        for test in &tools[..=place] {
+            let mut row = row(if test.name == tool.name { "on" } else { "off" }, &hash);
+            (row["test"], row["side"]) = (test.name.into(), tool.name.into());
+            rows.push(row);
+        }
+        if installed.contains(&tool.name) {
+            home.install(tool, "1.0");
+        }
+    }
+    let file = json!({"schema": "ai-tool-bench-best/1", "version": "v", "kind": "invented", "from": "a test",
+        "choices": [], "pasted": rows});
+    home.say(&["update", text(&home.write("best.json", file.to_string())), "--invented"]);
+    home
+}
+
+/// Three rows, each with so many values that have a name.
+fn rows_of(columns: usize) -> String {
+    let row = (0..columns).map(|c| format!("\"key{c}\": {c}")).collect::<Vec<_>>().join(", ");
+    format!("[ {{ {row} }}, {{ {row} }}, {{ {row} }} ]\n")
+}
+
+fn by(home: &Home, words: &[&str], given: &str) -> String {
+    let line = said(&hand_over(home, words, given.as_bytes())).1;
+    line.split_once("JSON, by ").and_then(|(_, rest)| rest.split_once(": ")).map_or(line.clone(), |(way, _)| way.into())
+}
+
+#[test]
+fn json_with_a_wide_table_goes_to_the_way_that_only_takes_the_spaces_out() {
+    let home = tables_and_spaces(&["tables", "other", "spaces"], 9000);
+    for (columns, way) in [(2, "tables.f"), (9, "tables.f"), (10, "spaces.f"), (40, "spaces.f")] {
+        assert_eq!(by(&home, &[], &rows_of(columns)), way, "{columns} columns");
+    }
+    assert_eq!(by(&home, &[], "{ \"no\": [ 1, 2, 3 ],  \"table\": true }"), "tables.f");
+    let (wide, _) = said(&hand_over(&home, &[], rows_of(10).as_bytes()));
+    assert_eq!(wide, rows_of(10).replace(' ', ""));
+    let list = home.say(&["list"]);
+    assert!(list.contains("tables.f goes first where both fit and no table gets more than 9 columns"), "{list}");
+    assert!(list.contains("tables.f goes first where both fit, as"), "{list}");
+}
+
+#[test]
+fn a_unit_file_names_a_way_for_pasted_json_that_exists() {
+    let units: Vec<toml::Table> = std::fs::read_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("units"))
+        .unwrap()
+        .map(|file| std::fs::read_to_string(file.unwrap().path()).unwrap().parse().unwrap())
+        .collect();
+    let ways: Vec<(String, &toml::Value)> = units
+        .iter()
+        .flat_map(|unit| unit["function"].as_array().unwrap().iter().map(move |way| (unit, way)))
+        .map(|(unit, way)| (format!("{}.{}", unit["unit"].as_str().unwrap(), way["name"].as_str().unwrap()), way))
+        .collect();
+    let named: Vec<&str> =
+        ways.iter().filter_map(|(_, way)| way.get("wide_tables")).map(|wide| wide["by"].as_str().unwrap()).collect();
+    assert_eq!(named, ["jq.pasted-json"]);
+    let (_, other) = ways.iter().find(|(id, _)| id == named[0]).unwrap();
+    assert!(other["way"].as_str() == Some("paste") && other["output"]["kind"].as_str() == Some("json"));
+}
+
+#[test]
+fn a_wide_table_stays_with_the_first_way_when_the_other_one_cannot_take_it() {
+    let missing = tables_and_spaces(&["tables", "other"], 9000);
+    assert_eq!(by(&missing, &[], &rows_of(12)), "tables.f", "not installed");
+
+    let off = tables_and_spaces(&["tables", "other", "spaces"], 9000);
+    off.say(&["switch", "spaces.f", "off"]);
+    assert_eq!(by(&off, &[], &rows_of(12)), "tables.f", "switched off");
+    off.say(&["switch", "spaces.f", "on"]);
+    assert_eq!(by(&off, &[], &rows_of(12)), "spaces.f", "on again");
+
+    let small = tables_and_spaces(&["tables", "other", "spaces"], 100);
+    assert_eq!(by(&small, &[], &rows_of(12)), "tables.f", "too long for the other one");
+}
+
+#[test]
+fn json_without_spaces_and_with_a_wide_table_stays_as_it_is() {
+    let home = tables_and_spaces(&["tables", "other", "spaces"], 9000);
+    unchanged(&home, &[], rows_of(12).replace([' ', '\n'], "").as_bytes(), "spaces.f failed or gave nothing shorter");
+}
+
+#[test]
+fn a_person_can_force_either_way_for_json() {
+    let home = tables_and_spaces(&["tables", "other", "spaces"], 9000);
+    for (name, columns) in [("tables", 12), ("spaces", 2), ("tables.f", 12), ("spaces.f", 2)] {
+        let way = format!("{}.f", name.trim_end_matches(".f"));
+        assert_eq!(by(&home, &["--by", name], &rows_of(columns)), way);
+    }
+}
+
+#[test]
+fn without_the_way_for_tables_all_json_goes_to_the_other_one() {
+    let home = tables_and_spaces(&["tables", "spaces"], 9000);
+    home.say(&["switch", "tables.f", "off"]);
+    for columns in [2, 12] {
+        assert_eq!(by(&home, &[], &rows_of(columns)), "spaces.f");
+    }
+}
+
+/// JSON with a list or an object of similar rows, drawn by a simple rule so that every run asks the same. In every
+/// second one the rows share few of their short keys, so a table is hardly shorter than plain JSON.
+fn drawn(seed: usize) -> String {
+    let mut state = seed as u64 + 1;
+    let mut draw = |most: u64| {
+        state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        (state >> 33) % most
+    };
+    let words = ["plain", "two words", "a, b", "", " x", "7", "true", "-1.50e3", "\\u00e9\\\"", "[2]{a,b}:", "é", "{"];
+    let (rows, columns, inside) = (2 + draw(5), 5 + draw(9), draw(4));
+    let (missing, keyed) = (draw(3) == 0, draw(2) == 0);
+    let sparse = seed % 2 == 1;
+    let (rows, columns) = if sparse { (2 + rows % 2, columns + 3) } else { (rows, columns) };
+    let mut text = String::new();
+    for row in 0..rows {
+        let mut members = Vec::new();
+        for column in 0..columns {
+            let absent = if sparse { draw(5) < 3 } else { missing && draw(6) == 0 };
+            if absent {
+                continue;
+            }
+            let value = match draw(4) {
+                0 => draw(100_000).to_string(),
+                1 => "null".into(),
+                2 => format!("[ {}, {{ \"n\": {} }} ]", draw(9), draw(9)),
+                _ => format!("\"{}\"", words[draw(words.len() as u64) as usize]),
+            };
+            let value = match column < inside {
+                true => format!("{{ \"from\": {value}, \"to\": {} }}", draw(99)),
+                false => value,
+            };
+            let key = if sparse { "" } else { ["key", "a key, ", "k"][column as usize % 3] };
+            members.push(format!("\"{key}{column}\": {value}"));
+        }
+        let name = if keyed { format!("\"row {row}\": ") } else { String::new() };
+        text += &format!("{}{name}{{ {} }}", if row == 0 { "" } else { ",\n" }, members.join(", "));
+    }
+    let list = if keyed { format!("{{ {text} }}") } else { format!("[ {text} ]") };
+    if draw(2) == 0 { list } else { format!("{{ \"about\": \"x\", \"all\": {list} }}") }
+}
+
+/// The most columns over the rows of any table in the short form, read from the lines over the rows.
+fn widest_header(form: &str) -> usize {
+    let columns = |line: &str| {
+        let head = &line[line.rfind("]{")? + 2..line.strip_suffix("}:")?.len()];
+        let (mut quoted, mut count) = (false, 1);
+        for c in head.chars() {
+            quoted ^= c == '"';
+            count += usize::from(c == ',' && !quoted);
+        }
+        Some(count)
+    };
+    form.lines().filter_map(columns).max().unwrap_or(0)
+}
+
+/// `flavors json` and the choice before it count the same columns, so wide tables never come from the one and miss the other.
+#[test]
+fn the_choice_for_wide_tables_agrees_with_what_the_program_writes() {
+    let package = Path::new(env!("CARGO_MANIFEST_DIR")).join("flavors/Cargo.toml");
+    if !package.exists() {
+        return;
+    }
+    let made = Path::new(env!("CARGO_TARGET_TMPDIR")).join("flavors");
+    let cargo = Command::new(env!("CARGO"))
+        .args(["build", "--quiet", "--locked", "--offline", "--bin", "flavors", "--manifest-path", text(&package)])
+        .args(["--target-dir", text(&made)])
+        .status();
+    assert!(cargo.unwrap().success());
+    let home = tables_and_spaces(&["tables", "other", "spaces"], 9000);
+    let mut seen = std::collections::BTreeMap::new();
+    for seed in 0..400 {
+        let json = drawn(seed);
+        let file = home.write(&format!("work/{seed}.json"), &json);
+        let done = Command::new(made.join("debug/flavors"))
+            .arg("json")
+            .stdin(std::fs::File::open(&file).unwrap())
+            .output()
+            .unwrap();
+        assert!(done.stderr.is_empty(), "{json}");
+        let form = String::from_utf8(done.stdout).unwrap();
+        let columns = widest_header(&form);
+        *seen.entry(columns).or_insert(0) += 1;
+        assert_eq!(
+            by(&home, &[], &json),
+            if columns > 9 { "spaces.f" } else { "tables.f" },
+            "{json}
+{form}"
+        );
+    }
+    assert!((8..=12).all(|columns| seen.contains_key(&columns)), "{seen:?}");
 }
 
 const PAGE: &str = "way = \"paste\"\noutput = { kind = \"html\", least = 1, most = 100000 }\ncall = [\"{unit}/tool\"]";

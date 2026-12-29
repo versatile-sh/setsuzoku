@@ -6,6 +6,7 @@ mod address;
 mod category;
 mod claude;
 mod clipboard;
+mod columns;
 mod evidence;
 mod gain;
 mod ledger;

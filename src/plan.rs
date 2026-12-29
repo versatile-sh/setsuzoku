@@ -53,6 +53,14 @@ pub struct Stamp {
     pub inode: u64,
 }
 
+/// The most columns that a way writes in a table, and the way that takes wider ones where it is on.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WideTables {
+    pub most_columns: usize,
+    pub by: String,
+}
+
 /// One switched-on function of an installed unit.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Function {
@@ -81,6 +89,8 @@ pub struct Function {
     pub form_fields: bool,
     /// The program writes addresses anew, so those of the page are put back. It counts for pasted text only.
     pub rewrites_addresses: bool,
+    /// Where JSON goes that this program would write as a wider table. It counts for pasted text only.
+    pub wide_tables: Option<WideTables>,
 }
 
 /// What a session works with: only functions that are on, installed and unchanged.
@@ -156,6 +166,7 @@ pub fn parse(text: &[u8]) -> Option<Plan> {
                 text: None,
                 form_fields: false,
                 rewrites_addresses: false,
+                wide_tables: None,
                 without: Vec::new(),
                 keeps: Vec::new(),
                 skills_by_name: Vec::new(),
