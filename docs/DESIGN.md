@@ -39,7 +39,9 @@ State: 24 December 2026.
 | `src/claude.rs` | the hooks and the settings of Claude Code | everything about tools |
 | `src/start.rs` | which built-in tools a start leaves out, and which ones the person named | everything else about Claude Code |
 | `src/ledger.rs` | one line of sizes for each handled call, and how old lines are added up | texts, paths and command lines |
-| `src/report.rs` | how the page about the ledger looks | how a call runs |
+| `src/board.rs` | what the screen and the page show about each way | how either of them looks |
+| `src/overview.rs` | the upper part of the page: every tool, its state and the command that changes it | how a call runs |
+| `src/report.rs` | the lower part of the page: what the ledger counted | how a call runs |
 | `src/map.rs` | how to make and keep [the map of a project](GRAPHIFY.md) and how to hand it to Claude | which tool makes the map |
 
 The table names functions such as `rtk.git-log`. A line counts only when the installed tool has the version and the hash that were measured. So a table can never bring in a program. The worst thing a wrong table can do is to switch on a function of a tool that you installed yourself.

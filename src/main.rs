@@ -3,6 +3,7 @@
 #![cfg_attr(test, allow(dead_code))]
 
 mod address;
+mod board;
 mod category;
 mod claude;
 mod clipboard;
@@ -12,6 +13,7 @@ mod gain;
 mod ledger;
 mod log;
 mod map;
+mod overview;
 mod page;
 mod paste;
 mod plan;
@@ -53,7 +55,8 @@ See
 What was counted
   gain [--json]               a few lines: today and in all, how much shorter, and which way did not help
   gain --line                 one very short line about today, for a status line; nothing when nothing was counted
-  page                        writes and opens one page: what got shorter on this computer, and where a way did not help
+  page                        writes and opens one page: every tool, what is on, the command that changes it, and what got
+                              shorter on this computer
   ledger off|on|clear         stop counting, count again, or forget what was counted; nothing is ever sent anywhere
 
 Start Claude Code

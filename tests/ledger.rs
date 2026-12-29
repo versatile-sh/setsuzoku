@@ -69,6 +69,11 @@ fn page(home: &Home) -> String {
     std::fs::read_to_string(home.path("store/page.html")).unwrap_or_default()
 }
 
+/// The part of the page about the calls. The part above it names every installed tool and its command.
+fn about_calls(home: &Home) -> String {
+    page(home).split_once("id=\"use\"").expect("the page has a part about the calls").1.to_string()
+}
+
 fn now() -> u64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs()
 }
@@ -149,9 +154,10 @@ fn a_secret_in_the_command_the_path_and_the_output_is_in_no_line_and_not_on_the_
     assert!(String::from_utf8_lossy(&done.stdout).contains(SECRET));
     assert_eq!(calls(&home).len(), 1);
     home.say(&["page"]);
-    for kept in [std::fs::read_to_string(ledger(&home)).unwrap(), page(&home)] {
+    for kept in [std::fs::read_to_string(ledger(&home)).unwrap(), about_calls(&home)] {
         assert!(!kept.contains("SECRET") && !kept.contains("show") && !kept.contains("work/"), "{kept}");
     }
+    assert!(!page(&home).contains("SECRET") && !page(&home).contains("work/"), "{}", page(&home));
 }
 
 #[test]
@@ -265,7 +271,7 @@ fn off_keeps_nothing_and_clear_forgets() {
     assert_eq!(calls(&home).len(), 2);
     home.say(&["ledger", "clear"]);
     assert!(calls(&home).is_empty());
-    assert!(!page(&home).contains("alpha.f"));
+    assert!(!about_calls(&home).contains("alpha.f"));
 }
 
 #[test]
@@ -276,7 +282,6 @@ fn the_page_is_written_after_calls_also_for_the_last_of_a_quick_series() {
     paste(&home, JSON.as_bytes());
     paste(&home, JSON.as_bytes());
     wait_for(|| page(&home).contains("\"Calls\">3<"), "the last call is missing on the page");
-    assert!(page(&home).contains("http-equiv=\"refresh\""));
     assert!(!page(&home).contains("<script") && !page(&home).contains("http://") && !page(&home).contains("https://"));
 }
 
@@ -352,4 +357,19 @@ fn a_folder_of_before_is_still_used_and_a_variable_wins() {
     home.write("home/.local/share/setsuzoku/log", "");
     let own = home.path("own");
     assert_eq!(used(&home, &[("SETSUZOKU_HOME", text(&own))]), ["own"]);
+}
+
+#[test]
+fn the_page_shows_each_way_with_its_state_and_the_command_that_changes_it() {
+    let home = Home::with(&tool("alpha", "tr -d ' \\n'", PASTE));
+    home.say(&["page"]);
+    let on = page(&home);
+    assert!(on.contains("id=\"on\"") && on.contains("setsuzoku switch alpha.f auto"), "{on}");
+    home.say(&["switch", "alpha.f", "off"]);
+    home.say(&["page"]);
+    let off = page(&home);
+    assert!(!off.contains("id=\"on\"") && off.contains("id=\"off\""), "{off}");
+    home.say(&["off"]);
+    home.say(&["page"]);
+    assert!(page(&home).contains("Everything is off now"));
 }

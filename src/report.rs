@@ -1,6 +1,9 @@
-//! The one page about the ledger: a single file with its own style, which loads nothing and renews itself.
+//! The one page of this program: its tools, and below them what the ledger counted. A single file with its own style,
+//! which loads nothing. It is written again after new calls, and a reload shows them.
 
+use crate::board::Board;
 use crate::ledger::{self, BYTES_TO_A_TOKEN, Call, End, Ledger, Sum};
+use crate::overview;
 use crate::store::Store;
 use crate::table::{Switch, Table};
 use crate::text::{NAME, Result, write_whole};
@@ -10,40 +13,23 @@ use std::path::PathBuf;
 
 const LAST: usize = 20;
 
-const STYLE: &str = "\
-:root{color-scheme:light dark;--back:#fff;--text:#17151a;--soft:#6d6873;--line:#ece8ee;--pink:#d6246e;\
---green:#137a3d;--yellow:#8a6100;--red:#c62828;--red-back:#fdeceb;--yellow-back:#fdf5df}\
-@media (prefers-color-scheme:dark){:root{--back:#121114;--text:#f2eff4;--soft:#a39dab;--line:#2b282f;--pink:#ff5c9d;\
---green:#57cf85;--yellow:#e8bb4a;--red:#ff7a72;--red-back:#361a1a;--yellow-back:#322812}}\
-body{margin:0 auto;max-width:64rem;padding:1.25rem;background:var(--back);color:var(--text);\
-font:15px/1.5 system-ui,sans-serif}\
-h1{font-size:1rem;margin:0;color:var(--pink)}h2{font-size:1rem;margin:2rem 0 .5rem}\
-p{margin:.25rem 0}.soft,small{color:var(--soft)}\
-.big{font-size:clamp(2.25rem,11vw,4rem);font-weight:700;line-height:1.1;margin:.75rem 0 0;color:var(--pink)}\
-table{width:100%;border-collapse:collapse}th,td{text-align:right;padding:.4rem .5rem;border-bottom:1px solid var(--line);\
-font-variant-numeric:tabular-nums}th{color:var(--soft);font-weight:500;font-size:.85rem}\
-th:first-child,td:first-child{text-align:left;overflow-wrap:anywhere}\
-.last th:nth-child(2),.last td:nth-child(2){text-align:left}\
-.good{color:var(--green)}.warn{color:var(--yellow)}.bad{color:var(--red)}\
-tr.warn-row{background:var(--yellow-back)}tr.bad-row{background:var(--red-back)}\
-tr.warn-row td,tr.bad-row td{color:var(--text)}tr.warn-row .warn,tr.warn-row .good{color:var(--yellow)}\
-tr.bad-row .bad{color:var(--red)}tr.warn-row .good{color:var(--green)}tr.bad-row .good{color:var(--green)}\
-@media (max-width:600px){thead{display:none}table,tbody,tr,td{display:block}\
-.last td:nth-child(2){text-align:right}tr{border:1px solid var(--line);border-radius:.5rem;margin:.5rem 0;padding:.35rem .6rem}\
-td{display:flex;justify-content:space-between;gap:1rem;border:0;padding:.1rem 0;text-align:right}\
-td::before{content:attr(data-label);color:var(--soft);text-align:left}\
-td:first-child{display:block;font-weight:600}td:first-child::before{content:none}}";
+const STYLE: &str = concat!(include_str!("look/fonts.css"), include_str!("look/page.css"));
 
 /// Writes the page in one step and says where it is.
 pub fn write(store: &Store) -> Result<PathBuf> {
     let place = store.root.join("page.html");
     let table = store.state().ok().and_then(|state| store.table_to_replace(&state));
-    let text = page(&ledger::read(&store.root), table.as_ref(), ledger::now(), ledger::is_off(store));
+    let mut top = String::new();
+    match Board::checked(store) {
+        Ok(board) => overview::write(&mut top, store, &board, &Board::to_add(store)),
+        Err(why) => top = format!("<p class=\"warn-note\">{}</p>\n", escaped(&why)),
+    }
+    let text = page(&top, &ledger::read(&store.root), table.as_ref(), ledger::now(), ledger::is_off(store));
     write_whole(&place, text.as_bytes())?;
     Ok(place)
 }
 
-fn page(kept: &Ledger, table: Option<&Table>, now: u64, off: bool) -> String {
+fn page(top: &str, kept: &Ledger, table: Option<&Table>, now: u64, off: bool) -> String {
     let (today, clock) = ledger::day_and_clock(now);
     let (ways, of_today) = (kept.ways(), kept.of_day(&today));
     let mut all = Sum::default();
@@ -54,21 +40,23 @@ fn page(kept: &Ledger, table: Option<&Table>, now: u64, off: bool) -> String {
     let mut text = format!(
         "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">\n\
          <meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n\
-         <meta http-equiv=\"refresh\" content=\"3\">\n<title>{NAME}: what got shorter</title>\n\
-         <style>{STYLE}</style></head><body>\n<h1>{NAME}</h1>\n\
-         <p class=\"soft\">Counted on this computer, never sent anywhere. Written {today} {clock}.</p>\n"
+         <title>{NAME}</title>\n\
+         <style>{STYLE}</style></head><body>\n{top}\
+         <section class=\"card use\" id=\"use\"><details><summary><h2>On this computer</h2>{}</summary>\n\
+         <p class=\"soft\">Counted here, never sent anywhere. Written {today} {clock}.</p>\n",
+        picture(&all)
     );
     if off {
         let _ = writeln!(text, "<p class=\"warn\">The ledger is off: new calls are not counted.</p>");
     }
     if all.calls() == 0 {
-        text += "<p>Nothing was counted yet.</p>\n</body></html>\n";
+        text += "<p>Nothing was counted yet.</p>\n</details></section></body></html>\n";
         return text;
     }
     let _ = writeln!(
         text,
-        "<p class=\"big {}\">{} bytes</p>\n<p>made shorter today ({today})</p>\n\
-         <p><strong>{} bytes in all</strong>, from {} to {} bytes.</p>\n\
+        "<p class=\"total\"><strong class=\"{}\">{} bytes shorter today</strong> \
+         <strong>{} bytes in all</strong> <span>from {} to {} bytes</span></p>\n\
          <p class=\"soft\">About {} tokens in all. This is an estimate ({BYTES_TO_A_TOKEN} bytes to a token), \
          not a count.</p>",
         if saved(&of_today).starts_with('-') { "bad" } else { "" },
@@ -96,8 +84,24 @@ fn page(kept: &Ledger, table: Option<&Table>, now: u64, off: bool) -> String {
     ways_of(&mut text, &ways);
     measured(&mut text, &ways, table);
     last(&mut text, &kept.calls);
-    text += "</body></html>\n";
+    text += "</details></section></body></html>\n";
     text
+}
+
+/// The two bars of everything that was counted, and the change.
+fn picture(all: &Sum) -> String {
+    if all.before == 0 {
+        return "<span class=\"badge\">nothing yet</span>".into();
+    }
+    let whole = all.before.max(all.after) as f64 / 100.0;
+    let less = 100.0 - 100.0 * all.after as f64 / all.before as f64;
+    format!(
+        "<span class=\"bars\"><i style=\"width:{:.0}%\"></i><i style=\"width:{:.0}%\"></i></span><span class=\"badge\">{:.0}% {}</span>",
+        all.before as f64 / whole,
+        all.after as f64 / whole,
+        less.abs(),
+        if less < 0.0 { "longer" } else { "shorter" }
+    )
 }
 
 /// Bytes that are less to read. A minus says that there is more to read.
@@ -109,7 +113,7 @@ fn saved(sum: &Sum) -> String {
 }
 
 fn ways_of(text: &mut String, ways: &BTreeMap<&str, Sum>) {
-    *text += "<h2>Each way</h2>\n<table><thead><tr><th>Way</th><th>Calls</th><th>Before</th><th>After</th>\
+    *text += "<div><h3>Each way</h3>\n<table><thead><tr><th>Way</th><th>Calls</th><th>Before</th><th>After</th>\
               <th>Change</th><th>Did not help</th></tr></thead><tbody>\n";
     for (way, sum) in ways {
         let failed = sum.of(End::Failed);
@@ -150,7 +154,7 @@ fn ways_of(text: &mut String, ways: &BTreeMap<&str, Sum>) {
             number(sum.calls()),
         );
     }
-    *text += "</tbody></table>\n";
+    *text += "</tbody></table></div>\n";
 }
 
 fn change(before: u64, after: u64) -> String {
@@ -189,8 +193,8 @@ fn measured(text: &mut String, ways: &BTreeMap<&str, Sum>, table: Option<&Table>
         let invented = if table.invented { " This table is invented and proves nothing." } else { "" };
         let _ = writeln!(
             text,
-            "<h2>In whole jobs our tests measured</h2>\n<p class=\"soft\">From the table in use, not from the calls \
-             on this computer.{invented}</p>\n{rows}"
+            "<div><h3>In whole jobs our tests measured</h3>\n<p class=\"soft\">From the table in use, not from the calls \
+             on this computer.{invented}</p>\n{rows}</div>"
         );
     }
 }
@@ -199,7 +203,7 @@ fn last(text: &mut String, calls: &[Call]) {
     if calls.is_empty() {
         return;
     }
-    *text += "<h2>Last calls</h2>\n<table class=\"last\"><thead><tr><th>When</th><th>Way</th><th>Before</th><th>After</th>\
+    *text += "<div><h3>Last calls</h3>\n<table class=\"last\"><thead><tr><th>When</th><th>Way</th><th>Before</th><th>After</th>\
               <th>Result</th><th>Took</th></tr></thead><tbody>\n";
     for call in calls.iter().rev().take(LAST) {
         let (day, clock) = ledger::day_and_clock(call.time);
@@ -226,7 +230,7 @@ fn last(text: &mut String, calls: &[Call]) {
             size(call.after),
         );
     }
-    *text += "</tbody></table>\n";
+    *text += "</tbody></table></div>\n";
 }
 
 fn bytes(n: u64) -> String {
@@ -246,6 +250,6 @@ pub fn number(n: u64) -> String {
     text
 }
 
-fn escaped(text: &str) -> String {
+pub fn escaped(text: &str) -> String {
     text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
 }

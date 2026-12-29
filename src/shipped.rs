@@ -27,6 +27,13 @@ pub fn table(store: &Store) -> Result<String> {
     place.to_str().map(String::from).ok_or("the path of the table is not plain text".into())
 }
 
+/// The descriptions of all tools that came with this program.
+pub fn units(store: &Store) -> Vec<PathBuf> {
+    let files = folder(store).and_then(|folder| std::fs::read_dir(folder.join("units")).map_err(|e| e.to_string()));
+    let places = files.into_iter().flatten().flatten().map(|file| file.path());
+    places.filter(|place| place.extension().is_some_and(|end| end == "toml")).collect()
+}
+
 /// The file that a person names, or for a plain name such as `jq` the description that came with this program.
 pub fn description(store: &Store, named: &str) -> Result<PathBuf> {
     if named.contains(['/', '.']) || Path::new(named).exists() {

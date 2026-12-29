@@ -1,6 +1,6 @@
 //! What a key or a click does. Every change goes through the same words as the command line, in a thread of its own.
 
-use super::model::{Board, Form, Group, Row};
+use crate::board::{Board, Form, Group, Row};
 use crate::store::Store;
 use crate::table::Table;
 use crate::text::Result;

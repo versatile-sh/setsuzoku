@@ -1,7 +1,7 @@
 //! Draws the screen. Black, white and the pink of the mark; green, yellow and red are for results only.
 
 use super::app::{App, Mode, Order, Zone};
-use super::model::{Form, Group, Row};
+use crate::board::{Form, Group, Row};
 use crate::text::NAME;
 use ratatui::Frame;
 use ratatui::crossterm::event::KeyCode;

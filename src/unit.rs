@@ -298,7 +298,6 @@ impl Unit {
     }
 
     /// Whether it is a way of our own: it calls only programs of the computer, or its download is from our repository.
-    #[cfg(screen)]
     pub fn is_ours(&self) -> bool {
         let repository = concat!(env!("CARGO_PKG_REPOSITORY"), "/");
         self.source.kind == "none" || self.source.url.starts_with(repository)

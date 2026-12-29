@@ -265,7 +265,6 @@ impl Store {
     }
 
     /// The manifest of every installed unit, without a look at its files.
-    #[cfg(screen)]
     pub fn manifests(&self) -> Vec<(String, Result<Unit>)> {
         self.folders(|folder| Unit::read(&folder.join("unit.toml")))
     }
@@ -344,7 +343,6 @@ impl Store {
     }
 
     /// As `is_stale`, for a status that was read before.
-    #[cfg(screen)]
     pub fn is_stale_for(&self, table: Option<&Table>, status: &[Status]) -> bool {
         let plan = || plan_of(table, status);
         self.current_plan().is_some_and(|name| plan().is_ok_and(|text| hash(&text) != name))
@@ -370,7 +368,6 @@ fn plan_of(table: Option<&Table>, status: &[Status]) -> Result<Vec<u8>> {
 }
 
 /// What the table and the switches say, before any program is looked at. It tells what a key may still change.
-#[cfg(screen)]
 pub fn promised(units: &[(String, Result<Unit>)], table: Option<&Table>, state: &State) -> Vec<Status> {
     decide(units, table, state, |_, unit| unit.functions.iter().map(|entry| unit.shape(entry)).collect())
 }

@@ -1,7 +1,6 @@
 //! The screen: a second face of the commands. Without its folder or its feature the program builds as before.\n//! No hook loads it.
 
 mod app;
-mod model;
 #[cfg(test)]
 mod tests;
 mod view;
