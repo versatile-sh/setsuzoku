@@ -65,6 +65,11 @@ impl Status {
         self.function.as_ref().is_some_and(|f| f.way == Way::Start)
     }
 
+    /// Whether the way takes only pages with form fields. Beside it, another way takes all other pages.
+    pub fn keeps_fields(&self) -> bool {
+        self.function.as_ref().is_some_and(|f| f.form_fields)
+    }
+
     pub fn is_for_paste(&self) -> bool {
         self.function.as_ref().is_some_and(|f| f.way == Way::Paste)
     }
@@ -495,7 +500,8 @@ fn keep_the_shorter(all: &mut [Status], mut of_policy: Vec<(usize, bool)>) {
     }
 }
 
-/// Two functions that could answer the same command disturb each other, so neither of them is used.
+/// Two functions that could answer the same command disturb each other, so neither of them is used. A way for pasted
+/// pages that keeps form fields and one that does not split the pages between them.
 fn settle_conflicts(all: &mut [Status]) {
     let on: Vec<usize> = (0..all.len()).filter(|i| all[*i].on).collect();
     for (place, a) in on.iter().enumerate() {
@@ -535,7 +541,9 @@ fn overlap(a: &Function, b: &Function) -> bool {
         return a.way == b.way;
     }
     if a.way == Way::Paste || b.way == Way::Paste {
-        return a.way == b.way && a.output.map(|(kind, ..)| kind) == b.output.map(|(kind, ..)| kind);
+        return a.way == b.way
+            && a.form_fields == b.form_fields
+            && a.output.map(|(kind, ..)| kind) == b.output.map(|(kind, ..)| kind);
     }
     let shared = a.command.len().min(b.command.len());
     let ends = |x: &Vec<u8>, y: &Vec<u8>| x.ends_with(y) || y.ends_with(x);
@@ -595,7 +603,7 @@ pub fn print(table: &str, functions: &[Function]) -> Vec<u8> {
             let kind: &[u8] = match kind {
                 plan::Kind::Json => b"json",
                 plan::Kind::Html => b"html",
-                plan::Kind::Text | plan::Kind::JavaScript => b"text",
+                plan::Kind::Text | plan::Kind::JavaScript | plan::Kind::Log => b"text",
             };
             line("output", &[kind, least.to_string().as_bytes(), most.to_string().as_bytes()]);
         }

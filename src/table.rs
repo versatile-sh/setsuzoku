@@ -187,6 +187,17 @@ impl Tested {
 }
 
 impl Table {
+    /// What a tool was tested for, with the name of the test when two tests share the tool and the work.
+    pub fn work_of(&self, one: &Tested) -> String {
+        let same = |other: &&Tested| other.tool == one.tool && other.function == one.function;
+        match one.id.rsplit_once('.') {
+            Some((test, _)) if self.tested.iter().filter(same).count() > 1 => {
+                format!("{} in the test {test}", one.function)
+            }
+            _ => one.function.clone(),
+        }
+    }
+
     pub fn load(path: &Path) -> Result<Table> {
         let text = std::fs::read_to_string(path).doing(format!("cannot read {}", path.display()))?;
         Table::parse(&text).doing(path.display())

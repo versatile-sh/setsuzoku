@@ -134,7 +134,7 @@ pub struct Entry {
     /// Built-in skills that a start lists by name only. Each can still be called.
     #[serde(default)]
     pub skills_by_name: Vec<String>,
-    /// What a person gives up. With it a way asks first, also after a win.
+    /// What a person gives up. With it a way asks first, also after a win. `{KIND}` stands for the count of a kind of loss.
     #[serde(default)]
     pub loss: String,
     #[serde(default = "ten_seconds")]
@@ -147,6 +147,12 @@ pub struct Entry {
     /// Why it stays off although its test was won, such as a way of calling it that nobody tested yet.
     #[serde(default)]
     pub waits: String,
+    /// Its answer to a pasted web page keeps what the form fields hold. A page with fields goes to such a way only.
+    #[serde(default)]
+    pub form_fields: bool,
+    /// Its program writes the addresses of a pasted web page anew. They are put back as the page wrote them.
+    #[serde(default)]
+    pub rewrites_addresses: bool,
 }
 
 /// Claude Code hands on at most so many letters of what a hook says.
@@ -485,6 +491,8 @@ impl Unit {
             call: Vec::new(),
             back: None,
             text: None,
+            form_fields: entry.form_fields,
+            rewrites_addresses: entry.rewrites_addresses,
         })
     }
 }
@@ -538,7 +546,8 @@ impl Entry {
             "html" => Kind::Html,
             "text" => Kind::Text,
             "javascript" => Kind::JavaScript,
-            other => return Err(format!("{other}: an output is json, html, text or javascript")),
+            "log" => Kind::Log,
+            other => return Err(format!("{other}: an output is json, html, text, log or javascript")),
         };
         Ok(Some((kind, output.least, output.most)))
     }
@@ -615,11 +624,20 @@ impl Entry {
             Way::Paste if kind.is_none() => {
                 Err("a function for text that is handed over needs the kind and the size of the text".into())
             }
-            Way::Paste if matches!(kind, Some((Kind::Text, ..))) && self.back.is_empty() => {
-                Err("nobody can check a plain text that is handed over, so such a function needs a way back".into())
+            Way::Paste if matches!(kind, Some((Kind::Text | Kind::Log, ..))) && self.back.is_empty() => {
+                Err("nobody can check a plain text or a log that is handed over, so such a function needs a way back".into())
             }
             Way::Instead | Way::Filter | Way::Line if matches!(kind, Some((Kind::JavaScript, ..))) => {
                 Err("nobody can see that an output is JavaScript, so only a function for text that is handed over can ask for it".into())
+            }
+            Way::Instead | Way::Filter | Way::Line if matches!(kind, Some((Kind::Log, ..))) => {
+                Err("only a function for text that is handed over can ask for a log".into())
+            }
+            _ if self.form_fields && !(way == Way::Paste && matches!(kind, Some((Kind::Html, ..)))) => {
+                Err("only a function for a pasted web page can say that it keeps form fields".into())
+            }
+            _ if self.rewrites_addresses && !(way == Way::Paste && matches!(kind, Some((Kind::Html, ..)))) => {
+                Err("only a function for a pasted web page can say that it writes addresses anew".into())
             }
             _ => Ok(()),
         }

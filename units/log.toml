@@ -1,0 +1,23 @@
+unit = "log"
+version = "0.3.0"
+licence = "MIT"
+home = "https://github.com/versatile-sh/setsuzoku"
+files = ["log"]
+
+[source]
+kind = "file"
+url = "{release}/setsuzoku-log-linux-x86_64"
+hash = "ab140c74c2c51f83fbe3927ae3b44502b0c4db1db818a13917c82dbe9eaf8956"
+
+[[function]]
+name = "pasted-log"
+title = "a pasted log with each time once"
+what = "a log that you hand over, where a line says only what is new in its time and a repeated start has a name"
+loss = "{clock times in one piece} clock times, {name=value pairs in one piece} name=value pairs, {paths in one piece} paths and {network addresses in one piece} network addresses are cut in the middle, and Claude puts them together"
+category = "Data"
+way = "paste"
+output = { kind = "log", least = 3000, most = 30000 }
+call = ["{unit}/log"]
+back = ["{unit}/log", "--back"]
+same = "bytes"
+measured = { test = "work-pasted-log", side = "log" }

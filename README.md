@@ -115,6 +115,28 @@ setsuzoku: HTML, by html-to-markdown.pasted-page: 69% shorter, 63245 to 19447 by
 
 The percent in these lines is the length of your text. A whole job costs less by another number, which stands in the tables above. `setsuzoku accept --not html-to-markdown.pasted-page` takes the yes back.
 
+**Two ways for web pages, and the page decides.** A pasted page with a form field (a list, a text area, or an input that is not hidden, a button or a search by its type) goes only to `page.pasted-page`, our own form, which keeps what the fields hold. Every other page goes to `html-to-markdown.pasted-page` first. When no way that is on fits the page, you get it back as it was. `--by page.pasted-page` or `--by html-to-markdown` takes one way, whatever the page holds. `page.pasted-page` is off until you say yes to what it leaves out: `setsuzoku accept 'page.pasted-page: 13 of 1,134 paragraph starts are missing'`.
+
+- **Markdown** is good for reading text, tables and links. In a test on 27 pages of documentation, work from it cost 40% less than from the HTML, and 131 of 131 answers were right. In that test Claude could fetch the live page again when something was missing.
+- **Our form** is good for pages with fields. In the same test it cost 40% less, with 130 of 131 answers right.
+
+Then we asked about saved pages that could not be fetched again ([ai-tool-bench](https://github.com/versatile-sh/ai-tool-bench)):
+
+| Saved pages | From the HTML | From our form | From Markdown |
+| --- | ---: | ---: | ---: |
+| What fields, choices and links hold, 16 pages | 48 of 48 right | 46 of 48 right, 32% cheaper | 20 of 48 right, 35% cheaper |
+| What text and tables hold, 10 pages | 30 of 30 right | 28 of 30 right, 31% cheaper | 29 of 30 right, 35% cheaper |
+
+On form pages Markdown got clearly more answers wrong, so a page with fields never goes to it. Our form was not proven as good as the HTML there, and not worse either: the test is small.
+
+html-to-markdown writes some addresses anew, such as `%2F` for a `/` after the `?`, and a server may read that as another address. `paste` puts each address back as the page wrote it. Where it cannot tell which one that is, you get the page back as it was. The tests of whole jobs ran without this repair. On the 63 pages that show what Markdown leaves out, it changed no count: the 12 lost addresses stand in code blocks, which have no links.
+
+Our form is measured only for pasted pages; it is not offered as a command yet.
+
+The rule looks only at the tags of the page. On those 27 pages of documentation it takes 17 for pages with fields, because of search boxes and menu switches.
+
+**A pasted log** goes to `log.pasted-log`, our own form. **It waits for your yes.** It writes a time only as far as it is new, and gives a name to a start that many lines share. **Both cut texts in the middle,** and Claude has to put them together: 1,417 of 1,998 clock times with a part of a second, 387 of 1,013 `name=value` pairs, 66 of 244 paths and 14 of 129 network addresses. No word and no number is lost, and `paste` uses the form only after the program has made the same log again, byte for byte. In [the test](https://github.com/versatile-sh/ai-tool-bench/blob/main/results/work-pasted-log.md) with 24 logs of 24 server programs, 118 of 120 answers were right with it and 118 without it. Whole jobs cost 11% less. It saves no time: the first words came 14% later. Against [logzip](https://pypi.org/project/logzip/) no lower price is proven; logzip wrote some digits of one log away. The test had logs of 3 to 30 KB, so others stay as they are, and so does every text that is no log for certain: at least 3 of 5 lines need a time near their start.
+
 **From the clipboard:** copy, run `setsuzoku paste --clipboard`, paste. This was tested only with stand-ins for the clipboard, and never with a real one.
 
 </details>
@@ -194,17 +216,19 @@ Many tools promise to save tokens for AI coding agents; some do it only for one 
 `setsuzoku waiting` shows the line that turns one on.
 
 <!-- made: waiting -->
-| Text that you paste | Way | Whole jobs cost | A typical job | What it leaves out |
+| Text that you paste | Way | Whole jobs cost | A typical job | What it leaves out or changes |
 | --- | --- | ---: | ---: | --- |
 | a web page | `html-text.pasted-page` | **49% less** | 46% less | 567 of 568 link addresses, 4 of 48 titles and 37 of 1,002 paragraph starts |
 | a web page | `html-to-markdown.pasted-page` | **45% less** | 42% less | 12 of 568 link addresses and 8 of 1,002 paragraph starts |
+| a web page | `page.pasted-page` | **41% less** | 40% less | 13 of 1,134 paragraph starts |
 | a JavaScript file | `esbuild.pasted-js` | **25% less** | 25% less | 500 of 533 comment starts, 31 of 115 function names, 44 of 1,543 text starts and 6 of 225 member names |
+| a log | `log.pasted-log` | **11% less** | 11% less | 1,417 of 1,998 clock times, 387 of 1,013 name=value pairs, 66 of 244 paths and 14 of 129 network addresses are cut in the middle, and Claude puts them together |
 <!-- /made -->
 
 </details>
 
 <!-- made: counts -->
-**4** on · **6** ask you first · **11** wait for a last proof · **47** left alone
+**4** on · **7** ask you first · **17** wait for a last proof · **44** left alone
 <!-- /made -->
 
 <details>
@@ -214,18 +238,19 @@ Many tools promise to save tokens for AI coding agents; some do it only for one 
 | Today | Why | Which |
 | --- | --- | --- |
 | **On** | proven | pasted JSON as tables, nothing lost; jq on pasted JSON; Graphify for "how does this reach that?"; Graphify for "what breaks when this changes?" |
-| **Asks you first** | it leaves something out, and whole jobs were still cheaper and as good | a web page as plain text; a pasted web page as plain text; html-to-markdown on a web page; html-to-markdown on a pasted web page; esbuild on pasted JavaScript; Claude Code with only Bash, Edit, Read and Write |
+| **Asks you first** | it leaves something out, and whole jobs were still cheaper and as good | a web page as plain text; a pasted web page as plain text; html-to-markdown on a pasted web page; a pasted web page without its markup, texts and addresses kept; a pasted log with each time once; esbuild on pasted JavaScript; Claude Code with only Bash, Edit, Read and Write |
 | **Waits for a last proof** | proven on the command, and not in whole jobs | jq on a JSON file; `find` with short paths; a short `git log`; a short `git show`; a short `git status`; a short `wc -l` |
-|  | Claude reads it as well, and no saving in whole jobs is proven | `git blame` with each commit once; `git diff` with sign and line number once for each block; `git show` with sign and line number once for each block; `find` with each folder once; `ls` with names beside each other |
-| **Left alone** | it loses something | ast-grep on a Python file; esbuild on a JavaScript file; esbuild on a JavaScript file (only spacing and comments); the sentence "Follow YAGNI principles, and prefer one-liner solutions"; rtk for `find`; rtk for `git diff`; rtk for `git log`; rtk for `git show`; rtk for `ls` |
-|  | no saving is proven | yq 4.55.1 to read a JSON file (42% more to read); Graphify for "who calls this?"; codemod 2.2.1 to make the same change in many places (whole jobs cost 4% more); comby 1.9.0 to make the same change in many places (whole jobs cost 18% more); serena 2.1.0 to find who calls a function (whole jobs cost 18% more); tokensave 7.19.1 to find who calls a function (whole jobs cost 34% more); serena 2.1.0 to ask how a code base hangs together (whole jobs cost 21% more); tokensave 7.19.1 to ask how a code base hangs together (whole jobs cost 26% more); the skill caveman (whole jobs cost 3% more); the skill ponytail (3% off whole jobs can be luck); difftastic for `git diff` in two columns (56% more to read); difftastic for `git diff` in one column (34% more to read); rtk for `diff` (the output is as long); rtk for `grep` (15% less to read can be luck); rtk for `cat` (the output is as long) |
+|  | Claude reads it as well, and no saving in whole jobs is proven | `git blame` with each commit once; `git diff` with sign and line number once for each block; `git show` with sign and line number once for each block; `git log` with one line above each message; short forms in a line of several commands; `find` with each folder once; `ls` with names beside each other; `git ls-files` with each folder once; `git grep` with each path once; `grep` with each path once; `rg` with each path once |
+| **Left alone** | it leaves something out, and whole jobs were still cheaper and as good | flavors-page 1.0.0 to read a web page; flavors-log 1.0.0 to read a log |
+|  | proven on the command, and not in whole jobs | yq 4.55.1 to read a JSON file in the test json-in-projects |
+|  | it loses something | html-to-markdown on a web page; ast-grep on a Python file; esbuild on a JavaScript file; esbuild on a JavaScript file (only spacing and comments); the sentence "Follow YAGNI principles, and prefer one-liner solutions"; rtk for `find`; rtk for `git diff`; rtk for `git log`; rtk for `git show`; rtk for `ls` |
+|  | no saving is proven | yq 4.55.1 to read a JSON file in the test toon-json (42% more to read); Graphify for "who calls this?"; codemod 2.2.1 to make the same change in many places (whole jobs cost 4% more); comby 1.9.0 to make the same change in many places (whole jobs cost 18% more); serena 2.1.0 to find who calls a function (whole jobs cost 18% more); tokensave 7.19.1 to find who calls a function (whole jobs cost 34% more); serena 2.1.0 to ask how a code base hangs together (whole jobs cost 21% more); tokensave 7.19.1 to ask how a code base hangs together (whole jobs cost 26% more); the skill caveman (whole jobs cost 3% more); the skill ponytail (3% off whole jobs can be luck); difftastic for `git diff` in two columns (56% more to read); difftastic for `git diff` in one column (34% more to read); rtk for `diff` (the output is as long); rtk for `grep` (15% less to read can be luck); rtk for `cat` (the output is as long) |
 |  | it is not proven to remember better | ai-memory 3.8.1 to remember what an earlier session learned |
 |  | it makes whole jobs worse | yek 0.26.0 to read a whole folder |
-|  | whole jobs do not exclude a loss | rtk for `wc -l` |
-|  | our own way, and fewer whole jobs were right with it | Claude Code without four unused tools, and its own skills listed by name |
+|  | whole jobs do not exclude a loss | Claude Code without four unused tools, and its own skills listed by name; rtk for `wc -l` |
 |  | a simpler way is as good | TOON for a JSON file; TOON for pasted JSON; rtk for `git status` |
 |  | its win could be luck | a short `git diff`; `git grep` for `grep -rn`; a short `ls -R` |
-|  | not tested | a web page without its markup, texts and addresses kept; a pasted web page without its markup, texts and addresses kept; the skill megacave; the skill ultracave; `wc -l` without the column; `git log` with one line above each message; short forms in a line of several commands; `git ls-files` with each folder once; rtk for `git branch`; `git grep` with each path once; `grep` with each path once; `rg` with each path once; `git status --short` with each folder once |
+|  | not tested | a web page without its markup, texts and addresses kept; the skill megacave; the skill ultracave; `wc -l` without the column; rtk for `git branch`; `git status --short` with each folder once |
 <!-- /made -->
 
 In brackets stands what the test measured. `setsuzoku list` says the same for the tools that you have, with the short names that the commands need. [All results, also the bad ones](docs/TABLES.md).
@@ -398,7 +423,7 @@ With a script of your own, add the line `setsuzoku gain --line` at its end. It p
   <img src="docs/assets/section-add-a-tool-light.svg" alt="Add a tool" width="100%">
 </picture>
 
-A tool is one text file in `units/`. It says where the tool comes from, its SHA-256, its licence, and for each function the command, the flags and the call. [`units/jq.toml`](units/jq.toml) is a short example. The line `title` is the name for people. The line `category` says what the person is doing, such as `Web page` or `Command output`, and `setsuzoku list` is sorted by it. The line `measured` names the test in the benchmark, and without a test the tool stays off. A function for the start of a session can name a file with its words, `text = "FILE"`, in place of a call. A function that reads a text can name a call that makes the original again, `back = [...]`; Setsuzoku runs it each time, and when one byte differs you get the original. For JSON, `same = "json"` lets the spacing differ and nothing else.
+A tool is one text file in `units/`. It says where the tool comes from, its SHA-256, its licence, and for each function the command, the flags and the call. [`units/jq.toml`](units/jq.toml) is a short example. The line `title` is the name for people. The line `category` says what the person is doing, such as `Web page` or `Command output`, and `setsuzoku list` is sorted by it. The line `measured` names the test in the benchmark, and without a test the tool stays off. A function for the start of a session can name a file with its words, `text = "FILE"`, in place of a call. A function that reads a text can name a call that makes the original again, `back = [...]`; Setsuzoku runs it each time, and when one byte differs you get the original. For JSON, `same = "json"` lets the spacing differ and nothing else. A way for a pasted web page that keeps what form fields hold says `form_fields = true`; a page with fields goes to such a way only.
 
 <p align="center">
   <picture>

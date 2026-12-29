@@ -51,7 +51,7 @@ impl Category {
     pub fn of_work(function: &str) -> Option<Category> {
         Some(match function.strip_suffix(", pasted").unwrap_or(function) {
             "read a web page" => Category::WebPage,
-            "read a JSON file" => Category::Data,
+            "read a JSON file" | "read a log" => Category::Data,
             "read a JavaScript file"
             | "see what a Python file holds"
             | "read a whole folder"

@@ -20,3 +20,4 @@ flags = ["--", "-m", "-o", "-d", "-c", "--cached", "--modified", "--others", "--
 output = { kind = "text", least = 60, most = 200000 }
 call = ["{unit}/paths"]
 back = ["{unit}/paths", "--back"]
+read = { test = "new-forms" }

@@ -2,12 +2,14 @@
 #![cfg_attr(not(test), no_main)]
 #![cfg_attr(test, allow(dead_code))]
 
+mod address;
 mod category;
 mod claude;
 mod clipboard;
 mod evidence;
 mod gain;
 mod ledger;
+mod log;
 mod map;
 mod page;
 mod paste;
@@ -61,7 +63,8 @@ Text that you hand over
   paste [FILE]                prints a web page, JSON, JavaScript or a log shorter, if whole jobs with such a pasted text were
                               proven cheaper and as good; else byte for byte as it was. Without FILE it reads the standard input
   paste --clipboard           the same with the text in your clipboard
-  ... --as KIND               says what the text is, when its name does not: html, json, js, ts or text
+  ... --as KIND               says what the text is, when its name does not: html, json, log, js, ts or text
+  ... --by WAY                takes this way, whatever the page holds: a way such as page.pasted-page, or its tool
 
 Tools
   unit add FILE [--from PATH] install a tool from its description; its download is checked by its hash.
@@ -332,7 +335,7 @@ fn tested(store: &Store) -> Result<String> {
     if table.tested.is_empty() {
         return Ok("The table names no tool that is not installed here.\n".into());
     }
-    let told = |t: &Tested| format!("{} for: {}\n    {}\n    {}\n", t.tool, t.function, t.verdict(), t.why);
+    let told = |t: &Tested| format!("{} for: {}\n    {}\n    {}\n", t.tool, table.work_of(t), t.verdict(), t.why);
     let all: Vec<String> = table.tested.iter().map(told).collect();
     Ok(format!("Not installed here, so nothing calls them:\n\n{}", all.join("\n")))
 }
@@ -519,7 +522,7 @@ fn waiting(store: &Store) -> Result<String> {
     if all.is_empty() {
         return Ok(text + "Nothing waits for your yes.\n");
     }
-    text += "These ways made whole jobs cheaper, and each leaves something out. None runs before you say yes.\n";
+    text += "These ways made whole jobs cheaper, and each leaves something out or changes it. None runs before you say yes.\n";
     let mut before = None;
     for (s, o) in all.iter().filter_map(|s| Some((s, s.offer.as_ref()?))) {
         let [total, typical] = o.change.in_words();
@@ -529,7 +532,7 @@ fn waiting(store: &Store) -> Result<String> {
         before = Some(&o.function);
         text += &format!("\n  {}  {}\n", s.id, s.what);
         for (name, says) in [
-            ("leaves out", left_out(&o.loss)),
+            (if left_out(&o.loss) == o.loss { "changes" } else { "leaves out" }, left_out(&o.loss)),
             (
                 "price",
                 format!("whole jobs cost {total}, a typical one {typical}, in {} independent examples", o.examples),
@@ -542,7 +545,14 @@ fn waiting(store: &Store) -> Result<String> {
             text += &format!("    {name:<12}{says}\n");
         }
     }
-    Ok(text + "\nNobody measured the price of other jobs. Of two ways for the same thing, only one can be on.\n")
+    let split = match all.iter().any(Status::keeps_fields) {
+        true => " A way for pasted pages with form fields and one for the other pages can both be on.",
+        false => "",
+    };
+    Ok(text
+        + "\nNobody measured the price of other jobs. Of two ways for the same thing, only one can be on."
+        + split
+        + "\n")
 }
 
 fn left_out(loss: &str) -> String {
@@ -573,7 +583,10 @@ fn accept(store: &Store, line: &str) -> Result<String> {
     if said != offer.loss {
         return Err(format!("these are not the words of its loss. The whole line is:\n  {}", offer.yes(id)));
     }
-    let same = |s: &&Status| s.id != id && s.on && s.offer.as_ref().is_some_and(|o| o.function == offer.function);
+    let other_pages = |s: &Status| s.keeps_fields() != found.keeps_fields();
+    let same = |s: &&Status| {
+        s.id != id && s.on && !other_pages(s) && s.offer.as_ref().is_some_and(|o| o.function == offer.function)
+    };
     if let Some(other) = all.iter().find(same) {
         return Err(format!("{0} is on for the same thing. Take it back first: {NAME} accept --not {0}", other.id));
     }

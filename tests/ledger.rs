@@ -180,9 +180,8 @@ fn older_lines_are_added_up_and_the_totals_stay_also_with_writers_at_the_same_ti
         assert!(child.wait_with_output().unwrap().status.success());
     }
     let size = || std::fs::metadata(ledger(&home)).unwrap().len();
-    wait_for(|| size() < 1 << 20, "the older lines are not added up");
     let want = [2 * count + 40, 200 * count + 40 * JSON.len() as u64, 160 * count + 40 * SHORT.len() as u64];
-    assert_eq!(totals(&home), want);
+    wait_for(|| size() < 1 << 20 && totals(&home) == want, "the older lines are not added up, or one is lost");
     let number = |line: &[String], place: usize| line.get(place).map_or(0, |n| n.parse::<u64>().unwrap());
     let avoided: u64 = calls(&home)
         .iter()
@@ -195,6 +194,38 @@ fn older_lines_are_added_up_and_the_totals_stay_also_with_writers_at_the_same_ti
     let kept = calls(&home);
     assert!(kept.iter().filter(|line| line[0] == "day").count() >= 40);
     assert!(kept.iter().rev().take(20).all(|line| line[0] != "day"));
+}
+
+#[test]
+fn a_line_is_kept_also_when_the_lock_is_held_for_long() {
+    let home = Home::with(&tool("alpha", "tr -d ' \\n'", PASTE));
+    paste(&home, JSON.as_bytes());
+    let held = std::fs::File::open(home.path("store/ledger.lock")).unwrap();
+    held.lock().unwrap();
+    let started = Instant::now();
+    assert_eq!(paste(&home, JSON.as_bytes()).stdout, SHORT.as_bytes());
+    assert!(started.elapsed() < Duration::from_secs(2), "a held lock holds the call");
+    assert_eq!(totals(&home)[0], 2);
+}
+
+#[test]
+fn a_line_that_is_still_being_written_stays_whole_when_older_lines_are_added_up() {
+    let home = Home::with(&tool("alpha", "tr -d ' \\n'", PASTE));
+    let mut lines = String::new();
+    while lines.len() <= (1 << 20) + 1000 {
+        lines += "1700000000\talpha.f\t100\t60\tshorter\t7\n";
+    }
+    home.write("store/ledger.tsv", &lines);
+    home.write("store/page.html", "a page that was written this moment");
+    paste(&home, JSON.as_bytes());
+    let mut file = std::fs::OpenOptions::new().append(true).open(ledger(&home)).unwrap();
+    write!(file, "1700000001\talpha.f\t100\t60\tshorter\t2").unwrap();
+    let size = || std::fs::metadata(ledger(&home)).unwrap().len();
+    wait_for(|| size() < 1 << 20, "the older lines are not added up");
+    let mut file = std::fs::OpenOptions::new().append(true).open(ledger(&home)).unwrap();
+    writeln!(file, "5").unwrap();
+    let text = std::fs::read_to_string(ledger(&home)).unwrap();
+    assert!(text.ends_with("\n1700000001\talpha.f\t100\t60\tshorter\t25\n"), "{:?}", &text[text.len() - 120..]);
 }
 
 #[test]

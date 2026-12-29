@@ -132,7 +132,7 @@ pub fn of(table: &Table) -> Short {
             ALONE,
             Entry {
                 id: if twice(&t.tool) { t.id.clone() } else { t.tool.clone() },
-                name: format!("{} to {}", t.tool, t.function),
+                name: format!("{} to {}", t.tool, table.work_of(t)),
                 category: t.category,
                 about,
                 why,

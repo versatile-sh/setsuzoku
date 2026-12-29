@@ -143,9 +143,9 @@ fn nothing_is_guessed_about_a_text() {
     let home = proven();
     let script = home.write("work/part.js", "let one = 1;\n");
     unchanged(&home, &[], b"let one = 1;\n", "add --as js");
-    unchanged(&home, &[], b"", "not plainly HTML or JSON");
-    unchanged(&home, &[], b"\xff\xfe\0broken\r\n", "not plainly HTML or JSON");
-    unchanged(&home, &[], b"{ \"half\": [ 1, 2, 3 ", "not plainly HTML or JSON");
+    unchanged(&home, &[], b"", "not plainly HTML, JSON or a log");
+    unchanged(&home, &[], b"\xff\xfe\0broken\r\n", "not plainly HTML, JSON or a log");
+    unchanged(&home, &[], b"{ \"half\": [ 1, 2, 3 ", "not plainly HTML, JSON or a log");
     unchanged(&home, &["--as", "json"], b"{ \"half\": [ 1, 2, 3 ", "no whole and valid JSON");
     unchanged(&home, &["--as", "text"], b"one\ntwo\n", "this is text, and no way for it is installed");
     unchanged(&home, &["--as", "ts"], b"let one: number = 1;", "no test measured TypeScript");
@@ -324,4 +324,193 @@ fn of_two_ways_that_one_test_compared_the_winner_goes_first_and_neither_is_lost(
     home.say(&["switch", "zeta.f", "off"]);
     let (_, line) = said(&hand_over(&home, &[], small.as_bytes()));
     assert!(line.contains("JSON, by alpha.f: "), "{line}");
+}
+
+const PAGE: &str = "way = \"paste\"\noutput = { kind = \"html\", least = 1, most = 100000 }\ncall = [\"{unit}/tool\"]";
+
+fn page(body: &str) -> String {
+    format!("<!doctype html><html><head><title>A page of an invented shop</title></head><body>{body}</body></html>")
+}
+
+fn two_ways_for_pages() -> Home {
+    let home = Home::new();
+    let keeper = format!("{PAGE}\nform_fields = true");
+    home.install(&Tool { name: "keeper", script: "cat >/dev/null; echo kept", entry: &keeper }, "1.0");
+    home.install(&Tool { name: "plainer", script: "cat >/dev/null; echo plain", entry: PAGE }, "1.0");
+    for way in ["keeper.f", "plainer.f"] {
+        home.say(&["switch", way, "on"]);
+    }
+    home
+}
+
+#[test]
+fn a_page_with_form_fields_goes_to_the_way_that_keeps_what_they_hold() {
+    let home = two_ways_for_pages();
+    for body in [
+        "<input value='7'>",
+        "<INPUT TYPE=\"checkbox\" checked>",
+        "<input title='a > b' type=text>",
+        "<select><option selected>2</option></select>",
+        "<p>x</p><textarea\n>words</textarea>",
+    ] {
+        assert_eq!(said(&hand_over(&home, &[], page(body).as_bytes())).0, "kept\n", "{body}");
+    }
+}
+
+#[test]
+fn a_page_without_form_fields_goes_to_the_other_way() {
+    let home = two_ways_for_pages();
+    for body in [
+        "<p>No field here, and an inputless word.</p>",
+        "<input type=hidden value=1><input type=\"submit\"><input type='button'><button>Go</button>",
+        "<input type=search placeholder=Find><input type=image><input type=reset>",
+        "<!-- <select></select> --><script>w('<input>')</script><style>/* <textarea> */</style>",
+        "<selection></selection>",
+    ] {
+        assert_eq!(said(&hand_over(&home, &[], page(body).as_bytes())).0, "plain\n", "{body}");
+    }
+}
+
+#[test]
+fn a_person_can_force_either_way() {
+    let home = two_ways_for_pages();
+    let (form, text) = (page("<input value=7>"), page("<p>words</p>"));
+    for (words, given, got) in [
+        (["--by", "plainer"], &form, "plain\n"),
+        (["--by", "plainer.f"], &form, "plain\n"),
+        (["--by", "keeper"], &text, "kept\n"),
+    ] {
+        assert_eq!(said(&hand_over(&home, &words, given.as_bytes())).0, got, "{words:?}");
+    }
+    unchanged(&home, &["--by", "keep"], form.as_bytes(), "no way named keep is on for HTML");
+}
+
+#[test]
+fn a_log_and_both_page_ways_wait_for_a_yes_each_and_then_work_side_by_side() {
+    const LOG: &str = "way = \"paste\"\noutput = { kind = \"log\", least = 1, most = 100000 }\n\
+        call = [\"{unit}/tool\"]\nback = [\"{unit}/tool\", \"--back\"]\nsame = \"bytes\"";
+    let folds = "if [ \"${1-}\" = --back ]; then sed 's/^~/2026-12-29 10:00:00 INFO /'; \
+        else sed 's/^2026-12-29 10:00:00 INFO /~/'; fi";
+    let measured = |entry: &str, side: &str| format!("{entry}\nmeasured = {{ test = \"work\", side = \"{side}\" }}");
+    let entries = [
+        measured(&format!("{PAGE}\nform_fields = true"), "keeper"),
+        measured(PAGE, "plainer"),
+        measured(&format!("{LOG}\nloss = \"times are written in a short form\""), "folds"),
+    ];
+    let tools = [
+        Tool { name: "keeper", script: "cat >/dev/null; echo kept", entry: &entries[0] },
+        Tool { name: "plainer", script: "cat >/dev/null; echo plain", entry: &entries[1] },
+        Tool { name: "folds", script: folds, entry: &entries[2] },
+    ];
+    let home = Home::new();
+    let rows: Vec<Value> = tools
+        .iter()
+        .map(|tool| {
+            home.install(tool, "1.0");
+            let (_, script) = home.manifest(tool, "1.0");
+            let mut row = row("named_loss", &common::sum(&std::fs::read(script).unwrap()));
+            row["side"] = tool.name.into();
+            row["function"] =
+                if tool.name == "folds" { "read a log, pasted" } else { "read a web page, pasted" }.into();
+            row["change_pct"] = json!(-20.0);
+            row["total_change_pct"] = json!(-30.0);
+            row
+        })
+        .collect();
+    let file = json!({"schema": "ai-tool-bench-best/1", "version": "three", "kind": "invented", "from": "a test",
+        "choices": [], "pasted": rows});
+    home.say(&["update", text(&home.write("best.json", file.to_string())), "--invented"]);
+
+    let log: String = (0..9).map(|n| format!("2026-12-29 10:00:00 INFO request {n}\n")).collect();
+    let (form, words) = (page("<input value=7>"), page("<p>words</p>"));
+    let yes = "accept 'folds.f: times are written in a short form'";
+    unchanged(&home, &[], log.as_bytes(), yes);
+    unchanged(&home, &["--by", "folds"], log.as_bytes(), "no way named folds is on for a log");
+    unchanged(&home, &[], form.as_bytes(), "waits for your yes");
+    assert!(home.say(&["waiting"]).contains("    changes     times are written in a short form\n"));
+    assert!(home.refused(&["accept", "folds.f: 3 of 9 colours are missing"]).contains(yes));
+
+    home.say(&["accept", "folds.f: times are written in a short form"]);
+    unchanged(&home, &[], words.as_bytes(), "waits for your yes");
+    for way in ["keeper", "plainer"] {
+        home.say(&["accept", &format!("{way}.f: 3 of 9 colours are missing")]);
+    }
+    let short = log.replace("2026-12-29 10:00:00 INFO ", "~");
+    for (words, given, got) in [
+        (&[] as &[&str], &log, short.as_str()),
+        (&["--by", "folds.f"], &log, &short),
+        (&[], &form, "kept\n"),
+        (&[], &words, "plain\n"),
+        (&["--by", "keeper"], &words, "kept\n"),
+        (&["--by", "plainer.f"], &form, "plain\n"),
+    ] {
+        assert_eq!(said(&hand_over(&home, words, given.as_bytes())).0, got, "{words:?}");
+    }
+    unchanged(&home, &["--by", "keeper"], log.as_bytes(), "no way named keeper is on for a log");
+    unchanged(&home, &["--by", "folds"], form.as_bytes(), "no way named folds is on for HTML");
+
+    home.say(&["accept", "--not", "folds.f"]);
+    unchanged(&home, &[], log.as_bytes(), yes);
+    assert_eq!(said(&hand_over(&home, &[], words.as_bytes())).0, "plain\n", "the yes to a page stays");
+}
+
+#[test]
+fn a_form_page_stays_whole_when_no_way_that_keeps_the_fields_is_on() {
+    let home = two_ways_for_pages();
+    home.say(&["switch", "keeper.f", "off"]);
+    let form = page("<input value=7>");
+    unchanged(&home, &[], form.as_bytes(), "switch keeper.f on");
+    assert_eq!(said(&hand_over(&home, &[], page("<p>words</p>").as_bytes())).0, "plain\n");
+}
+
+fn rewriter(markdown: &str) -> Home {
+    let home = Home::new();
+    let entry = format!("{PAGE}\nrewrites_addresses = true");
+    let script = format!("cat >/dev/null; printf '%s\\n' '{markdown}'");
+    home.install(&Tool { name: "rewriter", script: &script, entry: &entry }, "1.0");
+    home.say(&["switch", "rewriter.f", "on"]);
+    home
+}
+
+#[test]
+fn each_address_comes_back_as_the_page_wrote_it() {
+    let home = rewriter(
+        "[a](https://a.example/x?next=%2Fy%2Fz&q=a%27) ![i](/i.png?v=1%2F2 \"t\") [b](/p_%28q%29) [c](https://a.example/plain)",
+    );
+    let given = page(concat!(
+        "<a href=\"https://a.example/x?next=/y/z&amp;q=a'\">a</a><img src='/i.png?v=1/2'>",
+        "<!-- <a href=/p_%28q%29> --><a href=/p_(q)>b</a><a href=\"https://a.example/plain\">c</a>"
+    ));
+    assert_eq!(
+        said(&hand_over(&home, &[], given.as_bytes())).0,
+        "[a](https://a.example/x?next=/y/z&q=a') ![i](/i.png?v=1/2 \"t\") [b](/p_(q)) [c](https://a.example/plain)\n"
+    );
+}
+
+#[test]
+fn two_spellings_of_one_address_are_told_apart_by_their_order() {
+    let home = rewriter("[a](/x%2Fy) [b](/x%2Fy)");
+    let given = page("<a href=\"/x%2Fy\">a</a><a href=\"/x/y\">b</a>");
+    assert_eq!(said(&hand_over(&home, &[], given.as_bytes())).0, "[a](/x%2Fy) [b](/x/y)\n");
+    let other = rewriter("[a](/x%2Fz) [b](/x%2Fz)");
+    let given = page("<a href=\"/x/z\">a</a><a href=\"/x%2fz\">b</a>");
+    assert_eq!(said(&hand_over(&other, &[], given.as_bytes())).0, "[a](/x/z) [b](/x%2fz)\n");
+}
+
+#[test]
+fn a_page_stays_whole_when_an_address_cannot_be_told_for_certain() {
+    for (markdown, body) in
+        [("[a](/x%2Fy)", "<a href=\"/x/y\">a</a><a href=\"/x%2fy\">b</a>"), ("[a](/x%2Fy)", "<p>no link here</p>")]
+    {
+        let home = rewriter(markdown);
+        unchanged(&home, &[], page(body).as_bytes(), "address");
+    }
+}
+
+#[test]
+fn code_and_addresses_that_markdown_cannot_hold_stay_as_converted() {
+    let markdown = "`[a](/x%2Fy)` [b](/a%20b)";
+    let home = rewriter(markdown);
+    let given = page("<code>[a](/x%2Fy)</code><a href=\"/x/y\">c</a><a href=\"/a b\">b</a>");
+    assert_eq!(said(&hand_over(&home, &[], given.as_bytes())).0, format!("{markdown}\n"));
 }

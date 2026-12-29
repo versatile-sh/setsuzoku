@@ -209,3 +209,32 @@ rtk is version 1.4.0, in a container without network, and got each line as its o
 **The time** of the whole hook, with all programs on, was 2.5 ms for a typical output and 7.1 ms at most for 95 of 100, against 0.8 ms and 2.1 ms with nothing on. That is one computer with Linux, with the files in memory.
 
 **Not proven:** that Claude answers as well from any of these forms, and that a whole job costs less. No test has asked. All six are off.
+
+## Logs, 2026-12-29
+
+One new program: `log`. No model took part. The plan and the SHA-256 of the program were written down first, then there was one run on logs that nobody had looked at:
+
+- **96 pasted logs**, one each from 96 people, out of 199,307 requests in [AgentLogs](https://huggingface.co/datasets/risenlab/agentlogs) (CC BY 4.0). Another 100 from other people served for the design.
+- **35 log files** of five public repositories, chosen by a rule, [with their commits](corpus/logs.tsv).
+
+The rival is [logzip](https://pypi.org/project/logzip/) 2.2.0 in a container without network, with its own explanation at the top. Tokens are o200k. **That is not the count of Claude.** "Typical" is the geometric mean. A log that a tool would make longer counts as it was.
+
+| Logs | Side | Typical | All tokens |
+|---|---|---:|---:|
+| 96 pasted, 381,937 tokens | **`log`** | **-32.0%** | **-31.5%** |
+| | `log --milliseconds` | -35.6% | -35.0% |
+| | logzip, two passes, does not come back the same | -24.0% | -30.4% |
+| | logzip `--lossless`, the original where it does not come back the same | -10.5% | -13.9% |
+| 35 files, 753,269 tokens | **`log`** | **-23.8%** | **-28.9%** |
+| | logzip, two passes, does not come back the same | -29.1% | -33.1% |
+| | logzip `--lossless`, the original where it does not come back the same | -17.8% | -9.0% |
+
+- **Every log came back byte for byte.** 113 of 131 got shorter and 18 stayed as they were, most of them because too few lines have a time.
+- **One limit was missed.** The plan asked for less than logzip in its best mode. That held for the pasted logs and not for the files. The lines with "the original where it does not come back the same" were added after the run.
+- **`logzip --lossless` did not give the same bytes back for 43 of the 131 logs.** For most it is line ends and colour codes. For 27 of the 279 logs of design and exam it is other characters too.
+- **A second reader,** written from the first line of the answer and knowledge of how a time looks, got the same bytes for 112 of the 113. The other one is a log with times like `22:15:35:11`, where `log` took `15:35:11` for the time. The way back was right there, but the short form read badly.
+- **That was repaired after the exam,** and four numbers with colons are no time any more. The logs of the exam did not change. Tried again on all 131, the program gives the same length as before for each of them except this one, which now stays as it was. So 112 get shorter, and the 35 files together lose 28.1% of their tokens where the table says 28.9%. The table shows the program before the repair.
+- `rtk log` makes a summary: 92.9% fewer tokens for the pasted logs, and most lines are gone.
+- **The time** of one call was 1.0 ms for a typical log and 8.5 ms at most.
+
+**Not proven by this exam:** that Claude answers as well from this form, and that a whole job costs less. [A later test](https://github.com/versatile-sh/ai-tool-bench/blob/main/results/work-pasted-log.md) asked Claude about 24 other logs: whole jobs cost 11% less, and as many answers were right.

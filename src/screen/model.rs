@@ -430,7 +430,7 @@ fn called(status: &Status, unit: &Unit, entry: &Entry) -> (Form, String, String)
     let command = match taken.strip_prefix("pasted ") {
         Some("json") => "paste JSON".into(),
         Some("html") => "paste web page".into(),
-        Some("text") => "paste a log or a text".into(),
+        Some("log") => "paste a log".into(),
         Some("javascript") => "paste JavaScript".into(),
         Some(other) => format!("paste {other}"),
         None if taken.is_empty() => return (Form::Session, "at session start".into(), runs),
