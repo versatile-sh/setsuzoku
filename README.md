@@ -209,6 +209,15 @@ Many tools promise to save tokens for AI coding agents; some do it only for one 
 
 </details>
 
+<p align="center">
+  <picture>
+    <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/assets/diagram-system-phone-dark.svg">
+    <source media="(max-width: 600px)" srcset="docs/assets/diagram-system-phone-light.svg">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/diagram-system-dark.svg">
+    <img src="docs/assets/diagram-system-light.svg" alt="How Setsuzoku works. A file in units/ describes one tool: its source, hash, licence and call. ai-tool-bench publishes results, and the command table make turns both into one table that says on or off and can never hold a command. Every command of your agent and every text that you hand to setsuzoku paste meets this table. When one way fits and it is on, the original tool runs. When none is on, or the tool fails, is too slow or saves nothing, you get what you would have got without it." width="100%">
+  </picture>
+</p>
+
 <a id="what-is-on-today"></a>
 
 <picture>

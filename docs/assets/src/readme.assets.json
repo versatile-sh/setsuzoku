@@ -333,8 +333,136 @@
       ""
     ]
   ],
-  "diagrams": [],
-  "diagramsWhy": "The two pictures are drawn in the leaf shape by pictures.mjs, from \"pictures\" below.",
+  "diagrams": [
+    {
+      "slug": "system",
+      "kind": "flow",
+      "why": "A stranger asks how the parts of the system work together.",
+      "says": [
+        "No proof, ",
+        "no tool."
+      ],
+      "lede": "A table made from benchmark results says which tool is on. Everything else runs as if nothing were installed.",
+      "label": "How Setsuzoku works. A file in units/ describes one tool: its source, hash, licence and call. ai-tool-bench publishes results, and the command table make turns both into one table that says on or off and can never hold a command. Every command of your agent and every text that you hand to setsuzoku paste meets this table. When one way fits and it is on, the original tool runs. When none is on, or the tool fails, is too slow or saves nothing, you get what you would have got without it.",
+      "zones": [
+        {
+          "label": "On your computer",
+          "rows": [
+            2,
+            3
+          ]
+        }
+      ],
+      "rows": [
+        {
+          "nodes": [
+            {
+              "id": "units",
+              "icon": "file-cog",
+              "title": "units/*.toml",
+              "sub": "one tool: source, hash, licence, call",
+              "code": true,
+              "tone": "strong"
+            },
+            {
+              "id": "bench",
+              "icon": "scale",
+              "title": "ai-tool-bench",
+              "sub": "publishes what won, and what was lost"
+            }
+          ]
+        },
+        {
+          "bar": {
+            "id": "table",
+            "icon": "table-2",
+            "title": "The table",
+            "sub": "on or off",
+            "notes": [
+              "made from both",
+              "can never hold a command",
+              "tools checked by hash"
+            ]
+          }
+        },
+        {
+          "nodes": [
+            {
+              "id": "cmd",
+              "icon": "terminal",
+              "title": "Your command",
+              "sub": "what your agent runs"
+            },
+            {
+              "id": "decide",
+              "icon": "split",
+              "title": "Decide",
+              "sub": "one way fits and is on?"
+            },
+            {
+              "id": "paste",
+              "icon": "clipboard",
+              "title": "setsuzoku paste",
+              "sub": "text that you hand over",
+              "code": true
+            }
+          ]
+        },
+        {
+          "nodes": [
+            {
+              "id": "tool",
+              "icon": "wrench",
+              "title": "The original tool",
+              "sub": "unchanged, and its output is shorter",
+              "tone": "accent"
+            },
+            {
+              "id": "same",
+              "icon": "equal",
+              "title": "Nothing changes",
+              "sub": "you get the original"
+            }
+          ]
+        }
+      ],
+      "edges": [
+        {
+          "from": "units",
+          "to": "table"
+        },
+        {
+          "from": "bench",
+          "to": "table"
+        },
+        {
+          "from": "table",
+          "to": "decide"
+        },
+        {
+          "from": "cmd",
+          "to": "decide"
+        },
+        {
+          "from": "paste",
+          "to": "decide"
+        },
+        {
+          "from": "decide",
+          "to": "tool"
+        },
+        {
+          "from": "decide",
+          "to": "same"
+        },
+        {
+          "from": "tool",
+          "to": "same",
+          "dash": true
+        }
+      ]
+    }
+  ],
   "pictures": {
     "how": {
       "says": "A tool is called only where our tests say that it pays.",
