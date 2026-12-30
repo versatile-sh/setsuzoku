@@ -1,4 +1,5 @@
 [tools]
+bun = "1.4.4"
 rust = "1.99.1"
 node = "24"
 
@@ -31,9 +32,14 @@ semgrep scan --metrics=off --disable-version-check --error --severity WARNING --
   --baseline-commit "$(git merge-base HEAD origin/main)"
 """
 
+[tasks.site]
+description = "The site in docs/site: frozen install, types, tests and build"
+dir = "docs/site"
+run = ["bun install --frozen-lockfile", "bun run typecheck", "bun run test", "bun run build"]
+
 [tasks.check]
-description = "Everything before a push: lint, tests, Semgrep"
-run = [{ task = "lint" }, { task = "test" }, { task = "semgrep" }]
+description = "Everything before a push: lint, tests, the site, Semgrep"
+run = [{ task = "lint" }, { task = "test" }, { task = "site" }, { task = "semgrep" }]
 
 [tasks.images]
 description = "Draw the images of the README again, the screen from what the program prints"
