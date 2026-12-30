@@ -64,10 +64,11 @@ function Content({ path, slug }: { path: string; slug: string }) {
 export default function Page({ loaderData }: Route.ComponentProps) {
   const { path, slug, lang } = loaderData;
   const pageTree = source.getPageTree(lang);
+  const options = docsOptions(lang);
 
   return (
     <>
-      <DocsLayout {...docsOptions(lang)} slots={{ header: DocsHeader }} tabs={false} tree={pageTree}>
+      <DocsLayout {...options} slots={{ ...options.slots, header: DocsHeader }} tabs={false} tree={pageTree}>
         <Content path={path} slug={slug} />
       </DocsLayout>
       <SiteFooter lang={lang} />
