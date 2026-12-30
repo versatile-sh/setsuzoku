@@ -1,0 +1,29 @@
+{
+  "to": "app/kit",
+  "bundler": "vite",
+  "docs": true,
+  "clay": [
+    "leaves",
+    "unplugged",
+    "platypus",
+    "coins",
+    "clipboard",
+    "leaves-tiny",
+    "key-tiny",
+    "clipboard-tiny",
+    "scale-tiny",
+    "cone-tiny",
+    "gears-tiny",
+    "toolbox-tiny",
+    "ball-tiny",
+    "platypus-tiny",
+    "camera-tiny",
+    "binoculars-tiny"
+  ],
+  "icons": [
+    "magnifying-glass",
+    "arrow-up-right",
+    "arrow-right",
+    "book-open"
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "pages": [
+    "---Start---", "index", "getting-started", "today",
+    "---Use it---", "paste", "screen", "setup", "claude-code", "choices", "graphify",
+    "---Reference---", "commands", "tables", "units",
+    "---How it works---", "how-it-decides", "limits"
+  ]
+}

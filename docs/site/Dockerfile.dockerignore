@@ -1,0 +1,8 @@
+*
+!docs/site
+!tables/today.json
+!tables/today.tsv
+**/node_modules
+**/build
+**/.react-router
+**/.source

@@ -1,0 +1,373 @@
+.sz-hero {
+  display: grid;
+  justify-items: center;
+  padding-top: clamp(1rem, 3.2vh, 2.5rem);
+  text-align: center;
+}
+.sz-hero .k-hero-title {
+  margin-top: 0.5rem;
+  font-size: clamp(2.375rem, min(5.6vw, 8.4vh), 5.5rem);
+  line-height: 1;
+}
+.sz-hero .k-lead {
+  max-width: none;
+  margin-top: clamp(1.25rem, 2.8vh, 2rem);
+}
+.sz-ways {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--gap-3) var(--gap-4);
+  margin-top: clamp(1rem, 2.2vh, 1.5rem);
+}
+.sz-ways > span {
+  color: var(--muted);
+  font-size: var(--size-small);
+}
+
+.sz-path {
+  --pair: clamp(7.5rem, 4.6rem + 14vw, 15rem);
+  --u: calc(var(--pair) / 478);
+  --over: calc(var(--u) * 62);
+  --groove: clamp(2.5rem, 4vw, 3.5rem);
+  --hangs: calc(var(--u) * 342 - var(--groove) / 2);
+  --name: 1.625rem;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: end;
+  width: 100%;
+  margin-top: clamp(1.5rem, 3.4vh, 2.25rem);
+}
+.sz-leaves {
+  --clay: clamp(4rem, 7.4vw, 7.25rem);
+  z-index: 1;
+  margin: calc(var(--clay) * -0.36) 0 -0.375rem clamp(1rem, 3vw, 3rem);
+}
+.sz-pick {
+  display: flex;
+  align-items: center;
+  justify-self: end;
+  gap: var(--gap-3);
+  margin-bottom: 0.875rem;
+  color: var(--fg);
+}
+
+.sz-board {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: var(--pair) minmax(0, 1fr);
+  padding: clamp(1.25rem, 2.6vw, 2.25rem) clamp(1.25rem, 3vw, 2.75rem);
+  text-align: start;
+}
+.sz-tool {
+  align-self: start;
+  height: var(--groove);
+  margin-top: var(--name);
+}
+.sz-tool > * {
+  display: grid;
+  place-items: center;
+}
+.sz-tool code {
+  padding: 0.3125rem 0.4375rem;
+  border-radius: var(--round-crumb);
+  font: 500 clamp(0.6875rem, 0.6rem + 0.35vw, 0.875rem) / 1.3 var(--face-code);
+  white-space: nowrap;
+  rotate: -2.5deg;
+}
+.sz-lanes {
+  display: grid;
+  gap: clamp(1.25rem, 3.2vw, 2.75rem);
+  min-width: 0;
+  margin: 0;
+}
+.sz-lanes > div {
+  position: relative;
+  min-width: 0;
+}
+.sz-lanes dt {
+  height: var(--name);
+  padding-left: calc(var(--over) + 0.375rem);
+  color: var(--fg-soft);
+  font: 500 var(--size-meta) / 1.5 var(--face-code);
+  white-space: nowrap;
+}
+.sz-lanes dd {
+  display: grid;
+  margin: 0;
+}
+.sz-size {
+  color: var(--fg);
+  font: 300 1.25rem / 1.75rem var(--face-title);
+  letter-spacing: -0.02em;
+  text-align: end;
+  white-space: nowrap;
+}
+.sz-size small {
+  color: var(--fg-soft);
+  font: 400 var(--size-meta) / 1 var(--face-text);
+  letter-spacing: 0;
+}
+.sz-pipe {
+  position: relative;
+  display: block;
+  min-width: 0;
+}
+.sz-ours .k-groove {
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
+.sz-short {
+  translate: -103%;
+}
+[data-plug='in'] .sz-raw {
+  translate: -103%;
+}
+[data-plug='in'] .sz-short {
+  translate: calc((var(--share) - 1) * 100%);
+}
+.sz-ours .sz-pair {
+  top: calc(var(--groove) / 2 - var(--u) * 122);
+  left: calc(var(--over) - var(--pair));
+}
+.sz-less {
+  position: absolute;
+  inset: 0 0.75rem 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 0.3em;
+  color: var(--fg);
+  font: 300 clamp(1.125rem, 2.3vw, 2rem) / 1 var(--face-title);
+  letter-spacing: -0.02em;
+}
+
+.sz-board[data-plug='waits'] {
+  --at: 4;
+}
+.sz-board[data-plug='waits'][data-case='log'] {
+  --at: -34;
+}
+.sz-board[data-plug='out'] {
+  --at: -52;
+}
+.sz-board[data-plug='out'] .sz-plug {
+  rotate: -11deg;
+}
+.sz-board[data-plug='none'] {
+  --at: -60;
+}
+.sz-board[data-plug='none'] .sz-plug {
+  opacity: 0;
+  scale: 0.9;
+}
+
+.sz-verdict {
+  grid-column: 1 / -1;
+  margin-top: calc(var(--hangs) - 1rem);
+}
+.sz-verdict > * {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: var(--gap-2);
+  max-width: 46rem;
+}
+.sz-verdict p {
+  margin: 0;
+}
+.sz-said {
+  color: var(--fg);
+  font: 300 clamp(1.25rem, 1.9vw, 1.625rem) / 1.2 var(--face-title);
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.sz-verdict .k-toggled {
+  margin-top: var(--gap-1);
+}
+
+.sz-path > .k-fold {
+  grid-column: 1 / -1;
+  margin-top: var(--gap-3);
+  border: 0;
+  text-align: start;
+}
+.sz-path > .k-fold > summary {
+  justify-content: center;
+  gap: var(--gap-3);
+  font: 400 var(--size-small) / 1.4 var(--face-text);
+}
+.sz-path > .k-fold > summary > .k-icon {
+  margin: 0;
+}
+.sz-path > .k-fold > .k-fold-body {
+  max-width: 52rem;
+  margin-inline: auto;
+}
+.sz-printed {
+  padding: 0.25rem 0.5rem 0;
+}
+.sz-printed p {
+  margin: var(--gap-4) 0 0;
+  color: var(--muted);
+  font-size: var(--size-small);
+}
+
+@media (width >= 40rem) {
+  .sz-size {
+    position: absolute;
+    top: 0;
+    right: 0;
+    line-height: 1.25rem;
+  }
+  .sz-verdict {
+    grid-column: 2;
+    min-height: var(--hangs);
+    margin: 0;
+    padding: clamp(1rem, 1.7vw, 1.5rem) 0 0 calc(var(--over) + 0.875rem);
+  }
+}
+@media (width >= 70rem) {
+  .sz-path {
+    --name: 0rem;
+  }
+  .sz-lanes {
+    gap: clamp(2.5rem, 3.2vw, 2.75rem);
+  }
+  .sz-lanes dt {
+    position: absolute;
+    z-index: 1;
+    top: 0;
+    left: calc(var(--over) + 0.875rem);
+    display: grid;
+    align-items: center;
+    height: var(--groove);
+    padding: 0;
+    color: var(--on-pigment);
+    font-size: clamp(0.8125rem, 1.1vw, 1rem);
+  }
+  .sz-lanes dd {
+    grid-template-columns: minmax(0, 1fr) 10rem;
+    align-items: center;
+    gap: 1.5rem;
+  }
+  .sz-size {
+    position: static;
+    font-size: clamp(1.5rem, 2.3vw, 2.125rem);
+    line-height: 1.2;
+    text-align: start;
+  }
+  .sz-less {
+    right: 1.5rem;
+  }
+}
+@media (width < 48rem) {
+  .sz-path {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sz-leaves {
+    --clay: 3.75rem;
+    grid-area: 1 / 1;
+    align-self: start;
+    justify-self: end;
+    margin: 0 1.25rem 0 0;
+  }
+  .sz-pick {
+    display: grid;
+    grid-area: 1 / 1;
+    grid-template-rows: 3.5rem auto;
+    gap: 0;
+    align-items: end;
+    justify-self: stretch;
+    text-align: start;
+  }
+  .sz-pick > span {
+    padding: 0 5.75rem 0.875rem 0.25rem;
+    line-height: 1.3;
+  }
+}
+@media (width < 40rem) {
+  .sz-lanes dt {
+    padding-left: calc(var(--over) + 0.125rem);
+  }
+  .sz-less > :last-child {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sz-board {
+    --wait: 0s;
+  }
+  .sz-board[data-start='fresh'] {
+    --wait: 0.6s;
+  }
+  .sz-short {
+    transition: translate 0.34s cubic-bezier(0.5, 0, 0.8, 0.7);
+  }
+  .sz-raw {
+    transition: translate 0.6s var(--settle) 0.24s;
+  }
+  .sz-ours .k-digit::before {
+    transition-delay: 0.2s;
+  }
+  [data-plug='in'] .sz-plug {
+    transition:
+      translate 0.42s cubic-bezier(0.5, 0, 0.8, 0.7),
+      rotate 0.3s var(--settle),
+      scale 0.3s var(--settle),
+      opacity 0.12s;
+  }
+  [data-plug='in'] .sz-pair {
+    animation:
+      sz-hit 0.75s calc(var(--wait) + 0.42s),
+      sz-chews 0.9s calc(var(--wait) + 1.15s);
+  }
+  [data-plug='in'] .sz-pulse > .k-bead {
+    animation: sz-pulse 0.3s calc(var(--wait) + 0.5s + var(--i) * 38ms) backwards;
+  }
+  [data-plug='in'] .sz-raw {
+    transition: translate 0.55s cubic-bezier(0.6, 0, 0.6, 1) 1.05s;
+  }
+  [data-plug='in'] .sz-short {
+    transition: translate 0.9s var(--spring) 1.55s;
+  }
+  [data-plug='in'] .sz-ours .k-digit::before {
+    transition-delay: 1.6s;
+  }
+  [data-start='fresh'] .sz-plug {
+    animation: sz-comes 0.42s cubic-bezier(0.5, 0, 0.8, 0.7) var(--wait) backwards;
+  }
+  [data-start='fresh'] .sz-raw {
+    animation: sz-whole 0.55s cubic-bezier(0.6, 0, 0.6, 1) 1.65s backwards;
+  }
+  [data-start='fresh'] .sz-short {
+    animation: sz-hidden 0.9s var(--spring) 2.15s backwards;
+  }
+  [data-start='fresh'] .sz-ours .sz-size {
+    animation: sz-shown 0.25s 2.2s backwards;
+  }
+  [data-start='fresh'] .sz-ours .sz-size .k-digit::before {
+    animation: sz-whole 0.8s var(--glide) 2.15s backwards;
+  }
+}
+@keyframes sz-comes {
+  from {
+    translate: calc(var(--u) * -20);
+  }
+}
+@keyframes sz-whole {
+  from {
+    translate: 0;
+  }
+}
+@keyframes sz-hidden {
+  from {
+    translate: -103%;
+  }
+}
+@keyframes sz-shown {
+  from {
+    opacity: 0;
+  }
+}

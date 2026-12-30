@@ -1,0 +1,98 @@
+.sz-pair {
+  position: absolute;
+  z-index: 1;
+  width: var(--pair);
+  height: calc(var(--u) * 464);
+  transform-origin: 70% 26%;
+  pointer-events: none;
+}
+.sz-pair .k-clay {
+  --clay: 100%;
+  display: block;
+}
+.sz-pair > .sz-socket {
+  position: absolute;
+  left: calc(var(--u) * 278);
+  width: calc(var(--u) * 200);
+}
+.sz-mouth {
+  position: absolute;
+  inset: -10% 0 -10% -40%;
+  clip-path: polygon(
+    0 0,
+    79.86% 0,
+    79.86% 17.33%,
+    80.57% 19.5%,
+    81.14% 22.17%,
+    81.57% 25.17%,
+    81.86% 28.42%,
+    81.93% 31.83%,
+    81.86% 35.25%,
+    81.57% 38.5%,
+    81.14% 41.58%,
+    80.57% 44.25%,
+    79.86% 46.42%,
+    79.86% 55.42%,
+    100% 55.42%,
+    100% 100%,
+    0 100%
+  );
+}
+.sz-plug {
+  position: absolute;
+  top: 8.333%;
+  left: 28.571%;
+  width: calc(var(--u) * 268);
+  transform-origin: 50% 62%;
+  translate: calc(var(--at, 191) * var(--u));
+}
+.sz-pulse > .k-bead {
+  position: absolute;
+  top: calc(var(--u) * (var(--y) - 20));
+  left: calc(var(--u) * (var(--x) - 20));
+  width: calc(var(--u) * 40);
+  aspect-ratio: 1;
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sz-plug {
+    transition:
+      translate 0.5s var(--glide),
+      rotate 0.5s var(--spring),
+      scale 0.5s var(--glide),
+      opacity 0.22s;
+  }
+}
+@keyframes sz-hit {
+  0% {
+    animation-timing-function: var(--settle);
+  }
+  18% {
+    translate: calc(var(--u) * 14);
+    scale: 0.965 1.02;
+    animation-timing-function: var(--spring);
+  }
+}
+@keyframes sz-pulse {
+  0% {
+    opacity: 0;
+    scale: 0.4;
+  }
+  35% {
+    opacity: 1;
+    scale: 1.1;
+  }
+  100% {
+    opacity: 0;
+    scale: 0.4;
+  }
+}
+@keyframes sz-chews {
+  30% {
+    scale: 1.05 0.95;
+  }
+  65% {
+    scale: 0.97 1.04;
+  }
+}
