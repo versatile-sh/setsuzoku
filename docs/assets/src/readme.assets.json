@@ -6,7 +6,7 @@
     "."
   ],
   "sub": "One program around the tools that promise to save tokens for AI coding agents.",
-  "look": "look.mjs",
+  "look": "clay.mjs",
   "example": {
     "proven": "pasted json",
     "runs": "jq -c .",
@@ -437,5 +437,15 @@
         }
       ]
     }
-  }
+  },
+  "clay": {
+    "accent": "pink",
+    "scene": "scene-setsuzoku",
+    "lines": [
+      "A tool runs only"
+    ],
+    "last": "where it is proven.",
+    "say": "One program around the tools that promise to save tokens for AI coding agents."
+  },
+  "heroLabel": "Setsuzoku: A tool runs only where it is proven. One program around the tools that promise to save tokens for AI coding agents."
 }

@@ -3,7 +3,7 @@
     <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="docs/assets/banner-hero-phone-dark.svg">
     <source media="(max-width: 600px)" srcset="docs/assets/banner-hero-phone-light.svg">
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-hero-dark.svg">
-    <img src="docs/assets/banner-hero-light.svg" alt="The mark of Setsuzoku: two leaves, one black or white and one pink, that hold each other. Setsuzoku: A tool runs only where it is proven. One program around the tools that promise to save tokens for AI coding agents." width="100%">
+    <img src="docs/assets/banner-hero-light.svg" alt="Setsuzoku: A tool runs only where it is proven. One program around the tools that promise to save tokens for AI coding agents." width="100%">
   </picture>
 </p>
 
